@@ -1,0 +1,47 @@
+diff --git a/include/nuvio_engine/nuvio_engine.h b/include/nuvio_engine/nuvio_engine.h
+index 10e59e7..1a97bab 100644
+--- a/include/nuvio_engine/nuvio_engine.h
++++ b/include/nuvio_engine/nuvio_engine.h
+@@ -10,7 +10,9 @@
+ extern "C" {
+ #endif
+ 
+-#define NUVIO_ENGINE_API_VERSION 3U
++#define NUVIO_ENGINE_API_VERSION 4U
++/* smallest streaming window the engine runs with; smaller values are raised */
++#define NUVIO_ENGINE_MINIMUM_STREAMING_WINDOW_BYTES (160ULL * 1024ULL * 1024ULL)
+ 
+ typedef struct nuvio_engine nuvio_engine;
+ 
+@@ -60,6 +62,16 @@ typedef struct nuvio_engine_config {
+     const char* tls_ca_bundle_path;
+     nuvio_engine_torrent_profile torrent_profile;
+     uint32_t reserved_3;
++    /* API 4: streaming window. 0 = keep the whole file (previous behavior).
++     * > 0 = while a file LARGER than the window plays (smaller files are kept
++     * whole, as before), pieces far behind (and far ahead of) the
++     * playhead are freed from disk so the stream's payload stays near this
++     * many bytes; freed pieces are downloaded again if read again. Reading a
++     * freed piece never returns zeros. Values below
++     * NUVIO_ENGINE_MINIMUM_STREAMING_WINDOW_BYTES are raised to it. Payload on
++     * disk can exceed the window by a few MB between trims (every 100 ms).
++     * Not available on Windows. */
++    uint64_t streaming_window_bytes;
+ } nuvio_engine_config;
+ 
+ typedef uint32_t nuvio_engine_event_type;
+@@ -178,6 +190,14 @@ typedef struct nuvio_engine_stats {
+     uint64_t peer_disconnect_turnover;
+     uint64_t peer_disconnect_other;
+     uint64_t torrent_finished_events;
++    /* API 4: streaming window */
++    uint64_t window_capacity_bytes;
++    uint64_t window_resident_bytes;
++    uint64_t window_freed_bytes;
++    uint64_t window_freed_pieces;
++    uint64_t window_refetched_pieces;
++    uint8_t window_unsupported;
++    uint8_t reserved_3[7];
+ } nuvio_engine_stats;
+ 
+ typedef struct nuvio_engine_stream_stats {

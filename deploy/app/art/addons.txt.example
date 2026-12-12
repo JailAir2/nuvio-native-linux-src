@@ -1,0 +1,14 @@
+# Nuvio Native Legacy - example addon list (Linux / SteamOS)
+#
+# Format, one addon per line:
+#   Name<TAB>manifest URL<TAB>streams<TAB>catalogs<TAB>subtitles
+# 1 = the addon does that job, 0 = it does not. A missing column means 1.
+#
+# The app copies this file to ~/.local/share/nuvio-native-legacy/addons.txt on
+# the first run. After that the copy in your home folder is the one that counts.
+# Add more with ./add-addons.sh, or edit that file by hand.
+#
+# These two are public community addons. Add your own Debrid/TorBox addons with
+# add-addons.sh; never put an API key in a file you share.
+OpenSubtitles V3	https://opensubtitles-v3.strem.io/manifest.json	0	0	1
+Better Posters	https://betterposters.strem.io/manifest.json	0	1	0
