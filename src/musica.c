@@ -188,7 +188,7 @@ static void *buscar(void *arg) {
   // Sem a URL (ela leva o segredo do worker): id, se o pedido saiu e quantas
   // faixas vieram — o "nao aparece a secao" se distingue entre nao-pedido,
   // erro de rede e resposta vazia.
-  printf("[musica] %s temp=%d pedido=%d faixas=%d\n", pd.imdb, pd.temp,
+  printf("[musica] %s temp=%d request=%d tracks=%d\n", pd.imdb, pd.temp,
          NV_REC_URL[0] != 0, achou ? alb.n : 0);
   fflush(stdout);
   chaveDe(chave, sizeof chave, pd.imdb, pd.temp);

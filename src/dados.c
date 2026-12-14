@@ -402,7 +402,7 @@ void dados_iniciar(const char *dirArte) {
     //
     // Por isso o estado passa a sair TAMBEM no relatorio de 3 s, onde nao rola:
     // um estado assim precisa ser visivel o tempo todo, nao uma vez no arranque.
-    printf("[dados] IDBFS NAO MONTOU: nada persiste — Trakt, progresso e sync\n"
+    printf("[dados] IDBFS not Built: nothing persiste — Trakt, progress and sync\n"
            "        morrem ao fechar. Origem file:// bloqueia IndexedDB.\n");
   }
 #endif
@@ -454,14 +454,14 @@ void dados_iniciar(const char *dirArte) {
   for (i = 0; i < n; i++) {
     if (serve(candidatos[i])) {
       snprintf(dir, sizeof dir, "%s", candidatos[i]);
-      printf("[dados] gravando em %s\n", dir);
+      printf("[dados] writing to %s\n", dir);
       fflush(stdout);
       return;
     }
-    printf("[dados] recusou %s\n", candidatos[i]);
+    printf("[dados] refused %s\n", candidatos[i]);
   }
   dir[0] = 0;
-  printf("[dados] NENHUMA pasta gravavel: sessao e ajustes nao vao sobreviver "
+  printf("[dados] in the writable folder: session and settings will not survive "
          "ao proximo arranque\n");
   fflush(stdout);
 }
@@ -533,8 +533,75 @@ void dados_sincronizar(void) {
 #endif
 }
 
+// v2.26: NOMES DE ARQUIVO EM INGLES. A pasta ~/.nuvio tinha nomes em
+// portugues. Cada par e {nome velho, nome novo}: a leitura aceita o velho
+// (quem ja tinha o app nao perde nada) e a gravacao usa o novo. Na primeira
+// chamada os arquivos existentes sao renomeados no disco.
+typedef struct { const char *velho, *novo; } NomeLegado;
+static const NomeLegado NOMES_LEGADOS[] = {
+  { "ajustes.txt", "settings.txt" },
+  { "ajustes-escopo.txt", "settings-scope.txt" },
+  { "ajustes.txt.pre21", "settings.txt.pre21" },
+  { "posteres.txt", "posters.txt" },
+  { "aparencia-20.txt", "appearance-20.txt" },
+  { "profundidade-205.txt", "depth-205.txt" },
+  { "memoriaimagens-205.txt", "imagecache-205.txt" },
+  { "idiomas-206.txt", "languages-206.txt" },
+  { "ajustesescala-205.txt", "uiscale-205.txt" },
+  { "efeitos720-205.txt", "effects720-205.txt" },
+  { "ampliarUi-206.txt", "enlargeui-206.txt" },
+  { "corviva.txt", "livecolor.txt" },
+  { "pais.txt", "country.txt" },
+  { "agenda.txt", "schedule.txt" },
+  { "player-externo.txt", "external-player.txt" },
+  { "perfilfundo-20.txt", "profilebackground-20.txt" },
+  { "iconeapp-arte.txt", "appiconart.txt" },
+  { "aviso-log.txt", "lognotice.txt" },
+  { "aviso-legal.txt", "legalnotice.txt" },
+  { "curadoria.txt", "curation.txt" },
+  { "lembretes.txt", "reminders.txt" },
+  { "cliente.txt", "client.txt" },
+  { "despedida.txt", "farewell.txt" },
+  { "apoioador.txt", "supporter.txt" },
+  { "cred-recusada.txt", "credential-refused.txt" },
+  { "registro-aberto.txt", "log-open.txt" },
+  { "registro-codigo.txt", "log-code.txt" },
+  { "telemetria-perguntado.txt", "telemetry-asked.txt" },
+  { "novidades-20-guia.txt", "news20-guide.txt" },
+  { "fps-cena", "fps-scene" },
+  { "fps-cena-base", "fps-scene-base" },
+  { "diagnostico-otimizacao.txt", "diagnostic-optimization.txt" },
+  { "diagnostico-otimizacao.cfg", "diagnostic-optimization.cfg" },
+  { "diagnostico-otimizacao.checkpoint", "diagnostic-optimization.checkpoint" },
+  { "diagnostico-otimizacao-intro.cfg", "diagnostic-optimization-intro.cfg" },
+};
+static const char *nomeNovo(const char *nome) {
+  size_t i;
+  for (i = 0; i < sizeof NOMES_LEGADOS / sizeof *NOMES_LEGADOS; i++)
+    if (!strcmp(nome, NOMES_LEGADOS[i].velho)) return NOMES_LEGADOS[i].novo;
+  return nome;
+}
+static void migrarNomes(void) {
+  static int feito;
+  size_t i;
+  if (feito || !dir[0]) return;
+  feito = 1;
+  for (i = 0; i < sizeof NOMES_LEGADOS / sizeof *NOMES_LEGADOS; i++) {
+    char antigo[600], novo[600];
+    snprintf(antigo, sizeof antigo, "%s/%s", dir, NOMES_LEGADOS[i].velho);
+    snprintf(novo, sizeof novo, "%s/%s", dir, NOMES_LEGADOS[i].novo);
+    if (access(novo, F_OK) == 0) continue;
+    if (access(antigo, F_OK) != 0) continue;
+    if (rename(antigo, novo) == 0)
+      printf("[dados] renamed %s -> %s\n", NOMES_LEGADOS[i].velho, NOMES_LEGADOS[i].novo);
+  }
+  fflush(stdout);
+}
+
 char *dados_caminho(char *dst, unsigned tam, const char *nome) {
   if (!dir[0] || !nome || !*nome) return NULL;
+  migrarNomes();
+  nome = nomeNovo(nome);
   const char *base = dir;
 #ifdef NV_ANDROID
   if (nv_android_cache_name(nome)) base = nv_android_cache_dir();

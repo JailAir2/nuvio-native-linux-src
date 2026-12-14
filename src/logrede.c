@@ -359,7 +359,7 @@ static void atender(int c) {
     int k;
     if (par.sin_family == AF_INET) inet_ntop(AF_INET, &par.sin_addr, ip, sizeof ip);
     k = snprintf(msg, sizeof msg, "Nuvio log: this page only answers devices on the home network (your address: %s).\n", ip);
-    printf("[logrede] refused %s (not a home-network address)\n", ip);
+    printf("[logrede] refused %s (not the home-network address)\n", ip);
     fflush(stdout);
     responderTexto(c, 403, "text/plain; charset=utf-8", NULL, msg, (size_t)k);
     return;

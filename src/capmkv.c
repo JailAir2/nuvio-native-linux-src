@@ -51,7 +51,7 @@ static void cacheGuardar(const char *url, const MkvCap *caps, int n) {
   Entrada *e;
   char *copia = strdup(url);
   if (!copia) {
-    printf("[mkv] sem memoria para guardar no cache a URL de %zu bytes\n", strlen(url));
+    printf("[mkv] without memory to keep in the cache the Url of %zu bytes\n", strlen(url));
     fflush(stdout);
     return;
   }
@@ -104,7 +104,7 @@ static int publicar(const MkvCap *caps, int n, int checa, unsigned g) {
   if (k > 0) intro_definir_capitulos(v, k);
   pthread_mutex_unlock(&trava);
   if (n > 0) {
-    printf("[mkv] %d capitulos; creditos nomeados em %.0fs, ultimo em %.0fs\n", n, a, b);
+    printf("[mkv] %d chapters; credits named in %.0fs, last in %.0fs\n", n, a, b);
     fflush(stdout);
   }
   return 1;
@@ -167,10 +167,10 @@ static void *fio(void *arg) {
     cacheGuardar(p->url, caps, n);      // por URL: vale mesmo se o video ja mudou
     if (capmkv_teste_antes_de_publicar) capmkv_teste_antes_de_publicar();
     if (n > 0 && !publicar(caps, n, 1, p->g)) {
-      printf("[mkv] capitulos de um video anterior descartados\n");
+      printf("[mkv] chapters of one video previous descartados\n");
       fflush(stdout);
     } else {
-      printf("[mkv] capitulos (android/tpk): %d\n", n);
+      printf("[mkv] chapters (Android/tpk): %d\n", n);
       fflush(stdout);
     }
   }
@@ -197,7 +197,7 @@ void capmkv_iniciar(const char *url) {
   { size_t tam = strlen(url) + 1;
     p = malloc(sizeof *p + tam);
     if (!p) {
-      printf("[mkv] sem memoria para o pedido de capitulos (URL de %zu bytes)\n", tam - 1);
+      printf("[mkv] without memory to the request of chapters (Url of %zu bytes)\n", tam - 1);
       fflush(stdout);
       return;
     }

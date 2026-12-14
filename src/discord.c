@@ -671,7 +671,7 @@ static void passoIpc(unsigned agora) {
     pthread_mutex_lock(&trava);
     estado = DIS_LIGADO;
     pthread_mutex_unlock(&trava);
-    printf("[discord] presenca pelo app local\n");
+    printf("[discord] presenca by the app local\n");
     fflush(stdout);
   }
   if (!discipc_vivo()) {

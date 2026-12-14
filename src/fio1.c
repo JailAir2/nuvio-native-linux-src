@@ -398,7 +398,7 @@ int __wrap_pthread_join(pthread_t tid, void **retorno) {
   while (f->estado != FIO1_ZUMBI) {
     fio1_ceder();
     if (naRaiz && !avisou && (fio1_agora() - t0) > FIO1_AVISO_BLOQUEIO_MS) {
-      printf("[fio1] pthread_join no fio principal ha mais de %.0f ms\n", FIO1_AVISO_BLOQUEIO_MS);
+      printf("[fio1] pthread_join in the thread main there is more of %.0f ms\n", FIO1_AVISO_BLOQUEIO_MS);
       fflush(stdout);
       avisou = 1;
     }
@@ -599,7 +599,7 @@ void emscripten_async_run_in_main_runtime_thread_(int sig, void *func_ptr, ...) 
 void __wrap_emscripten_async_run_in_main_runtime_thread_(int sig, void *func_ptr, ...) {
 #endif
   (void)sig; (void)func_ptr;
-  printf("[fio1] emscripten_async_run_in_main_runtime_thread chamado sem -pthread — "
+  printf("[fio1] emscripten_async_run_in_main_runtime_thread chamado without -pthread — "
         "nao deveria (so ha um fio de JS neste build; ver comentario em fio1.c)\n");
   fflush(stdout);
 }

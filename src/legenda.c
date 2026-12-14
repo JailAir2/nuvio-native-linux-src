@@ -711,7 +711,7 @@ static void preLiberar(PreDownload *p) {
 }
 static void preDescartar(const char *motivo) {
   if (!preDownload) return;
-  printf("[legenda] pre-download: descartado (%s)\n", motivo);
+  printf("[legenda] pre-download: dropped (%s)\n", motivo);
   preGeracao++; preLiberar(preDownload); preDownload = NULL;
 }
 void legenda_pre_descartar(const char *motivo) {
@@ -756,13 +756,13 @@ static void *preBaixar(void *u) {
   double t0 = msAgora(); long nb = 0;
   char *bruto = rede_baixar_bin(p->url, 20, &nb);
   char host[128]; hostDoLink(p->url, host, sizeof host);
-  printf("[legenda] download: host=%s %ld bytes em %.0f ms%s\n",
+  printf("[legenda] download: host=%s %ld bytes in %.0f ms%s\n",
          host, bruto ? nb : 0L, msAgora() - t0, bruto ? "" : " (falhou)");
   fflush(stdout);
   pthread_mutex_lock(&trava);
   p->bruto = bruto; p->nb = nb; p->terminou = 1;
   if (preDownload == p && p->sessao == preGeracao) {
-    if (bruto) printf("[legenda] pre-download: pronto em %.0f ms antes do video\n", msAgora() - t0);
+    if (bruto) printf("[legenda] pre-download: ready in %.0f ms before of the video\n", msAgora() - t0);
     else preDescartar("falha no download");
   }
   pthread_cond_broadcast(&prePronto);
@@ -811,12 +811,12 @@ static void *baixar(void *u) {
     pthread_mutex_unlock(&trava);
   } else bruto = rede_baixar_bin(p->url,20,&nb);
   if (!reaproveitado) {
-    printf("[legenda] download: host=%s %ld bytes em %.0f ms%s\n",host,bruto?nb:0L,msAgora()-t0,bruto?"":" (falhou)");
+    printf("[legenda] download: host=%s %ld bytes in %.0f ms%s\n",host,bruto?nb:0L,msAgora()-t0,bruto?"":" (falhou)");
     fflush(stdout);
   }
   char *corpo=bruto?legenda_utf8_idioma(bruto,nb,p->idioma,p->url,&cs):NULL; LegendaCue *v=NULL;
   free(bruto);
-  if (corpo && strcmp(cs,"utf-8")) { printf("[legenda] texto em %s, convertido para UTF-8\n",cs); fflush(stdout); }
+  if (corpo && strcmp(cs,"utf-8")) { printf("[legenda] text in %s, converted to UTF-8\n",cs); fflush(stdout); }
   int ass=corpo?legenda_eh_ass(corpo):0;
   int n=corpo?legenda_extrair(corpo,&v):0;
   char *plain = !ass ? documentoTexto(v, n) : NULL;
@@ -848,7 +848,7 @@ static void *baixar(void *u) {
   free(plain);
   free(corpo);
   free(v);
-  printf("[legenda] %s: %d blocos%s\n",ass?"ASS/SSA":"SubRip",n,n?"":" (falha)");
+  printf("[legenda] %s: %d blocks%s\n",ass?"ASS/SSA":"SubRip",n,n?"":" (falha)");
   fflush(stdout);
   free(p);return NULL;
 }

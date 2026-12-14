@@ -83,7 +83,7 @@ void glem_passo(float dt, Uint32 agora) {
       snprintf(aTexto, sizeof aTexto, i18n("%s começa agora no %s"), aTitulo, aNome);
       lembrete_marcar_avisado(i);
       abrir(vendoCanal(aCanal) ? 2 : 1, agora);
-      printf("[lembrete] aviso: %s (%s)\n", aTitulo, vendoCanal(aCanal) ? "ja no canal" : "cartao");
+      printf("[lembrete] notice: %s (%s)\n", aTitulo, vendoCanal(aCanal) ? "ja no canal" : "cartao");
       fflush(stdout);
     } }
 }
@@ -173,7 +173,7 @@ static void glem_desenharCorpo_(Uint32 agora) {
     float resta = 1.0f - (float)(SDL_GetTicks() - desde) / (float)GLEM_CARTAO_MS;
     plrui_material(r, 32.0f, 0, a);
     gfx_icone((GfxRect){ x, y, 22.0f, 22.0f }, "pl_bell", ar, ag, ab, a);
-    plrui_kicker("Começa agora", x + 34.0f, y + 2.0f, (int)(ar * 255), (int)(ag * 255), (int)(ab * 255), a);
+    plrui_kicker(i18n("Começa agora"), x + 34.0f, y + 2.0f, (int)(ar * 255), (int)(ag * 255), (int)(ab * 255), a);
     y += 22.0f + 10.0f;
     txt_bloco_corta(TXT_G28B, aTexto, 243, 242, 239, x, y, W - 60.0f, lead, a, 2);
     y += hT + 22.0f;

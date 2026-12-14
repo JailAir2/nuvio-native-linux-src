@@ -856,7 +856,7 @@ void corviva_carregar(void) {
     if (buscar(atual, &pal)) { cenaH = pendH = atual; cena = pal; temCena = 1; memcpy(pendUrl, cenaUrl, sizeof pendUrl); }
     if (atualLogo && buscar(atualLogo, &cenaLogo)) { cenaLogoH = pendLogoH = atualLogo; temLogo = 1; }
   }
-  printf("[cor] %d paleta(s) de corviva.txt%s\n", n, temCena ? ", com a ultima cena" : "");
+  printf("[cor] %d paleta(s) of corviva.txt%s\n", n, temCena ? ", com a ultima cena" : "");
   fflush(stdout);
 }
 

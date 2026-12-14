@@ -1230,7 +1230,7 @@ static void *fioLista(void *u) {
       l.estado = PARTES_ESCOLHER;
       l.nCopias = cop.nCopias;
       memcpy(l.copias, cop.copias, sizeof l.copias);
-      printf("[partes] files of the source: no sure match after %u ms; %d cop%s of the title to choose from\n",
+      printf("[partes] files of the source: in the sure match after %u ms; %d cop%s of the title to choose from\n",
              msAgora() - t0, l.nCopias, l.nCopias == 1 ? "y" : "ies");
     } else {
       // A lista de torrents nem veio (rede, 4xx/5xx): e erro, nao "nao achou".

@@ -191,7 +191,7 @@ static void overlayAssumir(int i, int ord) {
   legOverlay = i;
   legOverlayFalhas = legOverlayRecusas = 0; legOverlayRetomar = 0;
   legOverlayTV = texto; legOverlayColhidos = 0;
-  printf("[legenda] faixa %d (%s, %s) -> app: ordinal %d; %s\n",
+  printf("[legenda] track %d (%s, %s) -> app: ordinal %d; %s\n",
          i, f ? f->rotulo : "?", f ? f->codec : "?", ord, texto ? "TV enquanto aguarda texto" : "legenda nativa desligada");
   fflush(stdout);
 }
@@ -865,7 +865,7 @@ static void escolherLegenda(int i) {
           legOverlayEsperando = i;
           video_sondar_mkv_agora();
         }
-        printf("[legenda] faixa %d (%s, codec=%s) -> TV: %s\n", i, f ? f->rotulo : "?",
+        printf("[legenda] track %d (%s, codec=%s) -> TV: %s\n", i, f ? f->rotulo : "?",
                f && f->codec[0] ? f->codec : "?", motivo);
         fflush(stdout);
         video_escolher_legenda(i);
@@ -906,7 +906,7 @@ static void idiomaLembravel(const char *raw, char *dst, unsigned tam) {
 }
 static void lembrarEscolha(const LegMem *e) {
   legmem_guardar(e);
-  printf("[legenda] escolha manual lembrada: '%s' (%s%s%s)\n", e->idioma[0] ? e->idioma : "?",
+  printf("[legenda] choice manual lembrada: '%s' (%s%s%s)\n", e->idioma[0] ? e->idioma : "?",
          e->tipo == 'e' ? "embutida" : e->tipo == 'a' ? "addon" : "nenhuma", e->tipo ? " " : "",
          e->tipo ? e->nome : "");
   fflush(stdout);
@@ -1075,7 +1075,7 @@ static void legendaAutomatica(Uint32 agora) {
     if (r < 0 && !(mt->tipo == 'e' ? embFechado : addFechado)) return;
     if (r >= 0) {
       legAuto = 0;
-      printf("[legenda] automatica: ultima escolha '%s' -> %s %d (faixa exata deste titulo) aos %u ms\n",
+      printf("[legenda] automatic: last choice '%s' -> %s %d (track exata of this title) to the %u ms\n",
              mt->idioma[0] ? mt->idioma : "?", r < nEmb ? "embutida" : "addon",
              r < nEmb ? r : r - nEmb, (unsigned)passou);
       fflush(stdout);
@@ -1098,7 +1098,7 @@ static void legendaAutomatica(Uint32 agora) {
     // #287: o audio ja esta no idioma da legenda e o arquivo nao tem forcada.
     // Sem legenda e o pedido, nao uma falha: a ilha fica quieta.
     pilBusca = 0;
-    printf("[legenda] automatica: audio em '%s' = legenda '%s', sem forcada: nenhuma\n",
+    printf("[legenda] automatic: audio in '%s' = subtitle '%s', without forcada: in the\n",
            audio, pref);
     fflush(stdout);
     return;
@@ -1108,7 +1108,7 @@ static void legendaAutomatica(Uint32 agora) {
     // A PESSOA DESLIGOU A MAO (neste titulo, ou por ultimo): nenhuma, mesmo
     // que o arquivo marque uma faixa como padrao.
     if (!strcasecmp(pref, "none") && (origem == LEGMEM_DE_TITULO || origem == LEGMEM_DE_ULTIMA)) {
-      printf("[legenda] automatica: ultima escolha 'none' -> nenhuma\n");
+      printf("[legenda] automatic: last choice 'none' -> in the\n");
       fflush(stdout);
       if (legendaAtiva() >= 0) escolherLegenda(-1);
       return;
@@ -1116,7 +1116,7 @@ static void legendaAutomatica(Uint32 agora) {
     if (pref[0] && strcasecmp(pref, "none")) {
       // Antes era silencio: a pessoa nao sabia se o app tentou. Agora a ilha diz.
       pilFalhou(pref, agora);
-      printf("[legenda] automatica: nada em '%s' (%d embutida(s), %d de addon)\n",
+      printf("[legenda] automatic: nothing in '%s' (%d embutida(s), %d of add-on)\n",
              pref, nEmb, nAdd);
     }
     fflush(stdout);
@@ -1141,14 +1141,14 @@ static void legendaAutomatica(Uint32 agora) {
     }
   }
   if (origem == LEGMEM_DE_TITULO || origem == LEGMEM_DE_ULTIMA)
-    printf("[legenda] automatica: ultima escolha '%s' -> %s %d (%s%s) aos %u ms\n", pref,
+    printf("[legenda] automatic: last choice '%s' -> %s %d (%s%s) to the %u ms\n", pref,
            r < nEmb ? "embutida" : "addon", r < nEmb ? r : r - nEmb,
            r < nEmb ? emb[r] : add[r - nEmb],
            r < nEmb && tipos[r] == LING_LEG_FORCADA ? ", forcada: audio no mesmo idioma" :
            r < nEmb && tipos[r] == LING_LEG_LETREIROS ? ", letreiros: audio no mesmo idioma" : "",
            (unsigned)passou);
   else
-    printf("[legenda] automatica: '%s' -> %s %d (%s%s) aos %u ms\n", pref,
+    printf("[legenda] automatic: '%s' -> %s %d (%s%s) to the %u ms\n", pref,
            r < nEmb ? "embutida" : "addon", r < nEmb ? r : r - nEmb,
            r < nEmb ? emb[r] : add[r - nEmb],
            r < nEmb && tipos[r] == LING_LEG_FORCADA ? ", forcada: audio no mesmo idioma" :
@@ -1162,7 +1162,7 @@ static void legendaAutomatica(Uint32 agora) {
 // de estilo: um caminho so para a seta e para os discos < > do ponteiro.
 static void passoVolume(int d) {
   int antes = cacheboost_volume(), v = cacheboost_volume_passo(d);
-  if (v != antes) cacheboost_backend_ganho(v);
+  if (v != antes) { cacheboost_backend_ganho(v); player_volume_aviso(v); }
 }
 static void passoVelocidade(int d) {
   int antes = video_velocidade_atual(), v = vel_passo(antes, d);
@@ -1321,7 +1321,7 @@ void faixas_atualizar(float dt, Uint32 agora) {
   // ja estava colhido continua na tela, e o fio novo retoma do sidecar parcial.
   if (legOverlay >= 0 && legOverlayRetomar && (Sint32)(agora - legOverlayRetomar) >= 0) {
     legOverlayRetomar = 0;
-    printf("[legenda] faixa %d: nova tentativa %d do mkvass (%s)\n", legOverlay, legOverlayFalhas,
+    printf("[legenda] track %d: new attempt %d of the mkvass (%s)\n", legOverlay, legOverlayFalhas,
            legOverlayTV ? "a TV desenha enquanto isso" : "overlay do app mantido");
     fflush(stdout);
     // Com a TV desenhando, o fio novo so religa o overlay com fala NOVA: o
@@ -1342,11 +1342,11 @@ void faixas_atualizar(float dt, Uint32 agora) {
       // "a TV segura ate os cues chegarem" — e nao tem "voltou" nenhum.
       int voltou = legOverlayFalhas > 0;
       if (voltou)
-        printf("[legenda] faixa %d: o mkvass voltou a entregar (%d blocos, depois de %d falha(s))%s\n",
+        printf("[legenda] track %d: the mkvass returned the entregar (%d blocks, after of %d fails(s))%s\n",
                legOverlay, col, legOverlayFalhas,
                legOverlayTV ? ": a faixa VOLTA ao app (nativa desligada)" : "");
       else
-        printf("[legenda] faixa %d: %d blocos de texto chegaram: o app assume (nativa desligada)\n",
+        printf("[legenda] track %d: %d blocks of text arrived: the app assume (nativa off)\n",
                legOverlay, col);
       fflush(stdout);
       if (legOverlayTV) {
@@ -1372,13 +1372,13 @@ void faixas_atualizar(float dt, Uint32 agora) {
       if (e == MKVASS_NOGO_SEM_RANGE) legOverlayRecusas++;
       legOverlayRetomar = (agora + (Uint32)recuo) | 1u;
       if (col > legOverlayColhidos) legOverlayColhidos = col;
-      printf("[legenda] mkvass falha PASSAGEIRA %d (%s, HTTP %d, curl %d) na faixa %d: tentativa %d em %ld ms, %s\n",
+      printf("[legenda] mkvass fails PASSAGEIRA %d (%s, HTTP %d, curl %d) in the track %d: attempt %d in %ld ms, %s\n",
              e, motivoNoGo(e), http, curl, i, legOverlayFalhas, recuo,
              legOverlayTV ? "a TV segue desenhando por enquanto" : "overlay do app mantido");
       // Recuo LONGO, e dito com todas as letras: o registro do relato mostrava
       // tentativas a 2 s e 5 s batendo na mesma recusa.
       if (e == MKVASS_NOGO_RESTO)
-        printf("[mkvass] servidor recusou o resto: esperando %ld s\n", recuo / 1000);
+        printf("[mkvass] server refused the rest: waiting %ld s\n", recuo / 1000);
       fflush(stdout);
       // Sem nada colhido nao ha o que manter no overlay; depois de
       // MKVASS_TENTATIVAS_OVERLAY tentativas sem fala nova, a pessoa ja
@@ -1386,7 +1386,7 @@ void faixas_atualizar(float dt, Uint32 agora) {
       // ENQUANTO, e a tentativa seguinte que entregar traz a faixa de volta.
       if (!legOverlayTV && (col == 0 || legOverlayFalhas > MKVASS_TENTATIVAS_OVERLAY)) {
         legOverlayTV = 1;
-        printf("[legenda] faixa %d: a TV desenha POR ENQUANTO (%d colhidos), o app segue tentando\n", i, col);
+        printf("[legenda] track %d: the TV draws meanwhile (%d collected); app keeps trying\n", i, col);
         fflush(stdout);
         player_toast_ex(i18n("Legenda ASS: a TV desenha por enquanto (falha de rede); o app tenta de novo"), 6000, "aj_wifi-off", 1);
         legenda_desligar();
@@ -1395,7 +1395,7 @@ void faixas_atualizar(float dt, Uint32 agora) {
     } else {
       int estavaNaTV = legOverlayTV;
       legOverlay = -1; legOverlayNoGo = i; legOverlayNoGoEstado = e; legOverlayTV = 0;
-      printf("[legenda] mkvass no-go %d (%s, HTTP %d, curl %d) na faixa %d: a legenda VOLTA para a TV "
+      printf("[legenda] mkvass in the-go %d (%s, HTTP %d, curl %d) in the track %d: the subtitle Returns to the TV "
              "(nativa religada)\n", e, motivoNoGo(e), http, curl, i);
       fflush(stdout);
       // Aviso na tela: antes a queda era muda e a pessoa so via a legenda
@@ -1416,10 +1416,10 @@ void faixas_atualizar(float dt, Uint32 agora) {
       int ord = video_legenda_ordinal_mkv(i);
       legOverlayEsperando = -1;
       if (f && vaiOverlay(f) && ord >= 0 && video_legenda_atual() == i && video_url_atual()[0]) {
-        printf("[legenda] sonda voltou: faixa %d (%s), o app assume\n", i, f->codec);
+        printf("[legenda] probe returned: track %d (%s), the app assume\n", i, f->codec);
         overlayAssumir(i, ord);
       } else {
-        printf("[legenda] sonda voltou: faixa %d (%s, codec=%s) fica na TV: %s\n", i,
+        printf("[legenda] probe returned: track %d (%s, codec=%s) stays in the TV: %s\n", i,
                f ? f->rotulo : "?", f && f->codec[0] ? f->codec : "?", motivoTV(i));
         fflush(stdout);
         // Sem par no arquivo e uma falha do casamento, nao da TV: avisa, para
@@ -1708,7 +1708,7 @@ static void linhaVelocidade(float x, float y, float w, float a) {
   tw = dir - tx;
   { int c = sel ? 255 : 219, cs = 122;
     TxtLinha ln = txt_linha_corta(TXT_ILHA_FORTE, "Velocidade", c, c, c - 2, 255, tw);
-    TxtLinha ls = txt_linha_corta(TXT_ILHA_GENERO, bloq ? "Indisponível com áudio pelo receptor"
+    TxtLinha ls = txt_linha_corta(TXT_ILHA_GENERO, bloq ? i18n("Indisponível com áudio pelo receptor")
                                   : v == VEL_NORMAL ? "Normal" : "Só neste vídeo",
                                   cs, cs, cs - 2, 255, tw);
     float th = (float)ln.h + 5.0f + (float)ls.h, ty = y + (IL_LN_H - th) * 0.5f;
@@ -1793,7 +1793,7 @@ static void corpoLista(GfxRect c, float a) {
       linhaLista(col, i, x0, y + (i - r) * (IL_LN_H + IL_LN_VAO), w, a);
     }
   }
-  if (!n) txt_bloco(TXT_ILHA_TEXTO, "Nenhuma faixa disponível nesta fonte.", 160, 160, 158, x0 + 10.0f, y + 12.0f, w - 20.0f, 28, a, 2);
+  if (!n) txt_bloco(TXT_ILHA_TEXTO, i18n("Nenhuma faixa disponível nesta fonte."), 160, 160, 158, x0 + 10.0f, y + 12.0f, w - 20.0f, 28, a, 2);
   y += (n ? (fim - r) * IL_LN_H + (fim - r - 1) * IL_LN_VAO : 60.0f) + 14.0f;
   // RODAPE: "2 de 4" e as dicas do codigo, sob um fio de 1 px.
   gfx_cor((GfxRect){ x0, y, w, 1.0f }, 0.0f, 1, 1, 1, 0.07f * a);

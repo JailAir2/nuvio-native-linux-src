@@ -332,7 +332,7 @@ static int acharTracks(const unsigned char *p, long n, MkvFaixa *saida, int max,
   posTracks = sc.pos_tracks;
   tracksNaoVisto = sc.tracks_nao_visto;
   if (sc.tracks_cortado) {
-    printf("[mkv] Tracks tem %lld bytes e o trecho baixado acaba em %lld: %d faixa(s) lidas, lista pode estar incompleta\n",
+    printf("[mkv] Tracks has %lld bytes and the downloaded range ends at %lld: %d track(s) read; list may be incompletete\n",
            sc.tk_tam, sc.tk_disp, nFaixas);
     fflush(stdout);
   }
@@ -420,7 +420,7 @@ static int acharTracks(const unsigned char *p, long n, MkvFaixa *saida, int max,
       // que separa "arquivo esquisito" de "trecho curto" no #92.
       if (tam > disp) {
         tracksCortado = 1;
-        printf("[mkv] Tracks tem %ld bytes e o trecho baixado acaba em %ld: %d faixa(s) lidas, lista pode estar incompleta\n",
+        printf("[mkv] Tracks has %ld bytes and the downloaded range ends at %ld: %d track(s) read; list may be incomplete\n",
                tam, disp, nFaixas);
         fflush(stdout);
       }
@@ -585,7 +585,7 @@ int mkv_tracks_alem(const char *url, MkvFaixa *saida, int max, int *status) {
   if (status) *status = -1;
   if (!url || !url[0] || !saida || max < 1 || posTracks < 0 || !tracksNaoVisto) return 0;
   n = tracksPorPosicao(url, posTracks, saida, max, status);
-  printf("[mkv] faixas pelo SeekHead (pos %lld): %d\n", posTracks, n);
+  printf("[mkv] tracks by the SeekHead (after %lld): %d\n", posTracks, n);
   fflush(stdout);
   return n;
 }
@@ -635,7 +635,7 @@ int mkv_capitulos_alem(const char *url, const unsigned char *cab, long cabN,
   if (n > 0) return n;                   // ja estava na janela
   if (posChapters < 0) return 0;         // SeekHead nao diz: nao chuta
   n = capsPorPosicao(url, posChapters, caps, maxCaps, status);
-  printf("[mkv] capitulos pelo SeekHead (pos %lld): %d\n", posChapters, n);
+  printf("[mkv] chapters by the SeekHead (after %lld): %d\n", posChapters, n);
   fflush(stdout);
   return n;
 }
@@ -902,7 +902,7 @@ int mkv_faixas_e_caps(const char *url, MkvFaixa *saida, int max,
   if (caps && nCaps && !*nCaps && posChapters >= 0)
     *nCaps = capsPorPosicao(url, posChapters, caps, maxCaps, NULL);
   free(buf);
-  printf("[mkv] %d faixas e %d capitulos lidos do cabecalho (%ld bytes)\n",
+  printf("[mkv] %d tracks and %d chapters lidos of the header (%ld bytes)\n",
          achou, (nCaps && caps) ? *nCaps : 0, n);
   fflush(stdout);
   return achou;

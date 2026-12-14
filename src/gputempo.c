@@ -53,11 +53,11 @@ void gputempo_iniciar(void) {
   //   adb shell setprop debug.nuvio.gputempo 1   (lido so na abertura)
   { char pv[PROP_VALUE_MAX] = "";
     if (__system_property_get("debug.nuvio.gputempo", pv) <= 0 || !pv[0] || pv[0] == '0') {
-      printf("[gpu-tempo] desligado (diagnostico: debug.nuvio.gputempo 1)\n");
+      printf("[gpu-tempo] off (diagnostico: debug.Nuvio.gputempo 1)\n");
       return;
     } }
   if (!SDL_GL_ExtensionSupported("GL_EXT_disjoint_timer_query")) {
-    printf("[gpu-tempo] sem GL_EXT_disjoint_timer_query: GPU nao medida\n");
+    printf("[gpu-tempo] without GL_EXT_disjoint_timer_query: GPU not measure\n");
     return;
   }
   *(void **)&pGen      = SDL_GL_GetProcAddress("glGenQueriesEXT");
@@ -66,12 +66,12 @@ void gputempo_iniciar(void) {
   *(void **)&pGetUiv   = SDL_GL_GetProcAddress("glGetQueryObjectuivEXT");
   *(void **)&pGetUi64v = SDL_GL_GetProcAddress("glGetQueryObjectui64vEXT");
   if (!pGen || !pBegin || !pEnd || !pGetUiv || !pGetUi64v) {
-    printf("[gpu-tempo] extensao sem funcoes: GPU nao medida\n");
+    printf("[gpu-tempo] extensao without funcoes: GPU not measure\n");
     return;
   }
   pGen(NQ, q);
   ligado = 1;
-  printf("[gpu-tempo] GL_EXT_disjoint_timer_query ligado\n");
+  printf("[gpu-tempo] GL_EXT_disjoint_timer_query on\n");
 }
 
 // Harvest every finished query, oldest first; stop at the first one still

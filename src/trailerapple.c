@@ -185,7 +185,7 @@ static int montarReduzido(const char *imdb, int teto, char *saida, unsigned tam)
   fputs(melhorInf, g);
   fprintf(g, "%s\n", melhorUri);
   fclose(g); fclose(f);
-  printf("[trailer] apple %s: variante %dpx %s (teto %d)\n", imdb, melhorW, melhorAvc ? "avc1" : "hvc1", teto);
+  printf("[trailer] apple %s: variante %dpx %s (ceiling %d)\n", imdb, melhorW, melhorAvc ? "avc1" : "hvc1", teto);
   fflush(stdout);
   snprintf(saida, tam, "file://%s", cr);
   return 1;
@@ -258,7 +258,7 @@ static int varianteMidia(const char *master, int teto, char *dst, unsigned tam) 
   }
   if (!melhorW) return 0;
   snprintf(dst, tam, "%s", melhorUri);
-  printf("[trailer] apple: variante de midia %dpx %s (teto %d), sem master\n", melhorW, melhorAvc ? "avc1" : "hvc1", teto);
+  printf("[trailer] apple: variante of midia %dpx %s (ceiling %d), without master\n", melhorW, melhorAvc ? "avc1" : "hvc1", teto);
   fflush(stdout);
   return 1;
 }
@@ -403,7 +403,7 @@ static int escolherNaBusca(const char *corpo, const char *titulo, int ano, int s
     }
     if (n > 1) break;
   }
-  printf("[arte-apple] busca titulo=%.160s ano=%d tipo=%s candidatos=%d id=%s ano_encontrado=%d arte=%d\n",
+  printf("[arte-apple] search title=%.160s ano=%d type=%s candidates=%d id=%s ano_found=%d art=%d\n",
          titulo, ano, serie ? "Show" : "Movie", n,
          n == 1 ? achado : "-", n == 1 ? anoAchado : 0, n == 1 && arteAchada[0] != 0);
   if (n != 1) return 0;

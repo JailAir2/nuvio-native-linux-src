@@ -104,7 +104,7 @@ static void sb_carregar(void) {
   }
   E = api;
   sb_carregado = 1;
-  printf("[p2p-motor] libsbengine.dll carregada (%s)\n", E->version());
+  printf("[p2p-motor] libsbengine.dll loaded (%s)\n", E->version());
 }
 
 static int sb_extract_ih(const char *magnet, char out[41]) {
@@ -377,6 +377,7 @@ static struct {
   __typeof__(nuvio_engine_prepare_stream) *prepare_stream;
   __typeof__(nuvio_engine_remove_torrent) *remove_torrent;
   __typeof__(nuvio_engine_stop_stream) *stop_stream;
+  __typeof__(nuvio_engine_set_stream_window) *set_stream_window;
   __typeof__(nuvio_engine_get_stats) *get_stats;
 } F;
 static int carregado;
@@ -417,6 +418,9 @@ static void carregar(void) {
   PEGA(file_init_sized) PEGA(stream_request_init_sized) PEGA(stats_init_sized)
   PEGA(create) PEGA(destroy) PEGA(add_torrent) PEGA(poll_event) PEGA(get_file_count)
   PEGA(get_file) PEGA(prepare_stream) PEGA(remove_torrent) PEGA(stop_stream) PEGA(get_stats)
+  // v2.23: opcional. Uma .so anterior a 2.23 continua carregando; sem ela o
+  // motor nao segue a posicao (o resto do P2P funciona igual).
+  *(void **)&F.set_stream_window = dlsym(h, "nuvio_engine_set_stream_window");
 #undef PEGA
   if (F.api_version() != NUVIO_ENGINE_API_VERSION) {
     erroCarga = "libnuvio_engine.so has another API version";
@@ -424,7 +428,7 @@ static void carregar(void) {
     return;
   }
   carregado = 1;
-  printf("[p2p-motor] libnuvio_engine.so carregada de %s\n", pasta);
+  printf("[p2p-motor] libnuvio_engine.only loaded of %s\n", pasta);
 }
 // Daqui para baixo o mesmo codigo do motor estatico, pelos ponteiros.
 #define nuvio_engine_api_version (*F.api_version)
@@ -446,6 +450,7 @@ static void carregar(void) {
 #define nuvio_engine_prepare_stream (*F.prepare_stream)
 #define nuvio_engine_remove_torrent (*F.remove_torrent)
 #define nuvio_engine_stop_stream (*F.stop_stream)
+#define nuvio_engine_set_stream_window (*F.set_stream_window)
 #define nuvio_engine_get_stats (*F.get_stats)
 #endif
 
@@ -464,7 +469,7 @@ static int criar(const P2pmConfig *c, void **m) {
   // Biblioteca de outra versao (a .so do .tpk e separada): recusa em vez de
   // passar structs com tamanho errado.
   if (nuvio_engine_api_version() != NUVIO_ENGINE_API_VERSION) {
-    printf("[p2p-motor] API do motor %u, esperada %u\n", nuvio_engine_api_version(),
+    printf("[p2p-motor] API of the engine %u, esperada %u\n", nuvio_engine_api_version(),
            NUVIO_ENGINE_API_VERSION);
     return -1;
   }
@@ -510,7 +515,7 @@ static int evPoll(void *m, P2pmEvento *ev) {
     case NUVIO_ENGINE_EVENT_STREAM_STOPPED:         ev->tipo = P2PM_EV_PARADO; break;
     default:                                        ev->tipo = P2PM_EV_OUTRO; break;
   }
-  if (e.dropped_events) printf("[p2p-motor] fila do motor perdeu %llu eventos\n",
+  if (e.dropped_events) printf("[p2p-motor] fila of the engine lost %llu events\n",
                                (unsigned long long)e.dropped_events);
   ev->rid = e.request_id;
   snprintf(ev->tid, sizeof ev->tid, "%s", e.torrent_id);
@@ -553,6 +558,10 @@ static void remover(void *m, const char *tid) {
   nuvio_engine_remove_torrent((nuvio_engine *)m, tid, &rid);
 }
 
+static void seguir(void *m, const char *sid, uint64_t offset, uint64_t janela) {
+  nuvio_engine_set_stream_window((nuvio_engine *)m, sid, offset, janela);
+}
+
 static int stats(void *m, P2pmStats *s) {
   nuvio_engine_stats st;
   nuvio_engine_stats_init(&st);
@@ -560,6 +569,7 @@ static int stats(void *m, P2pmStats *s) {
   s->ram_usada = st.memory_cache_used_bytes;
   s->disco_motor = st.disk_cache_used_bytes;
   s->baixando_bps = st.download_rate_bytes_per_second;
+  s->enviando_bps = st.upload_rate_bytes_per_second;
   s->baixado = st.total_payload_download_bytes;
   s->pares = st.connected_peers;
   s->sementes = st.connected_seeds;
@@ -574,7 +584,7 @@ static int stats(void *m, P2pmStats *s) {
 
 static const P2pmOps REAIS = {
   versao, criar, destruir, addMagnet, evPoll, qtdArquivos, arquivo, preparar,
-  pararStream, remover, stats
+  pararStream, remover, seguir, stats
 };
 const P2pmOps *p2pmotor_ops_reais(void) {
 #ifdef NV_P2P_MOTOR_DLOPEN

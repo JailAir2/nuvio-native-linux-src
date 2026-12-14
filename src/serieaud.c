@@ -287,14 +287,14 @@ static void *buscar(void *arg) {
     pthread_mutex_unlock(&trava);
     free(bruto);
     if (achados >= nEps && achados > 0) {
-      printf("[serieaud] %s T%d: %d episodios do cache, 0 pedidos\n",
+      printf("[serieaud] %s T%d: %d episodes of the cache, 0 requests\n",
              imdb, temp, achados);
       fflush(stdout);
       finalizar(imdb, temp);
       return NULL;
     }
     if (achados > 0) {
-      printf("[serieaud] %s T%d: %d de %d episodios do cache; buscando o resto\n",
+      printf("[serieaud] %s T%d: %d of %d episodes of the cache; buscando the rest\n",
              imdb, temp, achados, nEps);
       fflush(stdout);
     } }
@@ -313,7 +313,7 @@ static void *buscar(void *arg) {
   // nao tem razao para pedir anonimamente.
   if (!trakt_cabecalhos(cab, aut, sizeof aut, chave, sizeof chave) &&
       !trakt_cabecalhos_publicos(cab, chave, sizeof chave)) {
-    printf("[serieaud] sem chave do Trakt; a secao fica vazia\n");
+    printf("[serieaud] without key of the Trakt; the secao stays empty\n");
     fflush(stdout);
     finalizar(imdb, temp);
     return NULL;
@@ -804,7 +804,7 @@ static void cardRetencao(GfxRect c, const SaBloco *b, int usar, float a) {
   float gx, gw, top, bot, passo;
   int i, ult = -1, lo = 0x7fffffff, hi = -1, queda = 0, quedaI = -1;
   char txt[160], s1[32], s2[32];
-  TxtLinha lt = txt_linha(TXT_G26B, "Retenção", 245, 245, 245, 255);
+  TxtLinha lt = txt_linha(TXT_G26B, i18n("Retenção"), 245, 245, 245, 255);
   notasui_painel(c, BL_RAIO, a);
   txt_desenhar_alpha(lt, px, py, a);
   py += (float)lt.h + 14.0f;

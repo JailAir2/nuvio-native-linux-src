@@ -904,7 +904,7 @@ int simkl_continuar(CatItem *saida, int max) {
       saida[b + 1] = t;
     }
   }
-  printf("[simkl] retomada: %d pausado(s) + %d a seguir candidato(s) -> %d\n", nPausados, nP, n);
+  printf("[simkl] resume: %d paused(s) + %d the follow candidato(s) -> %d\n", nPausados, nP, n);
   fflush(stdout);
   if (n) n = trakt_enfeitar_lote_sessao ? trakt_enfeitar_lote_sessao(saida, n, pedido.sessao)
                                        : trakt_enfeitar_lote(saida, n);
@@ -1032,7 +1032,7 @@ static void *fioNota(void *u) {
   snprintf(corpo, sizeof corpo, "{\"%s\":[{\"rating\":%d,\"ids\":{\"imdb\":\"%s\"}}]}",
            !strcmp(a->tipo, "series") ? "shows" : "movies", a->nota, a->id);
   r = pedir(a->pedido, 'P', a->nota ? "/sync/ratings" : "/sync/ratings/remove", NULL, corpo, &st);
-  printf("[simkl] nota %d %s (%s) -> HTTP %d\n", a->nota, a->id, a->tipo, st);
+  printf("[simkl] note %d %s (%s) -> HTTP %d\n", a->nota, a->id, a->tipo, st);
   fflush(stdout); free(r); memset(a, 0, sizeof *a); free(a);
   return NULL;
 }
@@ -1060,8 +1060,8 @@ static int historicoOk(char *r, int st, int visto, const char *id, int qtd, int 
   int ok = st >= 200 && st < 300;
   const char *nf = r ? strstr(r, "\"not_found\"") : NULL;
   if (ok && nf && strstr(nf, "\"ids\"")) ok = 0;
-  if (qtd > 0) printf("[simkl] historico %s %d eps de %s", visto ? "add" : "del", qtd, id);
-  else printf("[simkl] historico %s %s %s", visto ? "add" : "del", serie ? "serie" : "filme", id);
+  if (qtd > 0) printf("[simkl] history %s %d eps of %s", visto ? "add" : "del", qtd, id);
+  else printf("[simkl] history %s %s %s", visto ? "add" : "del", serie ? "serie" : "filme", id);
   printf(" -> %s (HTTP %d)%s\n", ok ? "ok" : "falhou", st,
          nf && strstr(nf, "\"ids\"") ? " [nao encontrado no Simkl]" : "");
   fflush(stdout);
@@ -1104,7 +1104,7 @@ int simkl_titulo_marcar_destino(const SimklDestino *destino, const char *imdb, c
   if (!destino || !destino->aut[0] || !imdb) return 0;
   SmkPedido pedido = *destino;
   if (!simkl_corpo_historico_titulo(corpo, sizeof corpo, imdb, tipo, temporadas, nt, visto)) {
-    printf("[simkl] historico %s %s: sem corpo seguro (serie sem temporadas?); nada mandado\n",
+    printf("[simkl] history %s %s: without body safe (serie without seasons?); nothing mandado\n",
            visto ? "add" : "del", imdb);
     fflush(stdout);
     return 0;
@@ -1290,7 +1290,7 @@ static void scrobbleEnviar(const ScrPedido *p) {
   if (agora < livre) {
     // Janela aberta por 429/5xx: nada sai, nem retry. O stop ainda tenta o
     // historico (o que o app fazia antes do scrobble existir).
-    printf("[simkl] scrobble %s %s: em espera, descartado\n", scrobble_nome(acao), id);
+    printf("[simkl] scrobble %s %s: in waits, dropped\n", scrobble_nome(acao), id);
     fflush(stdout);
     if (acao == SCR_STOP && scrobbleCairNoHistorico(id, p->token, p->cred)) {
       pthread_mutex_lock(&travaScr);

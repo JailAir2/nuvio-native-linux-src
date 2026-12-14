@@ -199,7 +199,7 @@ const TgDados *tgraf_dados(int idx) {
   tgraf_montar(&dados, epsBuf, k, sabe, agT, agE, 0, temAmg ? &at : NULL);
   dIdx = idx; dCat = cat_revisao(); dVisto = vistoep_revisao();
   dAmg = amigostitulo_revisao(); dAgT = agT; dAgE = agE; dNEps = n; dValido = 1;
-  printf("[vistoep] %s: grafico mapa_rev=%u sabe=%d vistos=%d/%d agenda=T%dE%d",
+  printf("[vistoep] %s: grafico map_rev=%u sabe=%d seen=%d/%d agenda=T%of%d",
          dados.imdb, dVisto, sabe, dados.vistos, dados.exibidos, agT, agE);
   for (i = 0; i < dados.n; i++)
     printf(" T%d=%d/%d", dados.t[i].numero, dados.t[i].vistos, dados.t[i].exibidos);

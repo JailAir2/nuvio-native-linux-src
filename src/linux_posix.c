@@ -80,11 +80,11 @@ void nv_posix_dados_preparar(const char *dirArte) {
   const char *pasta = nv_posix_dados_dir();
   char destino[600], origem[600];
   if (!pasta || !*pasta) {
-    printf("[linux] sem $HOME: ajustes e addons nao vao persistir\n");
+    printf("[linux] without $HOME: settings and add-ons not vao persistir\n");
     return;
   }
   if (mkdirp(pasta) != 0) {
-    printf("[linux] nao consegui criar %s: %s\n", pasta, strerror(errno));
+    printf("[linux] not consegui criar %s: %s\n", pasta, strerror(errno));
     return;
   }
   snprintf(destino, sizeof destino, "%s/addons.txt", pasta);
@@ -93,9 +93,9 @@ void nv_posix_dados_preparar(const char *dirArte) {
   snprintf(origem, sizeof origem, "%s/addons.txt", dirArte);
   if (access(origem, R_OK) != 0) return;    // pacote sem lista: nada a semear
   if (copiarArquivo(origem, destino))
-    printf("[linux] addons.txt semeado: %s -> %s\n", origem, destino);
+    printf("[linux] add-ons.txt semeado: %s -> %s\n", origem, destino);
   else
-    printf("[linux] falha ao semear addons.txt em %s\n", destino);
+    printf("[linux] fails to the semear add-ons.txt in %s\n", destino);
 }
 
 const char *nv_posix_addons_dir(const char *dirArte) {
@@ -109,8 +109,8 @@ const char *nv_posix_addons_dir(const char *dirArte) {
 }
 
 void nv_posix_log_caminhos(const char *dirArte) {
-  printf("[linux] dados=%s\n", nv_posix_dados_dir());
-  printf("[linux] arte=%s\n", dirArte && *dirArte ? dirArte : "(nenhum)");
+  printf("[linux] data=%s\n", nv_posix_dados_dir());
+  printf("[linux] art=%s\n", dirArte && *dirArte ? dirArte : "(nenhum)");
   fflush(stdout);
 }
 
@@ -319,12 +319,12 @@ int nv_posix_extplayer_open(const char *url, const char *titulo, const char *pkg
       if (r > 0) {
         // exec falhou: recolhe o filho e diz que nao abriu.
         waitpid(pid, NULL, 0);
-        printf("[linux] player '%s' nao abriu: %s\n", alvo, strerror(err ? err : ENOENT));
+        printf("[linux] player '%s' did not open: %s\n", alvo, strerror(err ? err : ENOENT));
         return 0;
       }
     }
     waitpid(pid, NULL, WNOHANG);   // ja saiu? limpa sem bloquear
-    printf("[linux] player externo: %s\n", alvo);
+    printf("[linux] player external: %s\n", alvo);
     return 1;
   }
 }
@@ -344,6 +344,7 @@ int nv_posix_extplayer_open(const char *url, const char *titulo, const char *pkg
 // como joystick cru), e o stick esquerdo tambem anda.
 #include <SDL2/SDL.h>
 #include "nvlog.h"
+#include "esmaecer.h"
 
 #define NV_MAX_JOY 8
 // v2.1: ZONA MORTA MEDIDA NO DECK. O log do dono mostrava o eixo 1 parado em
@@ -401,14 +402,14 @@ static void logEvento(const SDL_Event *e) {
       // no log, em eventoEixo ("[gamepad] stick ...").
       break;
     case SDL_CONTROLLERBUTTONDOWN: case SDL_CONTROLLERBUTTONUP:
-      printf("[gamepad-log] t=%u %s which=%u botao=%d\n", SDL_GetTicks(),
+      printf("[gamepad-log] t=%u %s which=%u button=%d\n", SDL_GetTicks(),
              e->type == SDL_CONTROLLERBUTTONDOWN ? "CONTROLLERDOWN" : "CONTROLLERUP",
              (unsigned)e->cbutton.which, e->cbutton.button); break;
     case SDL_JOYHATMOTION:
       printf("[gamepad-log] t=%u JOYHAT which=%u hat=%d valor=%d\n",
              SDL_GetTicks(), (unsigned)e->jhat.which, e->jhat.hat, e->jhat.value); break;
     case SDL_JOYBUTTONDOWN: case SDL_JOYBUTTONUP:
-      printf("[gamepad-log] t=%u %s which=%u botao=%d\n", SDL_GetTicks(),
+      printf("[gamepad-log] t=%u %s which=%u button=%d\n", SDL_GetTicks(),
              e->type == SDL_JOYBUTTONDOWN ? "JOYDOWN" : "JOYUP",
              (unsigned)e->jbutton.which, e->jbutton.button); break;
     default: break;
@@ -445,11 +446,11 @@ static void abrirJoy(int indice) {
       fflush(stdout);
       return;
     }
-    printf("[gamepad] %s: SDL nao abriu (%s)\n", SDL_JoystickNameForIndex(indice), SDL_GetError());
+    printf("[gamepad] %s: SDL did not open (%s)\n", SDL_JoystickNameForIndex(indice), SDL_GetError());
   }
   j = SDL_JoystickOpen(indice);
   if (!j) {
-    printf("[gamepad] joystick %d nao abriu (%s)\n", indice, SDL_GetError());
+    printf("[gamepad] joystick %d did not open (%s)\n", indice, SDL_GetError());
     fflush(stdout);
     return;
   }
@@ -457,7 +458,7 @@ static void abrirJoy(int indice) {
   if (livre >= NV_MAX_JOY) { SDL_JoystickClose(j); return; }
   joyCru[livre] = j;
   hatUlt[livre] = 0;
-  printf("[gamepad] %s (%d eixos, %d botoes; sem mapeamento, uso hat e botoes)\n",
+  printf("[gamepad] %s (%d eixos, %d botoes; without mapeamento, uso hat and botoes)\n",
          SDL_JoystickName(j), SDL_JoystickNumAxes(j), SDL_JoystickNumButtons(j));
   fflush(stdout);
 }
@@ -467,7 +468,7 @@ void nv_posix_gamepad_iniciar(void) {
   // SEM ISTO NAO HA CONTROLE NENHUM: o SDL_Init de main.c pede so VIDEO, e o
   // subsistema de controle precisa ser inicializado a parte.
   if (SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER) != 0) {
-    printf("[gamepad] subsistema de controle indisponivel: %s\n", SDL_GetError());
+    printf("[gamepad] subsistema of controle unavailable: %s\n", SDL_GetError());
     fflush(stdout);
     return;
   }
@@ -493,8 +494,10 @@ static int teclaDe(int botao, SDL_Keycode *sym, SDL_Scancode *sc) {
     case SDL_CONTROLLER_BUTTON_B:          *sym = SDLK_ESCAPE; *sc = SDL_SCANCODE_ESCAPE; return 1;
     case SDL_CONTROLLER_BUTTON_BACK:       *sym = SDLK_ESCAPE; *sc = SDL_SCANCODE_ESCAPE; return 1;
     case SDL_CONTROLLER_BUTTON_Y:          *sym = SDLK_BACKSPACE; *sc = SDL_SCANCODE_BACKSPACE; return 1;
-    // v2.9: X (o quadrado do DualShock) alterna a tela cheia. main.c trata o F11.
-    case SDL_CONTROLLER_BUTTON_X:          *sym = SDLK_F11; *sc = SDL_SCANCODE_F11; return 1;
+    // v2.25: o botao OESTE (Quadrado do DualShock, X do Xbox) apaga um
+    // caractere no teclado da tela. Fora do teclado ele nao faz nada; a tela
+    // cheia continua no F11 do teclado fisico.
+    case SDL_CONTROLLER_BUTTON_X:          *sym = SDLK_BACKSPACE; *sc = SDL_SCANCODE_BACKSPACE; return 1;
     // v2.9: L1/LB e R1/RB andam entre os chips do topo dos menus.
     case SDL_CONTROLLER_BUTTON_LEFTSHOULDER:  *sym = SDLK_LEFTBRACKET;  *sc = SDL_SCANCODE_LEFTBRACKET;  return 1;
     case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: *sym = SDLK_RIGHTBRACKET; *sc = SDL_SCANCODE_RIGHTBRACKET; return 1;
@@ -582,6 +585,28 @@ static int eventoHat(SDL_Event *e) {
   return 1;
 }
 
+// v2.21: O CONTROLE CONTA COMO GENTE. Toda entrada que muda a selecao, abre
+// uma tela ou clica usa o MESMO relogio da tecla e do ponteiro (esmaecer_entrada,
+// esmaecer.h), e renova o pedido de "nao apagar a tela" do sistema. Nao ha um
+// segundo relogio: quem manda no descanso continua sendo um so.
+static int atividadeControle(const SDL_Event *e) {
+  int age = 0;
+  switch (e->type) {
+    case SDL_CONTROLLERBUTTONDOWN:
+    case SDL_JOYBUTTONDOWN:
+      age = 1; break;
+    case SDL_JOYHATMOTION:
+      if (e->jhat.value == 0) return 0;   // soltar o hat nao e atividade
+      age = 1; break;
+    case SDL_CONTROLLERAXISMOTION:
+      if (e->caxis.value > -NV_EIXO_ZONA && e->caxis.value < NV_EIXO_ZONA) return 0;
+      break;
+    default: return 0;
+  }
+  SDL_DisableScreenSaver();   // renova o inibidor de ociosidade do sistema
+  return esmaecer_entrada(SDL_GetTicks(), age);
+}
+
 int nv_posix_gamepad_evento(union SDL_Event *ev) {
   SDL_Event *e = (SDL_Event *)ev;
   SDL_Keycode sym;
@@ -589,6 +614,8 @@ int nv_posix_gamepad_evento(union SDL_Event *ev) {
   int i;
   if (!e) return 0;
   logEvento(e);
+  // Acordou a tela: o aperto so acorda, como a primeira tecla (esmaecer.h).
+  if (atividadeControle(e)) return 1;
   if (e->type == SDL_CONTROLLERDEVICEADDED) { abrirJoy(e->cdevice.which); return 1; }
   if (e->type == SDL_JOYDEVICEADDED) {
     // Chega antes do CONTROLLERDEVICEADDED do mesmo aparelho; abrir aqui so o
@@ -599,7 +626,7 @@ int nv_posix_gamepad_evento(union SDL_Event *ev) {
   if (e->type == SDL_CONTROLLERDEVICEREMOVED) {
     for (i = 0; i < NV_MAX_JOY; i++) {
       if (joy[i] && SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(joy[i])) == e->cdevice.which) {
-        printf("[gamepad] saiu %s\n", SDL_GameControllerName(joy[i]));
+        printf("[gamepad] left %s\n", SDL_GameControllerName(joy[i]));
         SDL_GameControllerClose(joy[i]);
         joy[i] = NULL;
       }
@@ -628,7 +655,7 @@ int nv_posix_gamepad_evento(union SDL_Event *ev) {
       // v2.9: L1/R1 do controle sem mapeamento (DualShock 4 cru).
       case 4: sym = SDLK_LEFTBRACKET; break;
       case 5: sym = SDLK_RIGHTBRACKET; break;
-      case 2: sym = SDLK_F11; break;            // quadrado = tela cheia
+      case 2: sym = SDLK_BACKSPACE; break;      // v2.25: quadrado cru = apagar
       default: return 1;
     }
     // v1.8: mesmo cuidado do controle mapeado — um aperto, um passo.
@@ -658,10 +685,89 @@ int nv_posix_gamepad_evento(union SDL_Event *ev) {
   // v2.0: cada tecla que o controle GERA, com o aparelho e o instante. E o
   // outro lado da linha [gamepad-log]: juntos dizem quantos passos um aperto
   // produziu.
-  if (logPad()) printf("[gamepad] -> tecla %s which=%u botao=%d t=%u\n",
+  if (logPad()) printf("[gamepad] -> tecla %s which=%u button=%d t=%u\n",
     e->type == SDL_KEYDOWN ? "DOWN" : "UP", (unsigned)e->cbutton.which,
     e->cbutton.button, (unsigned)SDL_GetTicks());
   return 1;
+}
+
+// v2.21: ABRIR UM LINK EXTERNO (trailer no YouTube) SEM DEPENDER SO DO xdg-open.
+// Ordem: portal do desktop (org.freedesktop.portal.OpenURI), xdg-open, navegador
+// padrao do xdg-settings, e por fim os navegadores conhecidos. Cada tentativa
+// fica em /tmp/nuvio.log com o codigo de saida, e o nome do que funcionou volta
+// em `metodo`.
+static int rodarComando(const char *cmd) {
+  int st = system(cmd);
+  if (st < 0) return -1;
+  if (WIFEXITED(st)) return WEXITSTATUS(st);
+  return -2;   // morto por sinal
+}
+
+static void logTentativa(const char *metodo, const char *url, int rc) {
+  FILE *f = fopen("/tmp/nuvio.log", "a");
+  if (!f) return;
+  fprintf(f, "[trailer] %s url=%s rc=%d\n", metodo, url, rc);
+  fclose(f);
+}
+
+int nv_posix_abrir_url(const char *url, char *metodo, size_t n) {
+  char cmd[1200], base[256];
+  int rc;
+  const char *p;
+  if (metodo && n) metodo[0] = 0;
+  if (!url || !*url) return 0;
+  // So http(s) e nada que o shell possa interpretar.
+  if (strncmp(url, "http://", 7) && strncmp(url, "https://", 8)) return 0;
+  for (p = url; *p; p++)
+    if (*p == '\'' || *p == '"' || *p == '`' || *p == ';' || *p == '$' || *p == '\n') return 0;
+
+  // 1. Portal do desktop: e o caminho que o KDE do SteamOS espera.
+  snprintf(cmd, sizeof cmd,
+    "command -v gdbus >/dev/null 2>&1 && gdbus call --session "
+    "--dest org.freedesktop.portal.Desktop --object-path /org/freedesktop/portal/desktop "
+    "--method org.freedesktop.portal.OpenURI.OpenURI '' '%s' '{}' >/dev/null 2>&1", url);
+  rc = rodarComando(cmd);
+  logTentativa("portal", url, rc);
+  if (rc == 0) { if (metodo && n) snprintf(metodo, n, "portal"); return 1; }
+
+  // 2. xdg-open.
+  snprintf(cmd, sizeof cmd, "command -v xdg-open >/dev/null 2>&1 && xdg-open '%s' >/dev/null 2>&1", url);
+  rc = rodarComando(cmd);
+  logTentativa("xdg-open", url, rc);
+  if (rc == 0) { if (metodo && n) snprintf(metodo, n, "xdg-open"); return 1; }
+
+  // 3. Navegador padrao escolhido no sistema.
+  base[0] = 0;
+  { FILE *f = popen("xdg-settings get default-web-browser 2>/dev/null", "r");
+    if (f) {
+      if (fgets(base, sizeof base, f)) base[strcspn(base, "\r\n")] = 0;
+      pclose(f);
+    }
+  }
+  { char *ponto = strstr(base, ".desktop"); if (ponto) *ponto = 0; }
+  if (base[0]) {
+    snprintf(cmd, sizeof cmd, "command -v '%s' >/dev/null 2>&1 && '%s' '%s' >/dev/null 2>&1 &",
+             base, base, url);
+    rc = rodarComando(cmd);
+    logTentativa(base, url, rc);
+    if (rc == 0) { if (metodo && n) snprintf(metodo, n, "%s", base); return 1; }
+  }
+
+  // 4. Os navegadores que existem numa instalacao comum de Linux.
+  {
+    static const char *NAV[] = { "firefox", "chromium", "chromium-browser",
+                                 "google-chrome", "google-chrome-stable", "brave-browser", "brave" };
+    size_t i;
+    for (i = 0; i < sizeof NAV / sizeof *NAV; i++) {
+      snprintf(cmd, sizeof cmd, "command -v %s >/dev/null 2>&1 && %s '%s' >/dev/null 2>&1 &",
+               NAV[i], NAV[i], url);
+      rc = rodarComando(cmd);
+      logTentativa(NAV[i], url, rc);
+      if (rc == 0) { if (metodo && n) snprintf(metodo, n, "%s", NAV[i]); return 1; }
+    }
+  }
+  logTentativa("nenhum", url, -1);
+  return 0;
 }
 
 #endif /* NV_LINUX_DESKTOP && !_WIN32 */

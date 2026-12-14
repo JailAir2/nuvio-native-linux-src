@@ -44,7 +44,7 @@ static void pedirEpisodios(int idx, const char *imdb) {
   }
   snprintf(ped[vaga].imdb, sizeof ped[vaga].imdb, "%s", imdb);
   ped[vaga].quando = agora;
-  printf("[cw] %s terminado sem lista de episodios: pedindo para achar o proximo\n", imdb);
+  printf("[cw] %s finished without list of episodes: asking to achar the next\n", imdb);
   desc_episodios(idx, 0);
 }
 

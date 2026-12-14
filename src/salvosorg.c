@@ -120,7 +120,7 @@ void sorg_carregar(void) {
     for (i = 0; i < nMapa; i++)
       if (sorg_categoria_indice(mapa[i].cat) >= 0) mapa[k++] = mapa[i];
     nMapa = k; }
-  printf("[salvos] organizacao do perfil %d: %d categorias, %d titulos nelas\n",
+  printf("[salvos] organizacao of the profile %d: %d categories, %d titles in them\n",
          p, nCats, nMapa);
   fflush(stdout);
 }

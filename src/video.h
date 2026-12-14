@@ -481,6 +481,28 @@ const char *video_hdr(void);   // hdrType cru: "none", "HDR10", "DolbyVision"...
 int  video_largura(void);
 int  video_altura(void);
 
+// v2.23: ficha tecnica do que esta tocando, para o painel de informacoes do
+// player (fix 5C). Tudo zero/vazio quando o valor nao e conhecido — a tela
+// mostra "-" em vez de inventar. So o backend mpv (Linux desktop) preenche.
+typedef struct {
+  int largura, altura;      // do quadro decodificado
+  int fps_x100;             // quadros por segundo x100
+  long long vbitrate;       // bits/s
+  char vcodec[32];          // codec, com o perfil quando o mpv informa
+  int canais;               // canais de audio
+  int taxa_audio;           // amostras por segundo (48000)
+  long long abitrate;       // bits/s
+  char acodec[32];
+  int velocidade_x100;      // velocidade de reproducao x100 (100 = normal)
+} VideoTec;
+#ifdef NV_LINUX_DESKTOP
+void video_tec_atual(VideoTec *t);
+// v2.24: o botao de proporcao do player no backend mpv. A ordem e a do ciclo
+// do botao: Original, Fit, 16:9, 4:3 e Fill (estica). Aplica na hora.
+enum { NV_ASP_ORIGINAL = 0, NV_ASP_FIT, NV_ASP_16_9, NV_ASP_4_3, NV_ASP_FILL, NV_ASP_N };
+void video_aspecto_mpv(int modo);
+#endif
+
 // --- TELA PRETA COM AUDIO TOCANDO -------------------------------------------
 //
 // NAO DA PARA DETECTAR, e isso foi MEDIDO neste aparelho, nao suposto: o uMS

@@ -4,6 +4,7 @@
 #include "notasfontes.h"
 #include "extras.h"
 #include "posterprov.h"
+#include "postercomum.h"
 #include "streams.h"
 #include "marco.h"
 #include "vistoep.h"
@@ -18,6 +19,10 @@
 #include "comentordem.h"
 #include "idiomacod.h"
 #include "linguas.h"
+#ifdef NV_LINUX_DESKTOP
+#include "linux_posix.h"   // v2.21: abrir o trailer fora do app sem depender do xdg-open
+#include "avisos.h"        // v2.21: mostrar o endereco quando nenhum navegador abrir
+#endif
 extern void cat_historico_definir_id(const char *imdb, const char *tipo, int visto);
 #include <pthread.h>
 #include <stdint.h>
@@ -91,7 +96,7 @@ int extras_fonte_percentual(int fonte) {
 void extras_definir_chave(const char *chave) {
   if (!chave || !*chave) return;
   snprintf(mdbChave, sizeof mdbChave, "%s", chave);
-  printf("[extras] mdblist: chave da conta\n");
+  printf("[extras] MDBList: key of the account\n");
   fflush(stdout);
 }
 
@@ -103,14 +108,14 @@ void extras_carregar(const char *dirArte) {
   snprintf(dirArteEx, sizeof dirArteEx, "%s", dirArte ? dirArte : ".");
   snprintf(caminho, sizeof caminho, "%s/mdblist.txt", dirArte ? dirArte : ".");
   f = fopen(caminho, "r");
-  if (!f) { printf("[extras] mdblist ausente\n"); fflush(stdout); return; }
+  if (!f) { printf("[extras] MDBList missing\n"); fflush(stdout); return; }
   if (fgets(mdbChave, sizeof mdbChave, f)) {
     char *fim = mdbChave + strlen(mdbChave);
     while (fim > mdbChave && (fim[-1] == '\n' || fim[-1] == '\r')) *--fim = 0;
   }
   fclose(f);
   snprintf(mdbChavePacote, sizeof mdbChavePacote, "%s", mdbChave);
-  printf("[extras] mdblist %s\n", mdbChave[0] ? "ok" : "vazio"); fflush(stdout);
+  printf("[extras] MDBList %s\n", mdbChave[0] ? "ok" : "vazio"); fflush(stdout);
 }
 
 int extras_nota(int fonte) {
@@ -753,7 +758,7 @@ static void *buscar(void *arg) {
   if (parte != 1 && serie && temTrakt) {
     snprintf(url, sizeof url,
              "https://api.trakt.tv/shows/%s/progress/watched", id);
-    printf("[vistoep] %s: consulta trakt progress/watched\n", id);
+    printf("[vistoep] %s: consulta Trakt progress/watched\n", id);
     corpo = rede_baixar_com(url, 20, cab);
     if (corpo) {
       unsigned char novo[EX_VIS_T][EX_VIS_E];
@@ -813,7 +818,7 @@ static void *buscar(void *arg) {
               vistoep_fonte_se_sessao(id, t, en, visto, quandoMs, &fonte, perfilSessao);
               { char cru[16] = "ausente";
                 js_bruto(q, qf, "completed", cru, sizeof cru);
-                printf("[vistoep] %s T%dE%d: trakt completed=%s lido=%d last_ms=%lld mapa=%d\n",
+                printf("[vistoep] %s T%of%d: Trakt completed=%s read=%d last_ms=%lld map=%d\n",
                        id, t, en, cru, visto, quandoMs, vistoep_estado(id, t, en)); }
               // Barrado nao entra na matriz nem na conta de vistos do topo.
               if (fonte.bloqueados != barrados) visto = 0;
@@ -829,7 +834,7 @@ static void *buscar(void *arg) {
       // nao aparece na lista" nao distingue resposta vazia de parser errado de
       // teto estourado. Foi exatamente essa duvida que custou tres deploys no
       // dia em que o mapa nasceu.
-      printf("[vistoep] %s: %d episodios no mapa (%d vistos)\n",
+      printf("[vistoep] %s: %d episodes in the map (%d seen)\n",
              id, vistoep_total(id), vistoep_contar(id));
       // E A LINHA POR FONTE: quantos o TRAKT marcou nesta leitura, quantos ele
       // tentou marcar e a desmarcacao da pessoa barrou (e quais). A conta Nuvio
@@ -838,7 +843,7 @@ static void *buscar(void *arg) {
       // TV, "quem ainda acha que o episodio foi visto?".
       vistoep_fonte_log(id, "trakt", &fonte);
       { int discordam = 0, daConta = contalib_vistos_do_titulo(id, &discordam);
-        printf("[vistoep] %s: conta Nuvio tem %d episodios (%d deles desmarcados aqui); "
+        printf("[vistoep] %s: account Nuvio has %d episodes (%d deles desmarcados here); "
                "nao aplicada ao mapa com Trakt ativo\n", id, daConta, discordam); }
       // O TOPO DO TRAKT conta o que a pessoa desmarcou: sem descontar, a serie
       // voltava a "100% assistida" e ao selo de vista com episodios desmarcados.
@@ -881,7 +886,7 @@ static void *buscar(void *arg) {
       }
       pthread_mutex_unlock(&trava);
     } else {
-      printf("[vistoep] %s: consulta trakt sem corpo; mapa preservado\n", id);
+      printf("[vistoep] %s: consulta Trakt without body; map preservado\n", id);
       fflush(stdout);
     }
   }
@@ -896,9 +901,9 @@ static void *buscar(void *arg) {
   corpo = rede_baixar_com(url, 12, cab);
   // Diagnostico: "notas=0/11" nao dizia se o Trakt nao respondeu ou respondeu
   // sem rating; uma linha por resultado separa rede de parse.
-  if (!corpo) printf("[extras] %s: ratings trakt sem resposta\n", id);
+  if (!corpo) printf("[extras] %s: ratings Trakt no answer\n", id);
   else if (js_num(corpo, NULL, "rating", 0.0) <= 0.0)
-    printf("[extras] %s: ratings trakt respondeu sem nota\n", id);
+    printf("[extras] %s: ratings Trakt answered without note\n", id);
   if (corpo) {
     int n = para100(js_num(corpo, NULL, "rating", 0.0));
     int v = (int)js_num(corpo, NULL, "votes", 0.0);
@@ -949,12 +954,12 @@ static void *buscar(void *arg) {
       comNota = aplicarMdblist(id, corpo, tmdbId, serie, &pedidas);
       if (!comNota) {
         amostraCorpo(corpo, amostra, sizeof amostra);
-        printf("[extras] %s: mdblist http=%d sem nota corpo=%s\n",
+        printf("[extras] %s: MDBList http=%d without note body=%s\n",
                id, status, amostra);
       }
       free(corpo);
     } else {
-      printf("[extras] %s: mdblist http=%d sem resposta\n", id, status);
+      printf("[extras] %s: MDBList http=%d no answer\n", id, status);
     }
     if (!comNota) {
       int k;
@@ -964,11 +969,11 @@ static void *buscar(void *arg) {
         if (mdblistPostProvedor(id, k, tmdbId, serie)) comNota++;
       }
     }
-    printf("[extras] %s: mdblist pediu %d fontes, %d com nota\n",
+    printf("[extras] %s: MDBList asked %d sources, %d with note\n",
            id, pedidas, comNota);
   } else if (parte != 0) {
     // Ate aqui um "notas=0/11" parecia igual com ou sem chave configurada.
-    printf("[extras] %s: mdblist nao consultado (%s)\n", id,
+    printf("[extras] %s: MDBList not consultado (%s)\n", id,
            !mdbChave[0] ? "sem chave" : "ajuste desligado");
   }
 
@@ -1751,7 +1756,7 @@ void extras_pedir(const char *imdb, int serie, long tmdbId) {
   // tem de ser refeitos por /tv e /shows (detail.c repede).
   if (!strcmp(idPedido, imdb) && seriePedido == serie &&
       !strcmp(audioPedido, PREF_AUDIO()) && nv_perfil_sessao_atual(sessaoPedido)) {
-    printf("[vistoep] %s: extras reutilizados; fio=%d pronto=%d; sem nova consulta\n",
+    printf("[vistoep] %s: extras reutilizados; thread=%d ready=%d; without new consulta\n",
            imdb, fioVivo, progressoPronto);
     fflush(stdout);
     pthread_mutex_unlock(&trava); return; }
@@ -2297,7 +2302,7 @@ void extras_trailer_abrir(int i) {
   char url[128];
   snprintf(url, sizeof url, "https://www.youtube.com/watch?v=%s", yt);
 #ifdef NV_VIDAA
-  printf("[extras] youtube externo indisponivel no VIDAA\n");
+  printf("[extras] youtube external unavailable in the VIDAA\n");
   fflush(stdout);
 #elif defined(__EMSCRIPTEN__) || defined(NV_TPK) || defined(NV_ANDROID)
   // SAMSUNG (e Android, por ora; TODO Intent ACTION_VIEW): NAO abre mais nada (#136). No wgt o window.open trocava a
@@ -2305,10 +2310,24 @@ void extras_trailer_abrir(int i) {
   // Voltar nao tinha mais o Nuvio para onde voltar. O trailer da Samsung
   // toca dentro do app (detail.c, SEC_TRAILERS); chegar aqui e defeito de
   // quem chamou, e fica no registro.
-  printf("[trailer] extras_trailer_abrir na Samsung ignorado (%s)\n", url);
+  printf("[trailer] extras_trailer_open in the Samsung ignored (%s)\n", url);
   fflush(stdout);
 #elif defined(NV_LINUX_DESKTOP)
-  SDL_OpenURL(url);
+  // v2.21: NAO DEPENDE SO DO xdg-open. linux_posix.c tenta o portal do desktop,
+  // o xdg-open, o navegador padrao do sistema e os navegadores conhecidos, e
+  // grava cada tentativa em /tmp/nuvio.log. Se nenhum abrir, a pessoa VE o
+  // endereco na tela em vez de o clique nao fazer nada.
+  { char metodo[64] = "";
+    if (nv_posix_abrir_url(url, metodo, sizeof metodo)) {
+      printf("[trailer] open by %s: %s\n", metodo, url);
+    } else {
+      char texto[220];
+      printf("[trailer] in the navegador opened: %s\n", url);
+      snprintf(texto, sizeof texto, "%s", url);
+      avisos_modo_seguro("trailer-url", "Trailer", texto);
+    }
+    fflush(stdout);
+  }
 #elif defined(__APPLE__)
   char cmd[160];
   snprintf(cmd, sizeof cmd, "open '%s'", url);
@@ -2338,7 +2357,7 @@ const char *extras_colecao_capa(void) { return colCapa; }
 const char *extras_colecao_fundo(void) { return colFundo; }
 const char *extras_colecao_sinopse(void) { return colSinopse; }
 const char *extras_colecao_poster(int i) {
-  return (i >= 0 && i < nCol) ? posterprov_card(NULL, col[i].tmdb, "movie", col[i].poster) : "";
+  return (i >= 0 && i < nCol) ? postercomum_campos(NULL, NULL, col[i].tmdb, "movie", col[i].poster, NULL, NULL) : "";
 }
 const char *extras_colecao_sinopse_parte(int i) {
   return (i >= 0 && i < nCol) ? col[i].sinopse : "";
@@ -2632,12 +2651,12 @@ static void *lacoResumo(void *ignorado) {
         if (!comNota && !cortado) {
           char amostra[128];
           amostraCorpo(corpo, amostra, sizeof amostra);
-          printf("[extras] %s: mdblist http=%d sem nota corpo=%s\n",
+          printf("[extras] %s: MDBList http=%d without note body=%s\n",
                  id, status, amostra);
         }
         free(corpo);
       } else if (!cortado) {
-        printf("[extras] %s: mdblist http=%d sem resposta\n", id, status);
+        printf("[extras] %s: MDBList http=%d no answer\n", id, status);
       }
     }
 

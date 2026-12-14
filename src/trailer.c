@@ -357,7 +357,7 @@ static void nativoAplicar(void) {
   if (!volumeTocandoEnviado && video_tocando()) {
     volumeTocandoEnviado = 1;
     video_volume(comSom ? 100 : 0);
-    printf("[trailer] tpk volume %d reenviado no primeiro tocando\n", comSom ? 100 : 0);
+    printf("[trailer] tpk volume %d reenviado in the first playing\n", comSom ? 100 : 0);
     fflush(stdout);
   }
 #endif
@@ -429,7 +429,7 @@ void trailer_abrir(const char *fonte, GfxRect r, int som, int modoCheia) {
   // aberto, falha antiga, estado JS que nao volta a -2 — esta linha mostra
   // no registro da proxima Samsung, sem precisar de TV na mesa.
   if (nova) {
-    printf("[trailer] tentativa: aberto=%d cheia=%d falhou=%d estado=%d anterior=%.40s\n",
+    printf("[trailer] attempt: open=%d full=%d failed=%d state=%d previous=%.40s\n",
            aberto, cheia, falhouUltima, trailer_js_estado(), fonteAtual[0] ? fonteAtual : "-");
     fflush(stdout);
   }
@@ -526,7 +526,7 @@ int trailer_continuar(GfxRect r, int som) {
   snprintf(f, sizeof f, "%s", fonteAtual);
   noCartao = 0;   // o destino ja pertence ao detalhe antes de recalcular
   trailer_abrir(f, r, som, 0);
-  printf("[trailer] continua %.60s %s\n", f, comSom ? "com som" : "mudo");
+  printf("[trailer] continues %.60s %s\n", f, comSom ? "with sound" : "muted");
   fflush(stdout);
   return 1;
 }
@@ -581,7 +581,7 @@ int trailer_mostra_video(void) {
   if (!porque) return 0;
   if (!mostraLogado) {
     mostraLogado = 1;
-    printf("[trailer] tpk: plano visivel +%ums (%s, posicao %.2fs)\n", (unsigned)(t - abertoEm), porque, video_pos());
+    printf("[trailer] tpk: plan visivel +%ums (%s, position %.2fs)\n", (unsigned)(t - abertoEm), porque, video_pos());
     fflush(stdout);
   }
   return 1;
@@ -633,7 +633,7 @@ void trailer_atualizar(Uint32 agora) {
       // `agora` vem do inicio do quadro e abertoEm de SDL_GetTicks no meio
       // dele: no quadro da abertura a diferenca e negativa, vira 0.
       Sint32 ms = abertoEm ? (Sint32)(agora - abertoEm) : 0;
-      printf("[trailer] estado %d -> %d +%dms\n", visto, e, ms > 0 ? (int)ms : 0);
+      printf("[trailer] state %d -> %d +%dms\n", visto, e, ms > 0 ? (int)ms : 0);
       fflush(stdout);
       visto = e;
     } }

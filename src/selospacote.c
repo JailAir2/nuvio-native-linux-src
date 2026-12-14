@@ -432,7 +432,7 @@ static void compilaPacote(Pacote *p) {
       for (const char *q = f->padrao; *q; q++) h = h * 33 + (unsigned char)*q;
       for (v = 0; v < nv; v++) if (vistos[v] == h) ja = 1;
       if (!ja) { if (nv < 32) vistos[nv++] = h;
-      printf("[selos] padrao ignorado (\"%s\", %s): %s\n", f->nome, p->nome, erro); }
+      printf("[selos] default ignored (\"%s\", %s): %s\n", f->nome, p->nome, erro); }
       continue;
     }
     c->raw = f;
@@ -579,7 +579,7 @@ static void selospacote_iniciar_i(void) {
     free(t);
   }
   reconstruir();
-  printf("[selos] perfil %d: %d pacote(s)%s%s\n", perfil, nPac, ativo >= 0 ? ", ativo: " : ", ativo: Do Nuvio",
+  printf("[selos] profile %d: %d package(s)%s%s\n", perfil, nPac, ativo >= 0 ? ", ativo: " : ", ativo: Do Nuvio",
          ativo >= 0 ? pac[ativo].nome : "");
   fflush(stdout);
 }
@@ -608,7 +608,7 @@ static void selospacote_conta_do_blob_i(const char *blob) {
   conta = novo;
   gravarConta(perfilLido);
   reconstruir();
-  printf("[selos] conta: %d pacote(s)\n", conta.n);
+  printf("[selos] account: %d package(s)\n", conta.n);
   fflush(stdout);
 }
 void selospacote_conta_do_blob(const char *blob) { travar(); selospacote_conta_do_blob_i(blob); soltar(); }
@@ -829,7 +829,7 @@ static int embCarregar(void) {
     }
   }
   embOk = embPac[0].nc > 0;
-  printf("[selos] embutidos: padrao %d, colorido %d filtros%s\n", embPac[0].nc, embPac[1].nc,
+  printf("[selos] embutidos: default %d, colorido %d filtros%s\n", embPac[0].nc, embPac[1].nc,
          SELOS_IMAGENS_NA_REDE ? " (imagens do CDN)" : "");
   fflush(stdout);
   return embOk;

@@ -130,8 +130,8 @@ static int resolverMetodos(JNIEnv *env) {
 // app. Guarda a classe e os jmethodID para os fios do SDL usarem depois.
 JNIEXPORT void JNICALL Java_space_nuvio_nativelegacy_NvPlayer_nativeIniciar(JNIEnv *env, jclass cls) {
   if (!gCls) gCls = (*env)->NewGlobalRef(env, cls);
-  if (!resolverMetodos(env)) { gCls = NULL; printf("[video] android: metodos do NvPlayer nao achados\n"); }
-  else printf("[video] android: ponte do NvPlayer pronta\n");
+  if (!resolverMetodos(env)) { gCls = NULL; printf("[video] Android: metodos of the NvPlayer not achados\n"); }
+  else printf("[video] Android: ponte of the NvPlayer ready\n");
   fflush(stdout);
 }
 
@@ -151,7 +151,7 @@ JNIEXPORT void JNICALL Java_space_nuvio_nativelegacy_NvPlayer_nativeAudioEstado(
     int g = fmt == 1 ? CB_GANHO_PCM : fmt == 2 ? CB_GANHO_PASSTHROUGH : CB_GANHO_DESCONHECIDO;
     cacheboost_ganho_relato(g);
     if (g != ultimoGanho && g != CB_GANHO_DESCONHECIDO) {
-      printf("[video] android audio: %s\n", g == CB_GANHO_PASSTHROUGH ? "passthrough (sem reforco)" : "PCM (reforco disponivel)");
+      printf("[video] Android audio: %s\n", g == CB_GANHO_PASSTHROUGH ? "passthrough (sem reforco)" : "PCM (reforco disponivel)");
       fflush(stdout);
     }
     ultimoGanho = g; }
@@ -250,7 +250,7 @@ static JNIEnv *ambiente(void) {
   return env;
 }
 static void fimChamada(JNIEnv *env) {
-  if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionClear(env); printf("[video] android: excecao no NvPlayer\n"); fflush(stdout); }
+  if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionClear(env); printf("[video] Android: excecao in the NvPlayer\n"); fflush(stdout); }
 }
 static void kSemArg(jmethodID m) {
   JNIEnv *env = ambiente();
@@ -424,7 +424,7 @@ static void escolherAudioPreferido(void) {
   }
   k = audioesc_escolher(c, nAudio, &o);
   if (k < 0 || k == audioAtual) return;
-  printf("[video] audio pela ordem (%s): %s (faixa %d de %d)\n", audioesc_origem_nome(o), faixaAudio[k].rotulo, k + 1, nAudio);
+  printf("[video] audio by the order (%s): %s (track %d of %d)\n", audioesc_origem_nome(o), faixaAudio[k].rotulo, k + 1, nAudio);
   video_escolher_audio(k);
 }
 
@@ -494,7 +494,7 @@ JNIEXPORT void JNICALL Java_space_nuvio_nativelegacy_NvPlayer_nativeFaixasFim(JN
   }
   nAudio = nNovasA;
   nNovasA = nNovasL = 0;
-  printf("[video] faixas: %d audio, %d legenda\n", nAudio, nLeg);
+  printf("[video] tracks: %d audio, %d subtitle\n", nAudio, nLeg);
   fflush(stdout);
   // Recarregar de reconexao: devolve as faixas que a pessoa tinha.
   if (reconFaixasPend) {
@@ -503,7 +503,7 @@ JNIEXPORT void JNICALL Java_space_nuvio_nativelegacy_NvPlayer_nativeFaixasFim(JN
       reconFaixasPend = 0;
       if (reconAudio >= 0 && reconAudio < nAudio) video_escolher_audio(reconAudio);
     }
-    printf("[video] reconexao: faixas devolvidas (audio %d, legenda %d)\n", reconAudio, reconLeg);
+    printf("[video] reconnect: tracks devolvidas (audio %d, subtitle %d)\n", reconAudio, reconLeg);
     fflush(stdout);
     return;
   }
@@ -646,7 +646,7 @@ static void estadoRetomada(int estado) {
 JNIEXPORT void JNICALL Java_space_nuvio_nativelegacy_NvPlayer_nativeTela(JNIEnv *env, jclass cls, jint hdr, jint dv) {
   (void)env; (void)cls;
   stream_definir_tela(hdr, dv);
-  printf("[video] android tela hdr=%d dv=%d\n", (int)hdr, (int)dv);
+  printf("[video] Android screen HDR=%d DV=%d\n", (int)hdr, (int)dv);
   fflush(stdout);
 }
 
@@ -662,7 +662,7 @@ JNIEXPORT void JNICALL Java_space_nuvio_nativelegacy_NvPlayer_nativeErroTexto(JN
   char t[512];
   (void)cls;
   deJString(env, texto, t, sizeof t);
-  printf("[video] android erro: %s\n", t);
+  printf("[video] Android error: %s\n", t);
   fflush(stdout);
 }
 
@@ -671,7 +671,7 @@ JNIEXPORT void JNICALL Java_space_nuvio_nativelegacy_NvPlayer_nativeAudioLog(JNI
   char t[512];
   (void)cls;
   deJString(env, texto, t, sizeof t);
-  printf("[video] android audio: %s\n", t);
+  printf("[video] Android audio: %s\n", t);
   fflush(stdout);
 }
 
@@ -684,7 +684,7 @@ JNIEXPORT void JNICALL Java_space_nuvio_nativelegacy_NvPlayer_nativeHdr(JNIEnv *
              !strcmp(h, "DolbyVision") ? "DolbyVision" : "none";
   dvAtual = dv != 0;
   atmosAtual = atmos != 0;
-  printf("[video] android hdr=%s dv=%d atmos=%d\n", (const char *)hdrAtual, dvAtual, atmosAtual);
+  printf("[video] Android HDR=%s DV=%d atmos=%d\n", (const char *)hdrAtual, dvAtual, atmosAtual);
   fflush(stdout);
 }
 
@@ -697,7 +697,7 @@ JNIEXPORT void JNICALL Java_space_nuvio_nativelegacy_NvPlayer_nativeCache(JNIEnv
   cacheboost_cache_relato(estado, pedidoMb, limiteMb, usadoMb);
   if (estado != ultimo) {
     ultimo = estado;
-    printf("[video] android cache: estado %d, pedido %d MB, limite %d MB\n", (int)estado, (int)pedidoMb, (int)limiteMb);
+    printf("[video] Android cache: state %d, request %d MB, limit %d MB\n", (int)estado, (int)pedidoMb, (int)limiteMb);
     fflush(stdout);
   }
 }
@@ -731,7 +731,7 @@ JNIEXPORT void JNICALL Java_space_nuvio_nativelegacy_NvPlayer_nativeEvento(JNIEn
     case EV_ERRO:    reconErroCod = a; reconErroVideo = b == 2; /* Media3 C.TRACK_TYPE_VIDEO */
                      reconErroPend = 1; tocando = 0;
                      snprintf(erroTxt, sizeof erroTxt, "%d player error:%d", a, b);
-                     printf("[video] android: erro do player %d (%d)\n", a, b); break;
+                     printf("[video] Android: error of the player %d (%d)\n", a, b); break;
     case EV_TAMANHO: largura = a; altura = b; break;
     case EV_BUFFER:
       if (a < 100) {
@@ -773,7 +773,7 @@ JNIEXPORT void JNICALL Java_space_nuvio_nativelegacy_NvPlayer_nativeEvento(JNIEn
       break;
     default: break;
   }
-  if (tipo != EV_BUFFER) { printf("[video] android evento %d (%d, %d)\n", tipo, a, b); fflush(stdout); }
+  if (tipo != EV_BUFFER) { printf("[video] Android event %d (%d, %d)\n", tipo, a, b); fflush(stdout); }
 }
 
 // --- video.h (C -> Kotlin) -----------------------------------------------------
@@ -807,7 +807,7 @@ static int abrirSessao(int inicioMs, int fracao) {
   if (!travaLeg) travaLeg = SDL_CreateMutex();
   unsigned geracao = novaRetomada(-1);
   env = ambiente();
-  if (!env) { falhou = 1; printf("[video] android: NvPlayer indisponivel\n"); fflush(stdout); return 0; }
+  if (!env) { falhou = 1; printf("[video] Android: NvPlayer unavailable\n"); fflush(stdout); return 0; }
   // F07: the cache limit is sticky in Kotlin (read at each open), so it only
   // crosses JNI when it changes. Posted before the open on the same main
   // thread queue, it is in place when the open runs.
@@ -872,13 +872,13 @@ static int abrirSessao(int inicioMs, int fracao) {
       if ((*env)->ExceptionCheck(env)) {
         (*env)->ExceptionClear(env);
         estadoRetomada(-1);
-        printf("[video] retomada: abrirRetomada recusado, abre do inicio e o player busca depois\n");
+        printf("[video] resume: abrirRetomada refused, opens of the start and the player search after\n");
         fflush(stdout);
         (*env)->CallStaticVoidMethod(env, gCls, mAbrir, u, c);
       }
     } else if (mAbrirPosicao) {
       if (fracao > 0 && inicioMs <= 0) {
-        printf("[video] retomada: casca sem abrirRetomada, o player busca depois do pronto\n");
+        printf("[video] resume: casca without abrirRetomada, the player search after of the ready\n");
         fflush(stdout);
       }
       if (inicioMs > 0) estadoRetomada(0);
@@ -1001,7 +1001,7 @@ void video_bombear(void) {
   if (reconBuscarMs >= 0 && prontoLoad &&
       (video_retomada_inicial_estado() != 0 || tocando || reconPausado)) {
     if (video_retomada_inicial_estado() != 1) kInt(mBuscar, reconBuscarMs);
-    printf("[video] reconexao: retomado em %ds\n", reconBuscarMs / 1000);
+    printf("[video] reconnect: retomado in %ds\n", reconBuscarMs / 1000);
     fflush(stdout);
     reconBuscarMs = -1;
   }
@@ -1029,20 +1029,20 @@ void video_bombear(void) {
         reconPausado = pausaPedida;
       }
       if (recon.tentativa != antes) {
-        printf("[video] conexao caiu (%d): tentativa %d/%d, espera %us\n",
+        printf("[video] connection fell (%d): attempt %d/%d, waits %us\n",
                reconErroCod, recon.tentativa, NV_RECON_MAX,
                nv_recon_espera_ms(recon.tentativa) / 1000u);
         fflush(stdout);
       }
       bufferando = 0;
     } else {
-      if (recon.esgotou) { printf("[video] reconexao: desistiu depois de %d tentativas\n", NV_RECON_MAX); fflush(stdout); }
+      if (recon.esgotou) { printf("[video] reconnect: desistiu after of %d attempts\n", NV_RECON_MAX); fflush(stdout); }
       falhou = 1;
     }
   }
   if (falhou) recarregarPausa = -1;
   if (nv_recon_vencida(&recon, SDL_GetTicks())) {
-    printf("[video] reconectando: alvo %.0fs, tentativa %d\n", recon.alvo, recon.tentativa);
+    printf("[video] reconectando: target %.0fs, attempt %d\n", recon.alvo, recon.tentativa);
     fflush(stdout);
     reconFaixasPend = 1;
     reconBuscarMs = recarregarPausa < 0 && recon.alvo > 1.0 ? (int)(recon.alvo * 1000.0) : -1;
@@ -1153,7 +1153,7 @@ void video_janela_fonte(int sx, int sy, int sw, int sh, int dx, int dy, int dw, 
   X  = (int)(dx - sx * ex + (dx - sx * ex < 0 ? -0.5 : 0.5));
   Y  = (int)(dy - sy * ey + (dy - sy * ey < 0 ? -0.5 : 0.5));
 
-  printf("[video] android recorte %d,%d %dx%d de %.0fx%.0f -> janela %d,%d %dx%d\n",
+  printf("[video] Android crop %d,%d %dx%d of %.0fx%.0f -> window %d,%d %dx%d\n",
          sx, sy, sw, sh, qw, qh, X, Y, W, H);
   fflush(stdout);
   ultX = X; ultY = Y; ultW = W; ultH = H; temUlt = 1;

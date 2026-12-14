@@ -3,6 +3,7 @@
 #include "vertudo.h"
 #include "marcastream.h"
 #include "posterprov.h"
+#include "postercomum.h"
 #include "idioma.h"
 #include "badges.h"
 #include "descoberta.h"
@@ -614,7 +615,7 @@ static void carregarFonte(void) {
                                       : !nuvem_trakt_cliente()[0];
     snprintf(catalogId,sizeof catalogId,"%s",s->title);
     if (semFonte) {
-      printf("[vertudo] fonte %s sem servico configurado: %s\n",
+      printf("[vertudo] source %s without servico configurado: %s\n",
              s->prov, s->title);
       fflush(stdout);
       return;
@@ -632,7 +633,7 @@ static void carregarFonte(void) {
   // sem explicacao (issue #10). Agora a tela DIZ o que falta.
   semFonte = !base[0];
   if (semFonte) {
-    printf("[vertudo] fonte sem endereco: addonId=\"%s\" cat=%s/%s\n",
+    printf("[vertudo] source without address: addonId=\"%s\" cat=%s/%s\n",
            s->addonId, s->type, s->catId);
     fflush(stdout);
     return;
@@ -782,8 +783,8 @@ static GfxRect celulaRect(int i, const CatItem *it, const char **arte) {
                                    it->backdrop[0] ? it->backdrop : it->poster, 1);
     return vtTimelineArte(vtTimelineCard(cy));
   }
-  { const char *pp = posterprov_card_addon(it->origem, it->imdb, it->tmdb, it->tipo, it->poster);
-    *arte = pp[0] ? pp : it->backdrop; }
+  // v2.31: caminho unico do cartaz (postercomum.h), com fundo de reserva.
+  *arte = postercomum_item(it);
   if (lay == VT_LAY_FLUXO) return fluxoRect(i, x0, NULL);
   return (GfxRect){ cx, cy, celW[i], celH[i] };
 }
@@ -1272,7 +1273,7 @@ static int vitPedidoLargar(int r) {
     if (pthread_create(&fio, NULL, vitPedidoLer, p) == 0) {
       vitPedidos[r] = p; vitLin[r].estado = VIT_CARREGANDO;
       pthread_detach(fio);
-      printf("[vertudo] vitrine: fonte %d iniciada\n", r + 1);
+      printf("[vertudo] vitrine: source %d iniciada\n", r + 1);
       return 1;
     }
     free(p);
@@ -1581,7 +1582,7 @@ static void vitGuardarInicial(int r, const VitPedido *p) {
   vitLin[r].pagina = p->resultado.pagina;
   vitLin[r].mais = !p->resultado.erro && p->resultado.mais;
   vitProjetoSujo = 1;
-  printf("[vertudo] vitrine: fonte %d recebida: %d titulos, %d reservas%s\n",
+  printf("[vertudo] vitrine: source %d received: %d titles, %d reservas%s\n",
          r + 1, n, vitLin[r].extraN, p->resultado.erro ? " (falha)" : "");
 }
 
@@ -2488,8 +2489,7 @@ static void painel(float a) {
   if (cartaz) {
     // Mantém a geometria 2:3 mesmo sem arte para não deslocar os metadados.
     GfxRect r = { VT_PAN_X, y, VT_PAN_ART_W, VT_PAN_ART_H };
-    const char *arte = posterprov_card_addon(it.origem, it.imdb, it.tmdb, it.tipo,
-                                              it.poster[0] ? it.poster : it.backdrop);
+    const char *arte = postercomum_item(&it);
     float raio = ajustes_raio_poster_px() / VT_PAN_ART_H;   // o raio de cartaz do app
     GLuint t = arte[0] ? tex_obter_larg(arte, VT_PAN_ART_W) : 0;
     gfx_cor(r, raio, 1, 1, 1, 0.05f * a);
@@ -2498,7 +2498,7 @@ static void painel(float a) {
       gfx_rect(r, t, GFX_CARD, 0, 0, 0, raio, 0, 0, 0, a);
       gfx_tex_aspect_atual = 0.0f;
     } else {
-      TxtLinha falta = txt_linha_corta(TXT_HERO_META, "Sem pôster", 185, 191, 204, 255, r.w-24);
+      TxtLinha falta = txt_linha_corta(TXT_HERO_META, i18n("Sem pôster"), 185, 191, 204, 255, r.w-24);
       txt_desenhar_alpha(falta, r.x+(r.w-falta.w)*.5f, r.y+(r.h-falta.h)*.5f, a);
     }
     y += VT_PAN_ART_H + 20.0f;
@@ -3165,7 +3165,7 @@ static void timelineCard(int i,float cy,float a,float x0) {
     gfx_tex_aspect_atual=tex_aspecto(art);
     gfx_rect((GfxRect){artRect.x+(artRect.w-pw)*.5f,artRect.y,pw,artRect.h},tex,GFX_CARD,0,0,0,ra,0,0,0,a);
     gfx_tex_aspect_atual=0;}
-  else if(!tex){TxtLinha sa=txt_linha(TXT_MINI,"Sem arte",184,188,198,255);
+  else if(!tex){TxtLinha sa=txt_linha(TXT_MINI,i18n("Sem arte"),184,188,198,255);
     txt_desenhar_alpha(sa,artRect.x+(artRect.w-sa.w)*.5f,artRect.y+(artRect.h-sa.h)*.5f,a*.9f);}
   marcaEstado(artRect,&it,a);
   TxtLinha name=txt_linha_corta(TXT_CW_TITULO,it.titulo,242,243,247,255,tw);txt_desenhar_alpha(name,tx,cy+22,a);
@@ -3212,8 +3212,7 @@ static GfxRect cartaoArte(int i, GfxRect r0, const char *arte, float ac, Uint32 
   return r;
 }
 static const char *artePoster(const CatItem *it) {
-  const char *pp = posterprov_card_addon(it->origem, it->imdb, it->tmdb, it->tipo, it->poster);
-  return pp[0] ? pp : it->backdrop;
+  return postercomum_item(it);
 }
 
 static void fluxoCartaz(int i, float x0, float a, Uint32 agora) {
@@ -3532,7 +3531,7 @@ static void botaoExibicao(float a, float cy) {
     ponteiro_alvo(seg.x, seg.y, seg.w, seg.h, ponteiroCab, NULL, cabN() + 1, 0);
   }
   if (f > 0.05f) {   // a dica so no foco, na mesma linha: a grade fica livre
-    TxtLinha d = txt_linha(TXT_ILHA_SUB, "OK troca a exibição", 225, 228, 235, 255);
+    TxtLinha d = txt_linha(TXT_ILHA_SUB, i18n("OK troca a exibição"), 225, 228, 235, 255);
     txt_desenhar_alpha(d, x - 20.0f - d.w, cy - d.h * 0.5f, 0.72f * f * a);
   }
 }

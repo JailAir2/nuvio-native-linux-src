@@ -48,7 +48,7 @@ void audioesc_titulo(const char *chave) {
   const char *c = chave ? chave : "";
   if (!strcmp(c, chaveAtual)) return;
   if (temLembrada) {
-    printf("[audio] outro titulo: a faixa escolhida a mao no anterior nao vale aqui\n");
+    printf("[audio] other title: the track chosen the mao in the previous not vale here\n");
     fflush(stdout);
   }
   snprintf(chaveAtual, sizeof chaveAtual, "%s", c);
@@ -61,7 +61,7 @@ void audioesc_titulo(const char *chave) {
     if (m) {
       lembrada = *m;
       temLembrada = 1;
-      printf("[audio] escolha a mao gravada deste titulo: %s (%s)%s\n",
+      printf("[audio] choice the mao written of this title: %s (%s)%s\n",
              lembrada.idioma[0] ? lembrada.idioma : "?", lembrada.rotulo,
              lembrada.binge[0] ? ", com bingeGroup" : "");
       fflush(stdout);
@@ -86,7 +86,7 @@ void audioesc_lembrar_faixa(const char *idioma, const char *codec, const char *r
   // Sem numero conhecido nao ha faixa exata: o bingeGroup nao serviria.
   if (numero >= 0) snprintf(lembrada.binge, sizeof lembrada.binge, "%s", bingeAtual());
   temLembrada = 1;
-  printf("[audio] escolha a mao lembrada neste titulo: %s (%s)\n",
+  printf("[audio] choice the mao lembrada in this title: %s (%s)\n",
          lembrada.idioma[0] ? lembrada.idioma : "?", lembrada.rotulo);
   fflush(stdout);
   if (chaveAtual[0] && memGravar) memGravar(chaveAtual, &lembrada);

@@ -203,7 +203,7 @@ int syncprog_empurrar_sessao(int perfil, uint64_t sessao) {
   memset(dono.jwt, 0, sizeof dono.jwt);
   jsw_livre(&w);
   if (!ok2xx(r, st)) {
-    printf("[sync] push de progresso falhou (HTTP %d)\n", st);
+    printf("[sync] push of progress failed (HTTP %d)\n", st);
     free(r); free(pend);
     return -1;
   }
@@ -289,7 +289,7 @@ int syncprog_remover_pedido(const SyncProgRemocao *p, const char *chave) {
   jsw_chave(&w, "p_keys"); jsw_arr_ini(&w); jsw_str(&w, chave); jsw_arr_fim(&w); jsw_obj_fim(&w);
   r = contaRpc(p, "sync_delete_watch_progress", jsw_texto_final(&w), &st);
   jsw_livre(&w); int ok = ok2xx(r, st); free(r);
-  printf("[sync] progresso removido da conta no perfil %d: %s -> %s (HTTP %d)\n", p->perfil, chave, ok ? "ok" : "falhou", st);
+  printf("[sync] progress removed of the account in the profile %d: %s -> %s (HTTP %d)\n", p->perfil, chave, ok ? "ok" : "falhou", st);
   fflush(stdout); return ok;
 }
 int syncprog_remover_sessao(const char *chave, int perfil, uint64_t sessao, const char *usuario) {
@@ -335,7 +335,7 @@ int syncprog_aplicar(int *casaram) {
       } }
   }
   if (nCaixa)
-    printf("[sync] progresso: %d linhas, %d aceitas, %d no catalogo\n", nCaixa, aceitos, noCatalogo);
+    printf("[sync] progress: %d lines, %d aceitas, %d in the catalog\n", nCaixa, aceitos, noCatalogo);
   nCaixa = 0;
   if (casaram) *casaram = noCatalogo;
   pthread_mutex_unlock(&caixaTrava);

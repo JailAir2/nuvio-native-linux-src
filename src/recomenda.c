@@ -33,6 +33,7 @@
 #include "salvos.h"
 #include "logotitulo.h"
 #include "artemetahub.h"
+#include "postercomum.h"
 #include "perfis.h"
 #include "recresp.h"
 #define NV_ESCALA_TELA_ATIVA   // mede pela tela do fator ativo (escala.h)
@@ -568,7 +569,7 @@ void recomenda_iniciar(void) {
   }
   carregarPerfil();
   socNovoCarregar();
-  printf("[recomenda] %d na lista local, cursor %lld, aparecer %d\n",
+  printf("[recomenda] %d in the list local, cursor %lld, aparecer %d\n",
          nItens, cursor, aparecer);
   fflush(stdout);
   SDL_UnlockMutex(mtx);
@@ -1668,7 +1669,7 @@ static int registrar(const char **cab) {
   }
   free(r); r = NULL;
   if (!id[0]) {
-    printf("[recomenda] /v1/eu nao respondeu (HTTP %d)\n", st);
+    printf("[recomenda] /v1/I did not answer (HTTP %d)\n", st);
     fflush(stdout);
     return 0;
   }
@@ -1684,7 +1685,7 @@ static int registrar(const char **cab) {
     outra = meuId[0] && strcmp(meuId, id);
     recDestravarFio();
     if (outra) {
-      printf("[recomenda] identidade mudou desde o ultimo arranque: dados sociais locais esquecidos\n");
+      printf("[recomenda] identidade changed since the last startup: data sociais locais esquecidos\n");
       fflush(stdout);
       recomenda_esquecer();
       return 0;
@@ -1720,7 +1721,7 @@ static int registrar(const char **cab) {
     aparecerPendente = (aparecer == REC_APARECER_SIM) ? 1 : 0;
   }
   recDestravarFio();
-  printf("[recomenda] registrado como %s, codigo %s, descobrivel %d\n",
+  printf("[recomenda] registrado the %s, code %s, descobrivel %d\n",
          id, codigo[0] ? codigo : "?", desc);
   fflush(stdout);
   return 1;
@@ -1810,7 +1811,7 @@ static int vincularTrakt(const char **cab) {
     // que a pessoa precisa ler para entender por que a lista continua vazia.
     if (r && st >= 200 && st < 300)
       vinculados = (int)js_num(r, r + strlen(r), "vinculados", 0.0);
-    printf("[recomenda] %d seguidos do Trakt oferecidos, %d vinculados (HTTP %d)\n",
+    printf("[recomenda] %d in the row of the Trakt offered, %d vinculados (HTTP %d)\n",
            n, vinculados, st);
     fflush(stdout);
     free(r);
@@ -2126,7 +2127,7 @@ static int lerRecs(const char **cab) {
   recDestravarFio();
   free(r); r = NULL;
   if (novos) {
-    printf("[recomenda] %d nova(s); cursor %lld\n", novos, cursor);
+    printf("[recomenda] %d new(s); cursor %lld\n", novos, cursor);
     fflush(stdout);
   }
   return 1;
@@ -2157,7 +2158,7 @@ static void enviarFila(const char **cab) {
   url("/v1/rec");
   r = recPostar(fioUrl, REC_TEMPO_REDE, cab, corpo, &st);
   ok = r && st >= 200 && st < 300 && strstr(r, "\"ok\"");
-  printf("[recomenda] envio HTTP %d%s\n", st, ok ? "" : " -- falhou");
+  printf("[recomenda] upload HTTP %d%s\n", st, ok ? "" : " -- falhou");
   fflush(stdout);
   free(r); r = NULL;
   if (!recTravarFio()) { free(r); return; }
@@ -2224,7 +2225,7 @@ static void tratarContatos(const char **cab) {
     } else {
       estado = REC_VINC_FALHA;
     }
-    printf("[recomenda] vincular por codigo HTTP %d\n", st);
+    printf("[recomenda] vincular by code HTTP %d\n", st);
     fflush(stdout);
     free(r);
     if (!recTravarFio()) { return; }
@@ -2307,7 +2308,7 @@ static void enviarRespostas(const char **cab) {
     st = 0;
     url("/v1/rec/resposta");
     free(recPostar(fioUrl, REC_TEMPO_REDE, cab, corpo, &st));
-    printf("[recomenda] resposta rec %lld HTTP %d\n", rec, st);
+    printf("[recomenda] answer rec %lld HTTP %d\n", rec, st);
     fflush(stdout);
     if (!recTravarFio()) return;
     if ((st >= 200 && st < 300) || st == 404) recresp_confirmar(rec, versao);
@@ -2381,7 +2382,7 @@ static void enviarPerfil(const char **cab) {
     url("/v1/perfil/apagar");
     r = recPostar(fioUrl, REC_TEMPO_REDE, cab, "", &st);
     free(r); r = NULL;
-    printf("[recomenda] apagar dados sociais HTTP %d\n", st); fflush(stdout);
+    printf("[recomenda] apagar data sociais HTTP %d\n", st); fflush(stdout);
     if (st >= 200 && st < 300) {
       if (!recTravarFio()) { free(r); return; } if (perfilVersao == ver) apagarPendente = 0; recDestravarFio();
     }
@@ -2402,7 +2403,7 @@ static void enviarPerfil(const char **cab) {
     url("/v1/perfil");
     r = recPostar(fioUrl, REC_TEMPO_REDE, cab, corpo, &st);
     free(r); r = NULL;
-    printf("[recomenda] publicar perfil HTTP %d\n", st); fflush(stdout);
+    printf("[recomenda] publicar profile HTTP %d\n", st); fflush(stdout);
     if (st >= 200 && st < 300) {
       if (!recTravarFio()) { free(r); return; } if (perfilVersao == ver) perfilPendente = 0; recDestravarFio();
     }
@@ -2410,7 +2411,7 @@ static void enviarPerfil(const char **cab) {
     url("/v1/perfil/despublicar");
     r = recPostar(fioUrl, REC_TEMPO_REDE, cab, "", &st);
     free(r); r = NULL;
-    printf("[recomenda] despublicar perfil HTTP %d\n", st); fflush(stdout);
+    printf("[recomenda] despublicar profile HTTP %d\n", st); fflush(stdout);
     if (st >= 200 && st < 300) {
       if (!recTravarFio()) { free(r); return; } if (perfilVersao == ver) perfilPendente = 0; recDestravarFio();
     }
@@ -2420,7 +2421,7 @@ static void enviarPerfil(const char **cab) {
     url("/v1/perfil/atividade");
     r = recPostar(fioUrl, REC_TEMPO_REDE, cab, corpo, &st);
     free(r); r = NULL;
-    printf("[recomenda] atividade nivel=%d HTTP %d\n", ativ, st); fflush(stdout);
+    printf("[recomenda] atividade level=%d HTTP %d\n", ativ, st); fflush(stdout);
     if (st >= 200 && st < 300) {
       if (!recTravarFio()) { free(r); return; } if (ativPendente == ativ) ativPendente = -1; recDestravarFio();
     }
@@ -2462,7 +2463,7 @@ static void conciliarPerfil(const char **cab) {
       if (perfil.ativ != s.ativ && ativPendente < 0) ativPendente = perfil.ativ;
     }
     recDestravarFio();
-    printf("[recomenda] perfil no servidor: publicado %d, atividade %d\n", pub, s.ativ);
+    printf("[recomenda] profile in the server: publicado %d, atividade %d\n", pub, s.ativ);
     fflush(stdout);
   }
   free(r); r = NULL;
@@ -3096,7 +3097,7 @@ int recomenda_social_mesclar_sessao(CatItem *itens, int nTrakt, int max, uint64_
     n = rec_social_unir(itens, nTrakt, nu, n, max);
     perfis_sessao_destravar();
   } else n = 0;
-  printf("[recomenda] entre amigos: %d do Trakt + Nuvio = %d\n", nTrakt, n);
+  printf("[recomenda] between amigos: %d of the Trakt + Nuvio = %d\n", nTrakt, n);
   fflush(stdout);
   free(nu);
   recSessaoDefinir(anterior);
@@ -3765,7 +3766,7 @@ static void enviarNomeNovo(const char **cab) {
     if (nome[0]) { snprintf(meuNome, sizeof meuNome, "%s", nome); semTab(meuNome); }
     recDestravarFio();
   }
-  printf("[recomenda] nome de exibicao HTTP %d\n", st); fflush(stdout);
+  printf("[recomenda] name of exibicao HTTP %d\n", st); fflush(stdout);
   free(r); r = NULL;
 }
 
@@ -3809,7 +3810,7 @@ static void enviarAtivNova(const char **cab) {
     url("/v1/atividade");
     r = recPostar(fioUrl, REC_TEMPO_REDE, cab, corpo, &st);
     free(r); r = NULL;
-    printf("[recomenda] evento %s HTTP %d\n", a.ev, st); fflush(stdout);
+    printf("[recomenda] event %s HTTP %d\n", a.ev, st); fflush(stdout);
     n++;
   }
 }
@@ -3849,7 +3850,7 @@ static void lerFeedNovo(const char **cab, int forcar) {
     if (arq) { snprintf(arq, tam, "%s\n%s", etagNovo, r); dados_gravar_leve(REC_ARQ_FEED, arq); free(arq); }
   }
   recDestravarFio();
-  printf("[recomenda] feed: %d eventos\n", n); fflush(stdout);
+  printf("[recomenda] feed: %d events\n", n); fflush(stdout);
   free(tmp); tmp = NULL;
   free(r); r = NULL;
 }
@@ -3886,7 +3887,7 @@ static void lerAmigo(const char **cab) {
                 : st == 404 ? REC_SOC_NAO_ACHOU : REC_SOC_FALHA;
   }
   recDestravarFio();
-  printf("[recomenda] perfil do amigo HTTP %d\n", st); fflush(stdout);
+  printf("[recomenda] profile of the amigo HTTP %d\n", st); fflush(stdout);
   free(r); r = NULL;
 }
 
@@ -4035,7 +4036,7 @@ void recomenda_verificar(void) {
   if (fio) SDL_DetachThread(fio);
   else {
     fioLigado = 0;
-    printf("[recomenda] sem fio para falar com o servico\n");
+    printf("[recomenda] without thread to falar with the servico\n");
     fflush(stdout);
   }
 }
@@ -4402,9 +4403,13 @@ static void recomenda_desenharCorpo_(Uint32 agora) {
     // Poster pedido pela largura com que desenha (RC_POSTER_W=220, cap 288):
     // o 640 unico decodificava 2,4 MB por poster de cartao. Ver
     // tests/artemenor.c.
-    GLuint tex = cartaoItem.poster[0] ? tex_obter_larg(cartaoItem.poster, RC_POSTER_W) : 0;
+    // O cartaz de quem me recomendou passa pelo caminho unico (v2.32): o
+    // RecItem guarda o id do titulo, entao o addon de arte pode responder.
+    const char *po = postercomum_campos(NULL, cartaoItem.imdb, 0, cartaoItem.tipo,
+                                        cartaoItem.poster, NULL, NULL);
+    GLuint tex = po[0] ? tex_obter_larg(po, RC_POSTER_W) : 0;
     if (tex) {
-      gfx_tex_aspect_atual = tex_aspecto(cartaoItem.poster);
+      gfx_tex_aspect_atual = tex_aspecto(po);
       gfx_rect(p, tex, GFX_CARD, 0.0f, 0.0f, 0.0f, 0.06f, 0, 0, 0, a);
       gfx_tex_aspect_atual = 0.0f;
     } else {

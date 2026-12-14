@@ -139,7 +139,7 @@ int ilhasalvar_perguntar(const CatItem *ci, int entrar) {
   pendenteEntrar = entrar;
   perguntaAberta = 1;
   perguntaDesde = SDL_GetTicks();
-  printf("[ilhasalvar] primeira vez: pergunta na ilha (%d opcoes)\n", nOpcao);
+  printf("[ilhasalvar] first time: pergunta in the ilha (%d opcoes)\n", nOpcao);
   return 1;
 }
 

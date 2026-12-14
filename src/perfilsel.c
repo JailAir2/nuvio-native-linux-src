@@ -1402,8 +1402,8 @@ void perfilsel_desenhar(Uint32 agora) {
         muralDesenhar(a * (1.0f - cob) * (pinDe >= 0 ? 0.30f : 1.0f), reduzida);
     } }
 
-  { TxtLinha t = txt_linha(TXT_TITULO1, "Quem está assistindo?", 255, 255, 255, 255);
-    TxtLinha sombra = txt_linha(TXT_TITULO1, "Quem está assistindo?", 0, 0, 0, 230);
+  { TxtLinha t = txt_linha(TXT_TITULO1, i18n("Quem está assistindo?"), 255, 255, 255, 255);
+    TxtLinha sombra = txt_linha(TXT_TITULO1, i18n("Quem está assistindo?"), 0, 0, 0, 230);
     txt_desenhar_alpha(sombra, (NV_TELA_W - sombra.w) * 0.5f + 2.0f,
                        PS_TITULO_Y + subida + 3.0f, a * 0.78f);
     txt_desenhar_alpha(t, (NV_TELA_W - t.w) * 0.5f, PS_TITULO_Y + subida, a); }

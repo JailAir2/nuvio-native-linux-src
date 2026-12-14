@@ -1778,7 +1778,7 @@ static int progMontar(int m) {
   glLinkProgram(p);
   GLint ok = 0; glGetProgramiv(p, GL_LINK_STATUS, &ok);
   if (!ok) { char log[700]; glGetProgramInfoLog(p, 700, NULL, log);
-             printf("gfx link modo %d: %s\n", m, log); return 0; }
+             printf("gfx link mode %d: %s\n", m, log); return 0; }
   progs[m].prog = p;
   progs[m].rect = glGetUniformLocation(p, "uRect");
   progs[m].tela = glGetUniformLocation(p, "uTela");
@@ -2670,7 +2670,7 @@ void gfx_rect(GfxRect r, GLuint tex, GfxModo modo, float foco,
   { float area = (r.w * r.h) / (NV_TELA_W * NV_TELA_H) *
                  (subAtual[2] - subAtual[0]) * (subAtual[3] - subAtual[1]);
     if (gfx_rastro_grandes && (area >= 0.12f || (modo == GFX_COR && area >= 0.01f)))
-      printf("[qd-rect] modo=%d %.0fx%.0f@%.0f,%.0f a=%.2f raio=%.0f tex=%u\n", (int)modo, r.w, r.h, r.x, r.y,
+      printf("[qd-rect] mode=%d %.0fx%.0f@%.0f,%.0f the=%.2f raio=%.0f tex=%u\n", (int)modo, r.w, r.h, r.x, r.y,
              ca * gfx_opacidade_grupo, raio, (unsigned)tex);
     gfx_fill += area;
     gfx_fill_modo[modo] += area;
@@ -3058,7 +3058,7 @@ static int ambPreparar(void) {
   // QUATRO QUADROS PEQUENOS, em rodizio: o assado de um quadro escreve no que
   // NAO foi lido nos quadros anteriores (ver ambAssar).
   if (!ambCriarAlvos(ambTexPar, ambFboPar, AMB_N)) {
-    printf("[cor] luz imersiva sem quadro pequeno (fbo incompleto): desenho direto\n");
+    printf("[cor] luz imersiva without frame small (FBO incomplete): desenho direct\n");
     ambFbo = ambTex = 0; ambFalhou = 1;
     return 0;
   }
@@ -3212,11 +3212,11 @@ void gfx_fundo_din_desenhar(const float topo[3], float queda) {
       glGetIntegerv(GL_ALPHA_BITS, &bitsA);
       if (fboAnt) glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)fboAnt);
       dinAdiadoOk = bitsA >= 8;
-      printf("[fundo-din] adiado para o fim do quadro: %s (alfa da janela %d bits)\n",
+      printf("[fundo-din] adiado to the end of the frame: %s (alfa of the window %d bits)\n",
              dinAdiadoOk ? "sim" : "nao", (int)bitsA);
 #else
       dinAdiadoOk = 0;
-      printf("[fundo-din] adiado para o fim do quadro: nao\n");
+      printf("[fundo-din] adiado to the end of the frame: not\n");
 #endif
     }
     dinAdiado = dinAdiadoOk && gfx_n_rect == 0 && !gfx_modos_desligados;
@@ -3602,10 +3602,10 @@ void gfx_vidro_governar(double ms, double alvo_ms) {
     govProva = 0;
     if (!comparavel || govSig != govSigBase) {
       vidroDegradou = 0; govSeguidas = 0; govFim = 1;
-      printf("[vidro] governador: prova interrompida (carga mudou), frost de volta, sem nova prova\n");
+      printf("[vidro] governador: proof interrompida (carga changed), frost back, without new proof\n");
     } else {
       govFim = 1; vidroDegradou = m < govBase * 0.8;
-      printf("[vidro] governador: prova %.1f ms (frost %.1f ms) -> %s\n", m, govBase, vidroDegradou ? "desempenho" : "frost mantido");
+      printf("[vidro] governador: proof %.1f ms (frost %.1f ms) -> %s\n", m, govBase, vidroDegradou ? "desempenho" : "frost mantido");
     }
   } else if (!comparavel) {
     govSeguidas = 0;
@@ -3614,7 +3614,7 @@ void gfx_vidro_governar(double ms, double alvo_ms) {
     govSigBase = govSig;
     govSeguidas = govLentos * 5 >= govN ? govSeguidas + 1 : 0;
     govBase = govSoma / govN;
-    if (govSeguidas >= GOV_SEGUIDAS) { vidroDegradou = govProva = 1; printf("[vidro] governador: prova do desempenho\n"); }
+    if (govSeguidas >= GOV_SEGUIDAS) { vidroDegradou = govProva = 1; printf("[vidro] governador: proof of the desempenho\n"); }
   }
   govN = govLentos = govDifere = 0; govSoma = 0.0;
 }
@@ -3725,7 +3725,7 @@ static int vidPreparar(void) {
     glLinkProgram(vidProg);
     glDeleteShader(vs); glDeleteShader(fs);
     glGetProgramiv(vidProg, GL_LINK_STATUS, &ok);
-    if (!ok) { printf("[vidro] desfoque sem programa: vidro chapado\n"); vidFalhou = 1; return 0; }
+    if (!ok) { printf("[vidro] desfoque without programa: glass chapado\n"); vidFalhou = 1; return 0; }
     vidLocR = glGetUniformLocation(vidProg, "uR");
     vidLocT = glGetUniformLocation(vidProg, "uT");
     vidLocO = glGetUniformLocation(vidProg, "uO");
@@ -3741,7 +3741,7 @@ static int vidPreparar(void) {
   glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)ant);
   gfx_tex_esquecer(0);
   vidW = telaW; vidH = telaH;
-  if (!ok) { printf("[vidro] alvos do desfoque incompletos: vidro chapado\n"); vidLiberar(); vidFalhou = 1; return 0; }
+  if (!ok) { printf("[vidro] targets of the desfoque incompletos: glass chapado\n"); vidLiberar(); vidFalhou = 1; return 0; }
   return 1;
 }
 // Uma passada do desfoque: `src` -> alvo `fbo` (w x h), so na regiao uv
@@ -4147,7 +4147,7 @@ GLuint gfx_luz_canal(int canal, const float *chave, int n, void (*pintar)(void *
   }
   if (!canTex[canal][0]) {
     if (!ambCriarAlvos(canTex[canal], canFbo[canal], CAN_ALVOS)) {
-      printf("[cor] fundo de luz sem quadro pequeno (fbo incompleto): desenho direto\n");
+      printf("[cor] background of luz without frame small (FBO incomplete): desenho direct\n");
       fflush(stdout);
       canFalhou = 1;
       return 0;
@@ -4698,7 +4698,7 @@ int gfx_snap_iniciar(int w, int h) {
   GLenum st = glCheckFramebufferStatus(GL_FRAMEBUFFER);
   glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)ant);
   if (st != GL_FRAMEBUFFER_COMPLETE) {
-    printf("snapshot indisponivel (fbo 0x%x) — seguindo sem ele\n", st);
+    printf("snapshot unavailable (FBO 0x%x) — seguindo without it\n", st);
     glDeleteFramebuffers(1, &snapFbo); glDeleteTextures(1, &snapTex);
     snapFbo = snapTex = 0;
     return 0;
@@ -4905,7 +4905,7 @@ int gfx_borrao_iniciar(int w, int h) {
   if (!criaAlvo(0, w, h) || !criaAlvo(1, w, h) ||
       !criaAlvo(2, w, h) || !criaAlvo(3, w, h)) {
     gfx_borrao_encerrar();
-    printf("desfoque indisponivel: seguindo sem ele\n");
+    printf("desfoque unavailable: seguindo without it\n");
     return 0;
   }
   return 1;
@@ -4919,7 +4919,7 @@ void gfx_borrao_gerar(int via, unsigned int tex, float texAspecto) {
   GfxRect cheio = { 0, 0, NV_TELA_W, NV_TELA_H };
   gfx_ambiente_descarregar();   // pendente e da tela, nao deste alvo
   { static int nLog;   // #318: o desfoque em FBO roda quando a tela nova traz arte nova
-    if (nLog < 40) { nLog++; printf("[transicao] desfoque de fundo (FBO %s) t=%u\n", via ? "home" : "detalhe", (unsigned)SDL_GetTicks()); } }
+    if (nLog < 40) { nLog++; printf("[transicao] desfoque of background (FBO %s) t=%u\n", via ? "home" : "detalhe", (unsigned)SDL_GetTicks()); } }
   ESC_REAL_INI();
   GFX_OUTRO_INI();
   GLint fboAnt = fboLigado(), vpAnt[4];
@@ -5042,7 +5042,7 @@ static int desfPreparar(void) {
   glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, desfTmp, 0);
   st = glCheckFramebufferStatus(GL_FRAMEBUFFER);
   if (st != GL_FRAMEBUFFER_COMPLETE) {
-    printf("[desfoque] alvo da miniatura incompleto (0x%x): cards sem desfoque\n",
+    printf("[desfoque] target of the miniatura incomplete (0x%x): cards without desfoque\n",
            (unsigned)st);
     fflush(stdout);
     desfFalhou = 1;
@@ -5075,7 +5075,7 @@ GLuint gfx_desfocado(GLuint src, const char *chave) {
   if (desfGeradosQuadro >= NV_DESF_POR_QUADRO) return 0;
   gfx_ambiente_descarregar();   // pendente e da tela, nao deste alvo
   { static int nLog;   // #318: idem, a copia desfocada de um cartaz
-    if (nLog < 40) { nLog++; printf("[transicao] copia desfocada (FBO) t=%u\n", (unsigned)SDL_GetTicks()); } }
+    if (nLog < 40) { nLog++; printf("[transicao] copy desfocada (FBO) t=%u\n", (unsigned)SDL_GetTicks()); } }
   // Vaga: primeiro uma sem fonte, senao a usada ha mais tempo.
   for (i = 0; i < NV_DESF_N; i++)
     if (!desf[i].src) { vago = i; break; }

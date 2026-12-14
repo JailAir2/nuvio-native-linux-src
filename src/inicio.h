@@ -49,7 +49,9 @@ enum {
   INI_NAO_RESPONDEU,   // "WebStreamr nao respondeu"
   INI_VERIFICANDO,     // "Verificando a fonte..."
   INI_FALLBACK,        // "Fonte falhou, tentando a proxima"
-  INI_ABRINDO_DEBRID   // "Abrindo 4K pelo debrid..."
+  INI_ABRINDO_DEBRID,  // "Abrindo 4K pelo debrid..."
+  INI_ABRINDO_MOTOR,   // v2.25: torrent sem debrid, "...com o motor proprio"
+  INI_ABRINDO_LINK     // v2.25: link direto, "Abrindo o link..."
 };
 enum { INI_FASE_BUSCA = 1, INI_FASE_VERIFICA = 2, INI_FASE_ABRE = 3 };
 
@@ -62,6 +64,7 @@ typedef struct {
   int semResposta;    // add-ons que desistiram nesta busca
   int tentativa;      // 1 = primeira fonte; 2+ = troca depois de falha
   int viaDebrid;      // a fonte aberta vem de debrid
+  int torrent;        // v2.25: a fonte aberta e um torrent (motor proprio)
 } InicioSinais;
 
 int inicio_motivo(const InicioSinais *s);

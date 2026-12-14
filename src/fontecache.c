@@ -111,7 +111,7 @@ static void guardarSemTrava(const char *id, const char *tipo, const Stream *list
       if ((Sint32)(cache[i].quando - cache[alvo].quando) < 0) alvo = i;
   }
   copia = malloc(sizeof(Stream) * (size_t)n);
-  if (!copia) { printf("[fontecache] sem memoria para %d fontes de %s\n", n, id); return; }
+  if (!copia) { printf("[fontecache] without memory to %d sources of %s\n", n, id); return; }
   memcpy(copia, lista, sizeof(Stream) * (size_t)n);
   soltar(&cache[alvo]);
   snprintf(cache[alvo].id, sizeof cache[alvo].id, "%s", id);
@@ -126,7 +126,7 @@ void fontecache_guardar_sessao(const char *id, const char *tipo, const Stream *l
   if (!id || !*id || !lista || n <= 0 || !ehCanal(tipo)) return;
   if (n > FONTECACHE_FONTES_MAX) {
     // Fora, e nao cortada: ver a conta em fontecache.h.
-    printf("[fontecache] %s: %d fontes passam do teto de %d; nao guardo\n",
+    printf("[fontecache] %s: %d sources passam of the ceiling of %d; not guardo\n",
            id, n, FONTECACHE_FONTES_MAX);
     return;
   }
@@ -344,17 +344,17 @@ static void *prefetch(void *u) {
   if (cancelar || !atual) {
     // Cedeu a um pedido real, ou o app esta fechando. O que veio pode estar
     // pela metade: fora.
-    printf("[fontecache] %s: prefetch cedeu (%d fontes descartadas)\n", id, n > 0 ? n : 0);
+    printf("[fontecache] %s: prefetch cedeu (%d sources dropped)\n", id, n > 0 ? n : 0);
   } else if (vodPedido) {
     if (guardarVodSemTrava(id, "series", "", &escopo, lista, n, FC_AGORA()))
-      printf("[proximo] fontes do proximo pre-carregadas: %s %d fontes (%u ms)\n",
+      printf("[proximo] sources of the next pre-carregadas: %s %d sources (%u ms)\n",
              id, n, (unsigned)(FC_AGORA() - inicio));
   } else if (n > 0) {
     guardarSemTrava(id, FC_TIPO, lista, n, FC_AGORA());
-    printf("[fontecache] %s: %d fontes engatilhadas\n", id, n);
+    printf("[fontecache] %s: %d sources engatilhadas\n", id, n);
   } else {
     // Nada ou erro: nao guarda. O pedido real vai a rede e ve por si.
-    printf("[fontecache] %s: prefetch sem fontes\n", id);
+    printf("[fontecache] %s: prefetch without sources\n", id);
   }
   emCurso[0] = 0;
   vivo = 0;

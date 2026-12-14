@@ -53,6 +53,7 @@
 #include "ajustes_ux.h"
 #include "idioma.h"
 #include "posterprov.h"
+#include "postercomum.h"
 #include "rede.h"
 #include "ponteiro.h"
 #include "rolagemtoque.h"
@@ -402,9 +403,8 @@ static const char *arteDe(const CatItem *ci, int paisagem) {
   const char *a;
   if (paisagem && ci->backdrop[0]) return ci->backdrop;
   // A busca preserva a arte do resultado; provedor por ID so sem nenhuma.
-  if (ci->poster[0]) return ci->poster;
-  if (ci->backdrop[0]) return ci->backdrop;
-  a = posterprov_card_addon(ci->origem, ci->imdb, ci->tmdb, ci->tipo, "");
+  // v2.31: a ordem completa (addon de arte, cartaz, fundo, arte de canal).
+  a = postercomum_item(ci);
   return a && a[0] ? a : "";
 }
 
@@ -422,7 +422,7 @@ static void linhaTitulo(int tipo, int idx) {
                 !strcmp(l->arte, ci->backdrop);
   // Uma linha por montagem, nao por quadro. URLs redigidas, inclusive addon.
   { char origem[160], poster[256], fundo[256], escolhida[256];
-    printf("[spotlight-arte] id=%s tipo=%s meta=%.96s linha=%s fonte=%s paisagem=%d origem=%s poster=%s background=%s escolhida=%s\n",
+    printf("[spotlight-arte] id=%s type=%s meta=%.96s line=%s source=%s paisagem=%d origem=%s poster=%s background=%s chosen=%s\n",
            ci->imdb, ci->tipo, ci->meta, tipo == L_TOPO ? "topo" : "titulo",
            !l->arte[0] ? "nenhuma" : !strcmp(l->arte, ci->poster) ? "poster" :
            !strcmp(l->arte, ci->backdrop) ? "background" : "provedor-id", l->paisagem,
@@ -1110,7 +1110,7 @@ static void spotAbrirBase(int voz, int tecladoAuto) {
   remontar();
   // O corpo das recentes ja nasce aberto: crescer de zero a cada abertura
   // seria a barra "pulando" antes de a pessoa fazer qualquer coisa.
-  printf("[spotlight] aberto (%s)\n", voz ? "voz" : "tecla");
+  printf("[spotlight] open (%s)\n", voz ? "voz" : "tecla");
 #if defined(__linux__) && !defined(NV_TPK) && !defined(NV_ANDROID) && !defined(__EMSCRIPTEN__)
   // LG: o teclado do SISTEMA por SDL_StartTextInput nao esta ligado (ver
   // spotlight.h, "LG E O TECLADO DO SISTEMA"). Uma linha por sessao para o
@@ -1120,7 +1120,7 @@ static void spotAbrirBase(int voz, int tecladoAuto) {
       SDL_version v;
       dito = 1;
       SDL_GetVersion(&v);
-      printf("[spotlight] lg sdl %d.%d.%d osk=%d textinput=%d\n", v.major, v.minor, v.patch,
+      printf("[spotlight] lg SDL %d.%d.%d osk=%d textinput=%d\n", v.major, v.minor, v.patch,
              (int)SDL_HasScreenKeyboardSupport(), (int)SDL_IsTextInputActive());
     } }
 #endif

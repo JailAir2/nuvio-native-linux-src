@@ -69,7 +69,7 @@ long nv_cache_podar(const char *dir, long *total, long entrada, long teto,
   }
   free(lista);
   if (apagados) {
-    printf("[tex] cache de disco podado: %ld arquivo(s), %.1f MB liberados, agora %.1f MB\n",
+    printf("[tex] cache of disk podado: %ld file(s), %.1f MB liberados, now %.1f MB\n",
            apagados, liberados / 1048576.0, *total / 1048576.0);
     fflush(stdout);
   }

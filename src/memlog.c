@@ -36,7 +36,7 @@ void memlog_amostra(char *sufixo, size_t tamanho) {
   if (rss < 0 || disponivel < 0) return;
   snprintf(sufixo, tamanho, " | mem=%.1f/%.1fMB", rss / 1024.0, disponivel / 1024.0);
   if (disponivel < MEMLOG_PISO_MB * 1024 && !abaixo) {
-    printf("[mem] aviso MemAvailable<%dMB mem=%.1f/%.1fMB\n", MEMLOG_PISO_MB, rss / 1024.0, disponivel / 1024.0);
+    printf("[mem] notice MemAvailable<%dMB mem=%.1f/%.1fMB\n", MEMLOG_PISO_MB, rss / 1024.0, disponivel / 1024.0);
     fflush(stdout);
     if (avisoCb) avisoCb();   // texturas + mkvass + texto + libass + heap
     else memlog_devolver();

@@ -82,7 +82,7 @@ static void carregar(void) {
       m->quandoS = atoll(quando); }
   }
   free(b);
-  printf("[legenda] %d escolha(s) lembrada(s) no perfil %d, ultima '%s'\n", nTab, perfil, ultima);
+  printf("[legenda] %d choice(s) lembrada(s) in the profile %d, last '%s'\n", nTab, perfil, ultima);
   fflush(stdout);
 }
 

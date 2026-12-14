@@ -192,7 +192,7 @@ void trakt_sessao_morta(void) {
   pthread_mutex_lock(&travaCred);
   if (ligado && !sessaoMorta) {
     sessaoMorta = 1;
-    printf("[trakt] sessao expirada: sem pedidos ate reconectar\n");
+    printf("[trakt] session expirada: without requests until reconectar\n");
   }
   pthread_mutex_unlock(&travaCred);
 }
@@ -228,7 +228,7 @@ static void avisoHttp401(const char *url) {
   pthread_mutex_lock(&travaCred);
   if (d->credencial == credGeracao && ligado && !estadoLer(&credRecusada)) {
     estadoEscrever(&credRecusada, 1);
-    printf("[trakt] HTTP 401: credencial recusada — renovacao pendente\n");
+    printf("[trakt] HTTP 401: credential refused — renovacao pending\n");
     fflush(stdout);
   }
   pthread_mutex_unlock(&travaCred);
@@ -273,7 +273,7 @@ void trakt_esquecer(void) {
   token[0] = cliente[0] = 0;
   ligado = 0;
   pthread_mutex_unlock(&travaCred);
-  printf("[trakt] credencial esquecida\n");
+  printf("[trakt] credential forgotten\n");
 }
 
 int trakt_credencial_igual(const char *tk, const char *cli) {
@@ -308,7 +308,7 @@ int trakt_definir(const char *tk, const char *cli) {
   estadoEscrever(&credRecusada, 0);
   trakt_social_reavaliar();
   pthread_once(&aviso401UmaVez, aviso401Registrar);
-  printf("[trakt] credencial da conta: %s\n",
+  printf("[trakt] credential of the account: %s\n",
          ativo ? "ativa" : "sem client id do aplicativo (ver tools/env.sh)");
   return ativo;
 }
@@ -342,10 +342,10 @@ int trakt_carregar(const char *dirArte) {
   // arquivo do pacote. MEDIDO: art/trakt.txt de desenvolvimento, com token de
   // 31/08 ja vencido, sobrescrevia o token recem-autorizado a cada arranque e
   // tudo do Trakt voltava a 401 — "autorizei e continua sem".
-  if (token[0]) { printf("[trakt] vinculo deste perfil mantido; arquivo do pacote ignorado\n"); return 1; }
+  if (token[0]) { printf("[trakt] link of this profile kept; file of the package ignored\n"); return 1; }
   snprintf(caminho, sizeof caminho, "%s/trakt.txt", dirArte ? dirArte : ".");
   f = fopen(caminho, "r");
-  if (!f) { printf("[trakt] sem %s\n", caminho); return 0; }
+  if (!f) { printf("[trakt] without %s\n", caminho); return 0; }
   if (fgets(linha, sizeof linha, f)) {
     char *fim;
     tab = strchr(linha, '\t');
@@ -725,11 +725,11 @@ static int enfeitar(CatItem *d, const char *tipo, uint64_t sessao) {
     if (corpoCine) {
       MetaEpInfo prox;
       if (metaep_existe(corpoCine, d->temporada, d->episodio)) {
-        printf("[trakt] episodio ausente na ficha Nuvio; Cinemeta tem: %s S%dE%d\n",
+        printf("[trakt] episode missing in the card Nuvio; Cinemeta has: %s S%of%d\n",
                serie, d->temporada, d->episodio);
         epc = corpoCine;
       } else if (metaep_proximo(corpoCine, d->temporada, d->episodio, &prox)) {
-        printf("[trakt] episodio ausente na ficha Nuvio; Cinemeta tem: %s S%dE%d\n",
+        printf("[trakt] episode missing in the card Nuvio; Cinemeta has: %s S%of%d\n",
                serie, prox.temporada, prox.episodio);
         epc = corpoCine;
       }
@@ -740,7 +740,7 @@ static int enfeitar(CatItem *d, const char *tipo, uint64_t sessao) {
       // A LINHA nao reimprime dentro de 24 h: era o ruido do mapa (155 vezes o
       // mesmo tt SxEy num registro). Outro episodio da mesma serie ainda sai.
       if (!cineNegSabe(chave)) {
-        printf("[trakt] episodio ausente na ficha Nuvio; Cinemeta tambem nao tem: %s S%dE%d\n",
+        printf("[trakt] episode missing in the card Nuvio; Cinemeta also not has: %s S%of%d\n",
                serie, d->temporada, d->episodio);
         cineNegMarcar(chave);
       }
@@ -780,20 +780,20 @@ static int enfeitar(CatItem *d, const char *tipo, uint64_t sessao) {
         cwo_marcar_estreia(d->imdb, ms > 0 ? ms : CWO_SEM_DATA); nv_perfil_sessao_destravar();
       }
       if (ms <= 0)
-        printf("[trakt] estreia: %s sem released/firstAired no Cinemeta (\"%s\")\n",
+        printf("[trakt] estreia: %s without released/firstAired in the Cinemeta (\"%s\")\n",
                d->imdb, quando);
       // TEMPORADA NOVA DA CONTA: so com data, e ate 7 dias a frente
       // (cwo_virada_aceita). Serie terminada com a temporada seguinte so
       // anunciada nao vira "a seguir".
       if (daConta && virou &&
           !cwo_virada_aceita(ms > 0 ? ms : CWO_SEM_DATA, (long long)time(NULL) * 1000LL)) {
-        printf("[trakt] a seguir da conta %s: temporada nova sem data ou a mais de 7 dias; fora\n",
+        printf("[trakt] the follow of the account %s: season new without data or the more of 7 days; outside\n",
                d->imdb);
         free(corpo); free(corpoCine);
         return 0;
       }
     } else {
-      printf("[trakt] estreia: %s fora do videos[] do Cinemeta; sem data\n", d->imdb);
+      printf("[trakt] estreia: %s outside of the videos[] of the Cinemeta; without data\n", d->imdb);
       if (daConta && virou) { free(corpo); free(corpoCine); return 0; }
     }
   }
@@ -970,7 +970,7 @@ int trakt_enfeitar_lote_sessao(CatItem *saida, int n, uint64_t sessao) {
   // Cinemeta so e tentado para texto. Guarda por CONTEUDO, nao por origem.
   for (q0 = 0; q0 < n; q0++)
     if (itemPronto(&saida[q0])) jaFeitos++;
-  if (jaFeitos) { printf("[trakt] enfeite: %d de %d ja vieram prontos\n", jaFeitos, n);
+  if (jaFeitos) { printf("[trakt] enfeite: %d of %d already vieram ready\n", jaFeitos, n);
                   fflush(stdout); }
   if (jaFeitos == n) return n;
   { FilaEnf fila;
@@ -1098,7 +1098,7 @@ int trakt_progresso_ocultar_destino(const TraktDestino *destino, const char *imd
   jsw_livre(&w);
   ok = st >= 200 && st < 300;
   free(r);
-  printf("[trakt] %s %s do progresso -> %s (HTTP %d)\n",
+  printf("[trakt] %s %s of the progress -> %s (HTTP %d)\n",
          ocultar ? "ocultar" : "reexibir", id, ok ? "ok" : "falhou", st);
   fflush(stdout);
   return ok;
@@ -1205,7 +1205,7 @@ int trakt_episodios_marcar_alvos_destino(const TraktDestino *destino, const char
   ok = st >= 200 && st < 300;
   // O corpo diz quantos o Trakt de fato mexeu (added/deleted/not_found): HTTP
   // 200 com "not_found" era indistinguivel de sucesso (Silo, 08/10).
-  printf("[trakt] %s %d episodios de %s -> %s (HTTP %d) %.160s\n",
+  printf("[trakt] %s %d episodes of %s -> %s (HTTP %d) %.160s\n",
          visto ? "marcar" : "desmarcar", qtd, id, ok ? "ok" : "falhou", st,
          r ? r : "");
   free(r);
@@ -1384,7 +1384,7 @@ fimSeries:
   free(anterior);
   if (!ok || !historicoPedidoAtual(pedido)) {
     free(acc);
-    printf("[trakt] series vistas: falhou na pagina %d; lista anterior mantida\n", pagina);
+    printf("[trakt] series vistas: failed in the page %d; list previous kept\n", pagina);
     fflush(stdout);
     return;
   }
@@ -1400,7 +1400,7 @@ fimSeries:
     if (k == *nUlt) (*ult)[(*nUlt)++] = acc[i];
   }
   free(acc);
-  printf("[trakt] series vistas: %d (%d pagina(s))\n", nAcc, pagina);
+  printf("[trakt] series vistas: %d (%d page(s))\n", nAcc, pagina);
   fflush(stdout);
 }
 
@@ -1624,7 +1624,7 @@ static int filmesAplicar(const FilmesVistos *v, HistoricoPedido pedido) {
     atual = cat_historico_definir_se_geracao(v->ids[i], "movie", 1, pedido.mapa);
   pedidoDestravar();
   if (atual && v->n) {
-    printf("[visto] marcado por trakt-importacao pos=0 dur=0 assistido=0s n=%zu filmes (sem reproducao local)\n", v->n);
+    printf("[visto] marked by trakt-importacao after=0 dur=0 watched=0s n=%zu movies (without playback local)\n", v->n);
     fflush(stdout);
   }
   return atual;
@@ -1679,8 +1679,8 @@ static void carregarFilmesVistos(const char *const *cab, HistoricoPedido pedido)
     }
     pedidoDestravar();
     }
-    printf("[trakt] filmes vistos: %d (%d pagina(s))\n", (int)v.n, pagina);
-  } else printf("[trakt] filmes vistos: falhou na pagina %d; mapa anterior mantido\n", pagina);
+    printf("[trakt] movies seen: %d (%d page(s))\n", (int)v.n, pagina);
+  } else printf("[trakt] movies seen: failed in the page %d; map previous kept\n", pagina);
   fflush(stdout);
   free(v.ids);
 }
@@ -1714,7 +1714,7 @@ static int dedupObras(CatItem *v, int n, TkPlay *playLocal, int nPlayLocal) {
       for (k = 0; k < nPlayLocal; k++)
         if (!strcmp(playLocal[k].chave, velho))
           snprintf(playLocal[k].chave, sizeof playLocal[k].chave, "%s", v[achou].imdb);
-      printf("[trakt] playback repetido de %.*s; fica o mais recente (%s)\n",
+      printf("[trakt] playback repetido of %.*s; stays the more recent (%s)\n",
              (int)L, v[achou].imdb, v[achou].imdb); }
   }
   return w;
@@ -1777,7 +1777,7 @@ int trakt_continuar(CatItem *saida, int max) {
     if (filmes) pthread_join(fioFilmes, NULL);
     if (pedidoTravar(pedido)) { continuarFalhou = 1; pedidoDestravar(); }
     free(ultLocal);
-    printf("[trakt] sem resposta\n"); return 0;
+    printf("[trakt] no answer\n"); return 0;
   }
   // A prova de conclusao precisa estar pronta antes de consumir vagas de playback.
   if (hist) pthread_join(fioHist, NULL);
@@ -1878,7 +1878,7 @@ int trakt_continuar(CatItem *saida, int max) {
   // Os filmes vistos seguem rodando durante os GETs de "a seguir" e do enfeite
   // abaixo; so sao esperados no fim, antes de a fileira sair.
   if (!filmes) carregarFilmesVistos(cab, pedido);
-  printf("[trakt] historico: %d serie(s) com ultimo episodio visto\n", nUltLocal);
+  printf("[trakt] history: %d serie(s) with last episode seen\n", nUltLocal);
   // Up Next uses Trakt next_episode when available. Only history guesses
   // need episode validation during metadata enrichment.
   nProxLocal = 0;
@@ -1913,7 +1913,7 @@ int trakt_continuar(CatItem *saida, int max) {
         if (r->estado == 0) {
           // O Trakt diz que nao ha proximo: a serie acabou (ou tudo o que foi
           // ao ar ja foi visto). Nao e "continuar".
-          printf("[trakt] a seguir: %s sem proximo no Trakt (ultimo visto T%dE%d); fora\n",
+          printf("[trakt] the follow: %s without next in the Trakt (last seen T%of%d); outside\n",
                  ultLocal[u].imdb, ultLocal[u].temporada, ultLocal[u].episodio);
           acabou++;
           continue;
@@ -1947,11 +1947,11 @@ int trakt_continuar(CatItem *saida, int max) {
           snprintf(p->id, sizeof p->id, "%s", d->imdb);
           p->confirmado = tarDe[u] >= 0 && tar[tarDe[u]].estado == 1;
         }
-        printf("[trakt] a seguir: %s (ultimo visto T%dE%d, %lld)\n", d->imdb, ultLocal[u].temporada, ultLocal[u].episodio, ultLocal[u].quandoMs);
+        printf("[trakt] the follow: %s (last seen T%of%d, %lld)\n", d->imdb, ultLocal[u].temporada, ultLocal[u].episodio, ultLocal[u].quandoMs);
       }
     }
     if (nTar)
-      printf("[trakt] a seguir conferido no Trakt: %d serie(s), %d sem proximo\n", nTar, acabou);
+      printf("[trakt] the follow conferido in the Trakt: %d serie(s), %d without next\n", nTar, acabou);
     free(tar); free(tarDe);
   }
   // Last watched first, including next episodes after a completed episode.
@@ -2020,7 +2020,7 @@ int trakt_continuar(CatItem *saida, int max) {
   free(ultLocal);
   if (filmes) pthread_join(fioFilmes, NULL);
 
-  printf("[trakt] %d em andamento\n", n);
+  printf("[trakt] %d in andamento\n", n);
   fflush(stdout);
   return historicoPedidoAtual(pedido) ? n : 0;
 }
@@ -2057,7 +2057,7 @@ static char *socialPorSeguidos(const char *const *cab, int max) {
     free(body);p=js_prox(f);
   }
   out[used++]=']';out[used]=0;free(lista);
-  printf("[trakt] social: %d seguidos consultados, %d atividades\n",consultados,n);
+  printf("[trakt] social: %d in the row consultados, %d atividades\n",consultados,n);
   return out;
 }
 
@@ -2090,12 +2090,12 @@ int trakt_social(CatItem *saida, int max) {
       20, cab);
     if (!corpo) {
       if (pedidoTravar(pedido)) { socialSemFeed = 1; pedidoDestravar(); }
-      printf("[trakt] feed agregado indisponivel nesta conta; usando os seguidos\n");
+      printf("[trakt] feed agregado unavailable in this account; using the in the row\n");
       fflush(stdout);
     }
   }
   if (!corpo) corpo=socialPorSeguidos(cab,max);
-  if (!corpo) { printf("[trakt] feed social indisponivel\n"); return 0; }
+  if (!corpo) { printf("[trakt] feed social unavailable\n"); return 0; }
   p = strchr(corpo, '['); p = p ? p + 1 : NULL;
   while (p && *p && n < max) {
     const char *f, *bu, *bm, *bs, *be, *fb;
@@ -2177,7 +2177,7 @@ int trakt_social(CatItem *saida, int max) {
       free(fila.t);
     }
   }
-  printf("[trakt] %d atividades de amigos\n", n); fflush(stdout);
+  printf("[trakt] %d atividades of amigos\n", n); fflush(stdout);
   return historicoPedidoAtual(pedido) ? n : 0;
 }
 
@@ -2297,7 +2297,7 @@ int trakt_perfil(PerfilDados *d) {
   // Ordena destaques e generos por volume para a leitura visual ser honesta.
   for(int i=0;i<d->nDestaques;i++)for(int j=i+1;j<d->nDestaques;j++)if(d->destaques[j].plays>d->destaques[i].plays){PerfilDestaque x=d->destaques[i];d->destaques[i]=d->destaques[j];d->destaques[j]=x;}
   for(int i=0;i<d->nGeneros;i++)for(int j=i+1;j<d->nGeneros;j++)if(d->generos[j].quantidade>d->generos[i].quantidade){PerfilGenero x=d->generos[i];d->generos[i]=d->generos[j];d->generos[j]=x;}
-  printf("[trakt] perfil: %d plays, %d min, %d destaques\n",d->plays,d->minutos,d->nDestaques);fflush(stdout);
+  printf("[trakt] profile: %d plays, %d min, %d destaques\n",d->plays,d->minutos,d->nDestaques);fflush(stdout);
   return historicoPedidoAtual(pedido);
 }
 
@@ -2396,9 +2396,9 @@ static int listaNucleo(const char *qual, CatItem **pv, int *cap, int cresce,
 }
 
 static void listaLog(const char *qual, int n, int total, int paginas, int max) {
-  printf("[trakt] %s: %d de %d (paginas %d)\n", qual, n, total, paginas);
+  printf("[trakt] %s: %d of %d (paginas %d)\n", qual, n, total, paginas);
   if (total > n)
-    printf("[trakt] %s: teto %d da plataforma; %d ficaram de fora\n", qual, max,
+    printf("[trakt] %s: ceiling %d of the platform; %d stayed of outside\n", qual, max,
            total - n);
   fflush(stdout);
 }
@@ -2453,9 +2453,9 @@ static void enviarScrobble(int acao, const TraktScrobbleAlvo *alvo, double pct, 
   if (status >= 200 && status < 300)
     printf("[trakt] %s %s %.1f%% -> ok (%d)\n", scrobble_nome(acao), alvo->id, pct, status);
   else if (status == 409)
-    printf("[trakt] %s %s %.1f%% -> 409 ja registrado, ignorado\n", scrobble_nome(acao), alvo->id, pct);
+    printf("[trakt] %s %s %.1f%% -> 409 already registrado, ignored\n", scrobble_nome(acao), alvo->id, pct);
   else
-    printf("[trakt] %s %s %.1f%% -> FALHOU http=%d%s%.80s\n", scrobble_nome(acao), alvo->id, pct,
+    printf("[trakt] %s %s %.1f%% -> failed http=%d%s%.80s\n", scrobble_nome(acao), alvo->id, pct,
            status, r && *r ? " corpo=" : "", r ? r : "");
   fflush(stdout);
   free(r);
@@ -2510,7 +2510,7 @@ int trakt_scrobble_alvo(int evento, const TraktScrobbleAlvo *alvo, double posSeg
   acao = scrobble_decidir(&scrEstado, evento, imdb, pct);
   if (acao != SCR_NADA) {
     if (acao == SCR_STOP) {
-      printf("[visto] marcado por trakt-scrobble-player pos=%.3f dur=%.3f assistido=%.3fs id=%s\n",
+      printf("[visto] marked by trakt-scrobble-player after=%.3f dur=%.3f watched=%.3fs id=%s\n",
              posSeg, durSeg, assistidoSeg, imdb);
       fflush(stdout);
     }
@@ -2684,7 +2684,7 @@ static void *enviarNota(void *u) {
   if (!cabecalhosCongelados(a->pedido, cab, aut, sizeof aut, chave, sizeof chave)) { free(a); return NULL; }
   if (!trakt_nota_corpo(corpo, sizeof corpo, a->id, a->tipo, a->nota)) { free(a); return NULL; }
   resp = rede_postar_st(a->nota ? "https://api.trakt.tv/sync/ratings" : "https://api.trakt.tv/sync/ratings/remove", 20, cab, corpo, &status);
-  printf("[trakt] nota %d %s (%s) -> HTTP %d\n", a->nota, a->id, a->tipo, status);
+  printf("[trakt] note %d %s (%s) -> HTTP %d\n", a->nota, a->id, a->tipo, status);
   fflush(stdout);
   free(resp);
   free(a);

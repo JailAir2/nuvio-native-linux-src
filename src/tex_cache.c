@@ -977,7 +977,7 @@ void tex_pressao_reproducao(int ligada) {
   int pct = ligada ? tex_pressao_play_pct() : 100;
   if (pct == pressaoPlay) return;
   pressaoPlay = pct;
-  printf("[tex] reproducao %s: teto a %d%% enquanto o video durar\n",
+  printf("[tex] playback %s: ceiling %d%% while the video lasts\n",
          ligada ? "aberta" : "fechada", pct);
   fflush(stdout);
 }
@@ -1000,7 +1000,7 @@ void tex_pressao_memoria(int nivel) {
   if (pressaoAtiva() && pressaoPct < pct) pct = pressaoPct;
   pressaoPct = pct;
   pressaoAte = SDL_GetTicks() + NV_TEX_PRESSAO_MS;
-  printf("[tex] pressao de memoria (trim %d): teto a %d%% por %u s\n", nivel, pct, NV_TEX_PRESSAO_MS / 1000u);
+  printf("[tex] pressao of memory (trim %d): ceiling %d%% by %u s\n", nivel, pct, NV_TEX_PRESSAO_MS / 1000u);
   fflush(stdout);
 }
 #ifdef NV_ANDROID
@@ -1263,7 +1263,7 @@ void tex_cache_dir(const char *dir) {
   // O app nao consegue consertar (chmod de quem nao e dono falha), mas TEM de
   // dizer. Sem esta linha o defeito nao tem como ser atribuido a causa.
   if (access(dirCache, W_OK) != 0)
-    printf("[tex] PASTA DE CACHE SEM ESCRITA: %s — toda imagem baixada sera"
+    printf("[tex] Folder of CACHE without ESCRITA: %s — all image downloaded will be"
            " descartada (confira o dono, o deploy carimba o uid do Mac)\n",
            dirCache);
 
@@ -1305,7 +1305,7 @@ void tex_cache_dir(const char *dir) {
       cacheDiscoBytes = total;
       publicarCacheDisco();
       if (n)
-        printf("[tex] cache de disco ja tinha %d arquivo(s), %.1f MB\n",
+        printf("[tex] cache of disk already had %d file(s), %.1f MB\n",
                n, total / 1048576.0);
     } }
 #else
@@ -1381,7 +1381,7 @@ static void podarCacheDisco(void) {
     cacheDiscoBytes -= lista[j].tam;
     if (cacheDiscoBytes < 0) cacheDiscoBytes = 0;
   }
-  printf("[tex] cache de disco podado: %d arquivo(s) antigos, agora %.1f MB\n",
+  printf("[tex] cache of disk podado: %d file(s) antigos, now %.1f MB\n",
          j, cacheDiscoBytes / 1048576.0);
   fflush(stdout);
 }
@@ -1520,7 +1520,7 @@ static int gravarArquivo(const char *dst, const char *sufixo,
       }
     } else erro = errno;
     if (!erro) erro = EIO;
-    printf("[tex] gravacao incompleta (%zu de %ld B, erro %d: %s): %.70s\n",
+    printf("[tex] gravacao incomplete (%zu of %ld B, error %d: %s): %.70s\n",
            esc, n, erro, strerror(erro), dst);
     fflush(stdout);
     remove(tmp);
@@ -1627,7 +1627,7 @@ static void limparCacheEnvenenado(void) {
   }
   f = fopen(marca, "w");
   if (f) { fputs("1\n", f); fclose(f); }
-  printf("[tex] cache de arte limpo uma vez (1.4.3): %ld arquivo(s)\n", n);
+  printf("[tex] cache of art limpo one time (1.4.3): %ld file(s)\n", n);
   fflush(stdout);
 }
 static void iniciarGravador(void) {
@@ -1655,7 +1655,7 @@ static int enfileirarGravacao(const char *dst, const unsigned char *b, long n) {
   } else {
     gravDescartes++;
     if (gravDescartes == 1 || gravDescartes % 50 == 0)
-      printf("[tex] fila de gravacao cheia (%d, %.1f MB): %ld gravacao(oes) descartadas\n",
+      printf("[tex] fila of gravacao full (%d, %.1f MB): %ld gravacao(oes) dropped\n",
              gravN, gravBytes / 1048576.0, gravDescartes);
   }
   pthread_mutex_unlock(&gravMtx);
@@ -1778,7 +1778,7 @@ static void negCarregar(void) {
       } }
   pthread_mutex_unlock(&negMtx);
   fclose(f);
-  if (i) { printf("[tex] arte negativa: %d url(s) sem arte lembradas do disco\n", i); fflush(stdout); }
+  if (i) { printf("[tex] art negativa: %d url(s) without art lembradas of the disk\n", i); fflush(stdout); }
 #endif
 }
 static void negGravar(void) {
@@ -1841,7 +1841,7 @@ static char *baixarImagem(const char *url, long *n, TexFetchTrace *trace) {
     r = arte_fonte_resolver(url, real, sizeof real);
     if (trace) trace->resolveMs += SDL_GetTicks() - t;
     if (r < 0) {
-      printf("[tex] fonte sem fundo para: %s\n", urlLog(url, urlLogBuf, sizeof urlLogBuf));
+      printf("[tex] source without background to: %s\n", urlLog(url, urlLogBuf, sizeof urlLogBuf));
       fflush(stdout);
       return NULL;
     }
@@ -1887,7 +1887,7 @@ static char *baixarImagem(const char *url, long *n, TexFetchTrace *trace) {
       corpo = rede_baixar_bin_medido_controle(url, 8, NULL, NULL, n, &md);
       if (corpo && (md.status < 200 || md.status >= 300)) {
         char seg[120];
-        printf("[rede] HTTP %d em %s\n", md.status, rede_url_publica(url, seg, sizeof seg));
+        printf("[rede] HTTP %d in %s\n", md.status, rede_url_publica(url, seg, sizeof seg));
         free(corpo); corpo = NULL; *n = 0;
       }
       if (!corpo && (md.status == 404 || md.status == 410)) negPor(url, NV_NEG_404_S, 1);
@@ -1920,8 +1920,8 @@ static char *baixarImagem(const char *url, long *n, TexFetchTrace *trace) {
     // downloads tentados, ZERO linha de log e zero textura — com o comentario
     // logo acima afirmando que este ramo ja nao era mudo. Como nada guarda a
     // falha, cada quadro pedia de novo as mesmas URLs, para sempre.
-    if (corpo) printf("[tex] corpo curto (%ld B): %s\n", *n, urlLog(url, urlLogBuf, sizeof urlLogBuf));
-    else       printf("[tex] download falhou (sem corpo): %s\n", urlLog(url, urlLogBuf, sizeof urlLogBuf));
+    if (corpo) printf("[tex] body curto (%ld B): %s\n", *n, urlLog(url, urlLogBuf, sizeof urlLogBuf));
+    else       printf("[tex] download failed (without body): %s\n", urlLog(url, urlLogBuf, sizeof urlLogBuf));
     fflush(stdout);
     // #205: corpo curto demais para ser imagem (0 B incluso) e resposta que
     // "deu certo": falha COM RECUO. Sem isto a URL refetchava a cada item
@@ -1942,7 +1942,7 @@ static char *baixarImagem(const char *url, long *n, TexFetchTrace *trace) {
        (b0[0] == 'R'  && b0[1] == 'I'  && b0[2] == 'F'  && b0[3] == 'F' &&
         *n > 12 && b0[8] == 'W' && b0[9] == 'E' && b0[10] == 'B' && b0[11] == 'P'));
     if (!ok) {
-      printf("[tex] resposta nao e imagem (%ld B): %s\n", *n, urlLog(url, urlLogBuf, sizeof urlLogBuf));
+      printf("[tex] answer not and image (%ld B): %s\n", *n, urlLog(url, urlLogBuf, sizeof urlLogBuf));
       fflush(stdout);
       free(corpo);
       return NULL;
@@ -1992,7 +1992,7 @@ static int gravarLocal(const char *dst, const char *corpo, long n,
   } else erro = errno;
   if (!ok) {
     if (!erro) erro = EIO;
-    printf("[tex] gravacao incompleta (%zu de %ld B, erro %d: %s): %.70s\n",
+    printf("[tex] gravacao incomplete (%zu of %ld B, error %d: %s): %.70s\n",
            esc, n, erro, strerror(erro), dst);
     fflush(stdout);
     remove(tmp);
@@ -2856,7 +2856,7 @@ static int threadDecode(void *arg) {
     if (filaEm) {
       filaWait = SDL_GetTicks() - filaEm;
       if (logoPedido || filaWait >= NV_TEX_TRACE_MS)
-        printf("[tex-trace] fila-decode hash=%08lx wait=%u kind=%s limite=%d\n",
+        printf("[tex-trace] fila-decode hash=%08lx wait=%u kind=%s limit=%d\n",
                hashCaminho(urlOrig), (unsigned)filaWait,
                localDireto ? "local" : "remote", limite);
     }
@@ -3008,10 +3008,10 @@ static int threadDecode(void *arg) {
         // conversao). E o que separa "a libjpeg e lenta" de "a media de area
         // e lenta" — duas respostas com consertos opostos.
         { char lb[160];
-          printf("[tex] decode %s: %u ms (ler %u, reduzir %u) para %dx%d (saiu %dx%d) %s\n",
+          printf("[tex] decode %s: %u ms (ler %u, reduzir %u) to %dx%d (left %dx%d) %s\n",
                  dt >= 250 ? "lento" : "logo", (unsigned)dt, (unsigned)(tLoad - t0), (unsigned)(SDL_GetTicks() - tLoad),
                  srcW, srcH, conv->w, conv->h, urlLog(urlOrig, lb, sizeof lb)); }
-        if (limTam > 0) printf("[tex] (variante do tamanho, teto %d)\n", limTam);
+        if (limTam > 0) printf("[tex] (variante of the size, ceiling %d)\n", limTam);
         printf("[tex-trace] decode hash=%08lx kind=%s queue=%u total=%u load=%u reduce=%u src=%dx%d out=%dx%d\n",
                hashCaminho(urlOrig), localDireto ? "local" : "remote",
                (unsigned)filaWait, (unsigned)dt, (unsigned)(tLoad - t0),
@@ -3020,7 +3020,7 @@ static int threadDecode(void *arg) {
       } }
     if (getenv("NUVIO_TEX_LOG") && conv)
       { char lb[160];
-        printf("[tex-nitidez] fonte=%dx%d teto=%d final=%dx%d %s\n",
+        printf("[tex-nitidez] source=%dx%d ceiling=%d final=%dx%d %s\n",
                srcW, srcH, limite, conv->w, conv->h, urlLog(urlOrig, lb, sizeof lb)); }
 
     // MEDIDA DE LUMINANCIA, aqui e nao no desenho: esta thread ja tem os pixels
@@ -3140,7 +3140,7 @@ static int threadDecode(void *arg) {
     // (mesmoPedido): nao sendo o mesmo caminho, a superficie vai para o lixo.
     if (strcmp(itens[idx].caminho, urlOrig)) {
       if (conv) liberarSup(conv);
-      { char lb[160]; printf("[tex] decode descartado: o slot virou outro pedido (%s)\n", urlLog(urlOrig, lb, sizeof lb)); }
+      { char lb[160]; printf("[tex] decode dropped: the slot virou other request (%s)\n", urlLog(urlOrig, lb, sizeof lb)); }
       fflush(stdout);
       SDL_UnlockMutex(mtx);
       continue;
@@ -3233,7 +3233,7 @@ static int threadDecode(void *arg) {
                  if (fread(mag, 1, 4, g) != 4) { }
                  fclose(g); } }
       { char lb[160];
-      printf("[tex] decode falhou (%s) tam=%ld magica=%02x%02x%02x%02x: %.70s\n",
+      printf("[tex] decode failed (%s) tam=%ld magica=%02x%02x%02x%02x: %.70s\n",
              IMG_GetError(), tam, mag[0], mag[1], mag[2], mag[3], urlLog(caminho, lb, sizeof lb)); }
       // GIF INTEIRO NAO E ARQUIVO ENVENENADO — E ARQUIVO DE OUTRO LEITOR.
       //
@@ -3295,7 +3295,7 @@ static int threadDecode(void *arg) {
 #endif
           }
         } else {
-          printf("[tex] e um GIF: fica no disco para gif.c, sem baixar de novo\n");
+          printf("[tex] and one GIF: stays in the disk to GIF.c, without baixar of new\n");
         }
         fflush(stdout); }
     }
@@ -3411,7 +3411,7 @@ static int orcamentoMB(void) {
   // -DNV_TEX_MB_FIXO alto no alvo Tizen cai nele e o log diz por que.
   { int aut = ptv_tex_auto_mb(PTV_TIZEN, mem);
     if (mb > aut) {
-      printf("[tex] NV_TEX_MB_FIXO=%d ignorado no Tizen: %d MB e o que a TV "
+      printf("[tex] NV_Tex_MB_FIXO=%d ignored in the Tizen: %d MB and the that the TV "
              "suporta (medido: teto maior decodifica mais devagar)\n", mb, aut);
       mb = aut; porque = "NV_TEX_MB_FIXO > teto Tizen"; orcFixo = 0;
     } }
@@ -3425,7 +3425,7 @@ static int orcamentoMB(void) {
   // (ptv_plataforma: na LG e o PTV_LG de sempre; no .tpk, a tabela PTV_TPK.)
   { int teto = ptv_tex_teto_mb(ptv_plataforma(), mem);
     if (mb > teto) {
-      printf("[tex] NV_TEX_MB_FIXO=%d acima do que %ld MB de RAM permitem: fica em %d MB\n", mb, mem, teto);
+      printf("[tex] NV_Tex_MB_FIXO=%d above of the that %ld MB of RAM permitem: stays in %d MB\n", mb, mem, teto);
       mb = teto; porque = "NV_TEX_MB_FIXO limitado pela RAM";
     } }
 #  endif
@@ -3457,7 +3457,7 @@ static int orcamentoMB(void) {
     }
   }
 #endif
-  printf("[tex] orcamento de texturas: %d MB (%s; MemTotal=%ld MB)\n", mb, porque, mem);
+  printf("[tex] budget of texturas: %d MB (%s; MemTotal=%ld MB)\n", mb, porque, mem);
   fflush(stdout);
   orcMB = mb; orcMemTotal = mem; orcAuto = mb;
   return mb;
@@ -3487,7 +3487,7 @@ void tex_definir_orcamento_mb(int mb) {
   else {
     aplicado = mb > teto ? teto : mb;
     if (mb > teto)
-      printf("[tex] teto de %d MB pedido em Ajustes; esta TV suporta %d MB (RAM %ld MB)\n", mb, teto, orcMemTotal);
+      printf("[tex] ceiling of %d MB request in Settings; this TV suporta %d MB (RAM %ld MB)\n", mb, teto, orcMemTotal);
   }
   SDL_LockMutex(mtx);
   { float e = escalaOrc();
@@ -3498,7 +3498,7 @@ void tex_definir_orcamento_mb(int mb) {
     if (porBytes > nMax) nMax = porBytes > MAX_ITENS_ABS ? MAX_ITENS_ABS : porBytes; }
   orcMB = aplicado; orcFixo = mb > 0 ? 3 : (orcFixo == 3 ? 0 : orcFixo);
   SDL_UnlockMutex(mtx);
-  printf("[tex] orcamento de texturas: %d MB (%s)\n", aplicado, mb > 0 ? "escolhido em Ajustes" : "automatico de novo");
+  printf("[tex] budget of texturas: %d MB (%s)\n", aplicado, mb > 0 ? "escolhido em Ajustes" : "automatico de novo");
   fflush(stdout);
 }
 
@@ -3513,7 +3513,7 @@ void tex_definir_orcamento_auto_mb(int mb) {
   if (mb > teto) mb = teto;
   if (mb < 16) mb = 16;
   if (orcFixo == 1 || orcFixo == 2) {
-    printf("[tex] perfil automatico de %d MB ignorado: orcamento cravado (%s)\n",
+    printf("[tex] profile automatic of %d MB ignored: budget cravado (%s)\n",
            mb, orcFixo == 1 ? "NV_TEX_MB_FIXO" : "NUVIO_TEX_MB");
     return;
   }
@@ -3532,7 +3532,7 @@ void tex_definir_fios_rede(int n) {
   // Quem estava parado e agora vale acorda e pega a fila que esperava.
   SDL_CondBroadcast(cond);
   SDL_UnlockMutex(mtx);
-  printf("[tex] fios de rede ativos: %d de %d\n", n, fiosRedeCriados);
+  printf("[tex] fios of network ativos: %d of %d\n", n, fiosRedeCriados);
   fflush(stdout);
 }
 
@@ -3545,7 +3545,7 @@ void tex_definir_teto_heroi(int larg) {
   // Alta (1920) nem desce abaixo do corte de card (640).
   if (larg > 1920) larg = 1920;
   tetoHeroiPerfil = larg >= 640 ? larg : 0;
-  printf("[tex] teto do heroi: %d px (perfil %d)\n", tetoDoHeroi(), tetoHeroiPerfil);
+  printf("[tex] ceiling of the heroi: %d px (profile %d)\n", tetoDoHeroi(), tetoHeroiPerfil);
   fflush(stdout);
 }
 
@@ -3647,7 +3647,7 @@ int tex_iniciar(int max_itens) {
     ptv_padrao(ptv_plataforma(), orcMemTotal, &pf);
     fiosRedeAtivos = pf.fiosRede;
     tetoHeroiPerfil = pf.heroiLarg;
-    printf("[tex] padrao do aparelho: %d MB, %d fios de rede, heroi %d px (RAM %ld MB)\n",
+    printf("[tex] default of the device: %d MB, %d fios of network, heroi %d px (RAM %ld MB)\n",
            mb, pf.fiosRede, pf.heroiLarg, orcMemTotal); }
 #ifdef __EMSCRIPTEN__
   /* Recover IDBFS/account data before spending bandwidth on speculative art. */
@@ -3837,7 +3837,7 @@ static const char *artePacoteOuRemota(const char *caminho, char *buf, size_t tam
       // Uma linha por arquivo (a tabela lembra): e o que diz no log quais
       // artes a .so nova pede e o pacote instalado nao tem.
       arteFaltas++;
-      printf("[arte] falta no pacote (%d): %s -> tag v%s\n", arteFaltas,
+      printf("[arte] falta in the package (%d): %s -> tag v%s\n", arteFaltas,
              strstr(caminho, ARTE_RAIZ_PACOTE) + strlen(ARTE_RAIZ_PACOTE), NV_VERSAO);
       fflush(stdout);
     }
@@ -3870,7 +3870,7 @@ static GLuint tex_obter_limite(const char *caminho, int limite, int urgente,
       for (k = 0; k < 12 && b[k]; k++)
         p += snprintf(hex + p, sizeof hex - (size_t)p, "%02x ", b[k]);
       hex[p] = 0;
-      printf("[tex] caminho recusado: nao e texto (%s)\n", hex);
+      printf("[tex] caminho refused: not and text (%s)\n", hex);
       fflush(stdout);
     }
     return 0;
@@ -3958,13 +3958,13 @@ static GLuint tex_obter_limite(const char *caminho, int limite, int urgente,
     // furar a fila agora.
     if (urgente && itens[i].estado != PRONTO) {
       if (urgente > itens[i].urgente) {
-        printf("[tex-trace] pedido hash=%08lx role=%s limite=%d\n", h,
+        printf("[tex-trace] request hash=%08lx role=%s limit=%d\n", h,
                urgente > 1 ? "logo" : "hero", limite);
         // DEDUP: o pedido urgente pegou carona num item que ja estava a
         // caminho (aquecimento, pre-busca ou o cartaz da fileira) — nao e
         // download novo. `aquecido`=1: a variante ja e a do destaque.
         if (itens[i].estado == PENDENTE || itens[i].estado == DECODIFICADO)
-          printf("[tex-trace] dedup hash=%08lx role=%s estado=%s aquecido=%d\n", h,
+          printf("[tex-trace] dedup hash=%08lx role=%s state=%s aquecido=%d\n", h,
                  urgente > 1 ? "logo" : "hero",
                  itens[i].estado == DECODIFICADO ? "decodificado"
                    : (itens[i].tex ? "promocao" : "em-voo"),
@@ -4079,7 +4079,7 @@ static GLuint tex_obter_limite(const char *caminho, int limite, int urgente,
           fila[filaFim] = novo; filaFim = prox;
           itens[novo].filaRedeEm = SDL_GetTicks();
           if (urgente)
-            printf("[tex-trace] pedido hash=%08lx role=%s limite=%d\n", h,
+            printf("[tex-trace] request hash=%08lx role=%s limit=%d\n", h,
                    urgente > 1 ? "logo" : "hero", limite);
           acordarRede();
         }
@@ -4319,7 +4319,7 @@ const char *tex_arquivo(const char *url) {
         fila[filaFim] = i; filaFim = prox;
         itens[i].filaRedeEm = SDL_GetTicks();
         acordarRede();
-        printf("[tex] GIF saiu do cache de disco (poda): pedindo o arquivo de novo, uma vez\n");
+        printf("[tex] GIF left of the cache of disk (poda): asking the file of new, one time\n");
         fflush(stdout);
       }
     }
@@ -4633,7 +4633,7 @@ static int publicarEnvio(int alvo, GLuint t, SDL_Surface *sup, Uint32 uploadEm,
     Uint32 uploadMs = SDL_GetTicks() - uploadEm;
     liberarSup(sup);
     if (logoPedido || uploadMs >= NV_TEX_TRACE_UPLOAD_MS || glMs >= NV_TEX_TRACE_UPLOAD_MS)
-      printf("[tex-trace] upload-total hash=%08lx total_ms=%u gl_ms=%u bytes=%ld mip=%d queue=%u\n",
+      printf("[tex-trace] upload-total hash=%08lx total_ms=%u GL_ms=%u bytes=%ld mip=%d queue=%u\n",
              hashCaminho(uploadPath), (unsigned)uploadMs, (unsigned)glMs,
              uploadBytes, comMip, (unsigned)filaWait); }
   return 1;

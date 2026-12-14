@@ -812,7 +812,7 @@ static TTF_Font *fonteDe(TxtFamilia familia, TxtEstilo estilo, const char *s) {
     abrirEstiloCamada(familia, estilo);
   if (!fontes[familia][estilo]) {
     if (familia == fonteInterface && !avisoFallback[familia]) {
-      printf("fonte de interface %s indisponivel; usando %s\n",
+      printf("source of interface %s unavailable; using %s\n",
              TXT_FAMILIAS_PT[familia], TXT_FAMILIAS_PT[fonteInterfaceFallback]);
       avisoFallback[familia] = 1;
     }
@@ -1034,7 +1034,7 @@ static TTF_Font *fonteLegendaDe(TxtEstilo estilo, const char *s,
 #endif
           (int)(corpoAtual(estilo) * ESC_T + 0.5f));
       if (!fontesLegendaLG[i] && !avisoFallback[TXT_FAMILIA_LG]) {
-        printf("fonte de legenda LG Display indisponivel; usando fallback\n");
+        printf("source of subtitle LG Display unavailable; using fallback\n");
         avisoFallback[TXT_FAMILIA_LG] = 1;
       }
     }
@@ -1110,7 +1110,7 @@ static TTF_Font *fonteNegritoReal(TxtFamilia familia, TxtEstilo estilo, TTF_Font
         rwNegCam[camada][familia][i] = rw;
         // Uma vez por familia/tamanho: a prova na TV de que o negrito saiu da
         // face Bold e nao do borrao do SDL_ttf.
-        printf("[leg] negrito: face Bold real de %s, %d px (nao TTF_STYLE_BOLD)\n",
+        printf("[leg] negrito: face Bold real of %s, %d px (not TTF_STYLE_BOLD)\n",
                TXT_FAMILIAS_PT[familia], ajustado);
         fflush(stdout);
       } else SDL_FreeRW(rw);
@@ -1179,7 +1179,7 @@ static int carregarFamilia(TxtFamilia familia) {
     bytesPeso[familia][p] = lerTudo(caminhoPeso[familia][p], &tamPeso[familia][p]);
     donoPeso[familia][p] = bytesPeso[familia][p] != NULL;
     if (!bytesPeso[familia][p]) {
-      printf("fonte %s indisponivel: %s\n", TXT_FAMILIAS_PT[familia],
+      printf("source %s unavailable: %s\n", TXT_FAMILIAS_PT[familia],
              caminhoPeso[familia][p]);
       liberarFamilia(familia);
       familiaTentada[familia] = 1;
@@ -1196,7 +1196,7 @@ static int carregarFamilia(TxtFamilia familia) {
       if (!monoTentada[m]) {
         monoTentada[m] = 1;
         bytesMono[m] = lerTudo(caminhoMono[m], &tamMono[m]);
-        if (!bytesMono[m]) printf("fonte mono indisponivel: %s\n", caminhoMono[m]);
+        if (!bytesMono[m]) printf("source mono unavailable: %s\n", caminhoMono[m]);
       }
       if (bytesMono[m]) { buf = bytesMono[m]; tam = tamMono[m]; }
       else { peso = m == 1 ? PESO_BOLD : PESO_REGULAR; buf = bytesPeso[familia][peso]; tam = tamPeso[familia][peso]; }
@@ -1220,7 +1220,7 @@ static int carregarFamilia(TxtFamilia familia) {
       TTF_SetFontStyle(fontes[familia][i], TTF_STYLE_BOLD);
   }
   familiaCarregada[familia] = 1;
-  printf("fonte: %s (%d estilos, 3 arquivos)\n", TXT_FAMILIAS_PT[familia], TXT_NFONTES);
+  printf("source: %s (%d estilos, 3 files)\n", TXT_FAMILIAS_PT[familia], TXT_NFONTES);
   return 1;
 }
 
@@ -1438,7 +1438,7 @@ int txt_iniciar(const char *dirRecursos, float escala) {
                   snprintf(caminhoReserva[e][n], sizeof caminhoReserva[e][n], "%s", cand[e][i]);
                   n++; }
       }
-      printf("reserva %s: %d fonte(s)%s%s\n", nomeEsc[e], n, n ? ", 1a " : "",
+      printf("reserve %s: %d source(s)%s%s\n", nomeEsc[e], n, n ? ", 1a " : "",
              n ? caminhoReserva[e][0] : "");
     } }
 
@@ -1452,7 +1452,7 @@ int txt_iniciar(const char *dirRecursos, float escala) {
       marco("fontes: prontas");
       return 1;
     }
-  printf("txt: nenhuma fonte carregou\n");
+  printf("txt: in the source carregou\n");
   marco("fontes: nenhuma carregou");
   TTF_Quit();
   return 0;

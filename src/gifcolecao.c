@@ -136,12 +136,12 @@ int gifcol_registrar(const char *chave, const char *titulo, GcMotivo m,
   reg[i].nivel = nivel;
   gifcol_sanear(url, limpo, sizeof limpo);
   if (m == GC_FORMATO && magica)
-    printf("[gif] cartaz \"%.40s\" nao anima: %s (magica %02x%02x%02x%02x) | %s %s\n",
+    printf("[gif] poster \"%.40s\" not anima: %s (magica %02x%02x%02x%02x) | %s %s\n",
            titulo ? titulo : "", gifcol_motivo_texto(m),
            magica[0], magica[1], magica[2], magica[3],
            daCapa ? "capa" : "focusGif", limpo[0] ? limpo : "-");
   else
-    printf("[gif] cartaz \"%.40s\" nao anima: %s | %s %s\n",
+    printf("[gif] poster \"%.40s\" not anima: %s | %s %s\n",
            titulo ? titulo : "", gifcol_motivo_texto(m),
            daCapa ? "capa" : "focusGif", limpo[0] ? limpo : "-");
   fflush(stdout);

@@ -173,7 +173,7 @@ static void *buscar(void *arg) {
   memset(&lida, 0, sizeof lida);
   snprintf(lida.nome, sizeof lida.nome, "Trailer");
   { int alt = corpo ? escolher(corpo, &lida) : 0;
-    printf("[trailer] imdb %s: %s%dp (%d definicoes)\n", imdb,
+    printf("[trailer] IMDb %s: %s%dp (%d definicoes)\n", imdb,
            !corpo ? "sem resposta " : alt ? "MP4 ate " : "sem trailer ", alt, lida.n);
     fflush(stdout); }
   trancar();

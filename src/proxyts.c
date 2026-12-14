@@ -379,13 +379,13 @@ static void pxHls(PxConexao *c, const char *urlLista, const char *cabs) {
   while (pxViva(c)) {
     int i, novos = 0;
     if (!pxPlaylist(urlLista, cabs, &l, base, sizeof base)) {
-      if (++falhas >= PX_FALHAS_MAX) { printf("[proxy-ts] playlist falhou %d vezes: fim\n", falhas); break; }
+      if (++falhas >= PX_FALHAS_MAX) { printf("[proxy-ts] playlist failed %d vezes: end\n", falhas); break; }
       pxDormir(c, 1000);
       continue;
     }
     falhas = 0;
     if (l.cifrado || l.fmp4) {
-      printf("[proxy-ts] HLS %s: o proxy nao converte, fim (o app tenta a fonte direto)\n",
+      printf("[proxy-ts] HLS %s: the proxy not converte, end (the app tries the source direct)\n",
              l.cifrado ? "cifrado (EXT-X-KEY)" : "fMP4 (EXT-X-MAP)");
       fflush(stdout);
       break;
@@ -394,9 +394,9 @@ static void pxHls(PxConexao *c, const char *urlLista, const char *cabs) {
     // (painel reiniciou o canal) recomeca da ponta tambem.
     if (ultimo < 0 || l.seq0 + l.n - 1 < ultimo) {
       long ini = l.seq0 + (l.n > PX_PONTA ? l.n - PX_PONTA : 0);
-      if (ultimo >= 0) printf("[proxy-ts] a playlist voltou (seq %ld < %ld): recomecando da ponta\n",
+      if (ultimo >= 0) printf("[proxy-ts] the playlist returned (seq %ld < %ld): recomecando of the ponta\n",
                               l.seq0 + l.n - 1, ultimo);
-      else printf("[proxy-ts] HLS: %d segmento(s), alvo %d s, comecando no %ld\n", l.n, l.alvo,
+      else printf("[proxy-ts] HLS: %d segment(s), target %d s, comecando in the %ld\n", l.n, l.alvo,
                   ini - l.seq0);
       fflush(stdout);
       ultimo = ini - 1;
@@ -420,7 +420,7 @@ static void pxHls(PxConexao *c, const char *urlLista, const char *cabs) {
       if (!pxViva(c)) { free(b); break; }
       ultimo = seq;
       if (!b || n < 188 || (ini = pxInicio(b, n)) < 0) {
-        printf("[proxy-ts] segmento %ld sem TS (HTTP %d, %ld B): pulado\n", seq, md.status, n);
+        printf("[proxy-ts] segment %ld without TS (HTTP %d, %ld B): pulado\n", seq, md.status, n);
         fflush(stdout);
         free(b);
         continue;
@@ -439,16 +439,16 @@ static void pxHls(PxConexao *c, const char *urlLista, const char *cabs) {
       if (!pxEntregar(c, b + ini, (size_t)((n - ini) / 188 * 188))) { free(b); goto fim; }
       segs++; bytes += n - ini; novos++;
       if (segs <= 3 || segs % 30 == 0) {
-        printf("[proxy-ts] segmento %ld: %ld KB em %lu ms (%s)\n", segs, (n - ini) / 1024, md.ms,
+        printf("[proxy-ts] segment %ld: %ld KB in %lu ms (%s)\n", segs, (n - ini) / 1024, md.ms,
                pxPid(b + ini) == 0 ? "abre com PAT" : tab.temPat ? "PAT/PMT reposto" : "sem PAT");
         fflush(stdout);
       }
       free(b);
       desdeNovo = time(NULL);
     }
-    if (l.fim) { printf("[proxy-ts] playlist com ENDLIST: fim\n"); break; }
+    if (l.fim) { printf("[proxy-ts] playlist with ENDLIST: end\n"); break; }
     if (!novos && time(NULL) - desdeNovo > PX_SEM_NOVO_S) {
-      printf("[proxy-ts] %d s sem segmento novo: fim\n", PX_SEM_NOVO_S);
+      printf("[proxy-ts] %d s without segment new: end\n", PX_SEM_NOVO_S);
       break;
     }
     // REFRESH: metade do alvo quando nada veio (o segmento seguinte esta para
@@ -458,7 +458,7 @@ static void pxHls(PxConexao *c, const char *urlLista, const char *cabs) {
 fim:
 #undef l
   free(lp);
-  printf("[proxy-ts] sessao %u encerrada: %ld segmento(s), %ld KB em %ld s\n", c->sessao, segs,
+  printf("[proxy-ts] session %u encerrada: %ld segment(s), %ld KB in %ld s\n", c->sessao, segs,
          bytes / 1024, (long)(time(NULL) - t0));
   fflush(stdout);
 }
@@ -617,12 +617,12 @@ static void *pxAtender(void *u) {
     }
     // A URI e os demais cabecalhos podem conter credenciais. Somente a
     // categoria do Range ajuda a confirmar as sondas do uMS no aparelho.
-    printf("[proxy-ts] sessao %u: GET (Range %s)\n", c->sessao, range);
+    printf("[proxy-ts] session %u: GET (Range %s)\n", c->sessao, range);
     fflush(stdout); }
   // Uma conexao da mesma sessao usa a ingestao que ja esta em andamento.
   c->fluxo = pxFluxoPegar(c, NULL, NULL);
   if (c->fluxo) {
-    printf("[proxy-ts] sessao %u: GET compartilha a ingestao HLS\n", c->sessao);
+    printf("[proxy-ts] session %u: GET compartilha the ingestao HLS\n", c->sessao);
     fflush(stdout); pxServirFluxo(c); goto sair;
   }
   // O QUE A FONTE E: um trecho do comeco decide entre TS continuo e playlist.
@@ -654,7 +654,7 @@ static void *pxAtender(void *u) {
       free(b);
       c->fluxo = pxFluxoPegar(c, fin[0] ? fin : c->fonte, cabs);
       if (c->fluxo) {
-        printf("[proxy-ts] sessao %u: a fonte e playlist HLS; entregando TS continuo\n", c->sessao);
+        printf("[proxy-ts] session %u: the source and playlist HLS; entregando TS continuo\n", c->sessao);
         fflush(stdout); pxServirFluxo(c);
       }
     } else {
@@ -662,7 +662,7 @@ static void *pxAtender(void *u) {
       // como antes do proxy. O 302 nao custa nada ao caminho que ja tocava.
       int ts = b && n > 376 && pxInicio((unsigned char *)b, n) >= 0;
       free(b);
-      printf("[proxy-ts] sessao %u: a fonte %s (HTTP %d, %ld B): redirecionando o player\n",
+      printf("[proxy-ts] session %u: the source %s (HTTP %d, %ld B): redirecionando the player\n",
              c->sessao, ts ? "ja e TS continuo" : "nao e playlist", st, n);
       atomic_store(&sessaoRedirecionada, c->sessao);
       fflush(stdout);
@@ -730,7 +730,7 @@ static int pxSubir(void) {
   porta = ntohs(a.sin_port);
   if (pthread_create(&t, NULL, pxOuvir, NULL) != 0) { close(sockOuvir); sockOuvir = -1; return 0; }
   pthread_detach(t);
-  printf("[proxy-ts] ouvindo em 127.0.0.1:%d\n", porta);
+  printf("[proxy-ts] ouvindo in 127.0.0.1:%d\n", porta);
   fflush(stdout);
   return 1;
 }

@@ -308,7 +308,7 @@ static void mostrarConvite(int doPonto) {
   e.texto = i18n("Tem uma enquete para você"); e.ms = 60000u; e.modal = &m; e.abrir = 1;
   ilha_avisar_ex(&e);
   posto(CH_CONVITE);
-  printf("[enquete] convite na ilha: %s\n", cur.id);
+  printf("[enquete] convite in the ilha: %s\n", cur.id);
 }
 
 // As opcoes (1..3 botoes): o texto de cada uma e o rotulo do botao. A arte do

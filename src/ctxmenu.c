@@ -344,7 +344,7 @@ static void tirarRemotoEmFio(TirarRemoto *tr) {
   if (!tr) return;
   if (tirarremoto_capturar && !tirarremoto_capturar(&tr->pedido, tr->imdb)) { free(tr); return; }
   if (pthread_create(&t, NULL, fioTirarRemoto, tr) == 0) { pthread_detach(t); return; }
-  printf("[ctx] sem fio para tirar %s do Trakt/conta: so o efeito local vale\n", tr->imdb);
+  printf("[ctx] without thread to tirar %s of the Trakt/account: only the efeito local vale\n", tr->imdb);
   fflush(stdout);
   free(tr);
 }
@@ -781,7 +781,7 @@ static int opTinhaRetomada;
 static void desfazerAssistido(const void *p) {
   const AssistidoCtx *c = p;
   int volta = !c->intencao;
-  if (volta) { printf("[visto] marcado por desfazer-menu-manual pos=0 dur=0 assistido=0s id=%s\n", c->ci.imdb); fflush(stdout); }
+  if (volta) { printf("[visto] marked by desfazer-menu-manual after=0 dur=0 watched=0s id=%s\n", c->ci.imdb); fflush(stdout); }
   visto_titulo(c->ci.imdb, c->ci.tipo, c->ci.temporadas, c->ci.nTemporadas, volta, visto_destinos());
   cat_historico_definir_id(c->ci.imdb, c->ci.tipo, volta);
   desc_remontar_fileiras();
@@ -880,7 +880,7 @@ static void aplicarEstilo(void) {
 // passo de historico do "Ja assisti" da recomendacao: `soMarcar` nunca desmarca).
 static void iniciarAssistido(int atual, const CatItem *ci, int soMarcar) {
       intencao = soMarcar ? 1 : (historicoDe(ci) == 1 ? 0 : 1);
-      if (intencao) { printf("[visto] marcado por menu-manual pos=0 dur=0 assistido=0s id=%s\n", ci->imdb); fflush(stdout); }
+      if (intencao) { printf("[visto] marked by menu-manual after=0 dur=0 watched=0s id=%s\n", ci->imdb); fflush(stdout); }
       opItem = *ci; opTinhaRetomada = ci->progresso > 0 || ci->restanteMin > 0;
       snprintf(operacaoImdb, sizeof operacaoImdb, "%s", ci->imdb);
       operacao = CTX_OP_HISTORICO;

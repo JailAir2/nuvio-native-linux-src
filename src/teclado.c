@@ -864,6 +864,21 @@ static void aplicar(void) {
   fechar(TECLADO_PRONTO);
 }
 
+// v2.25: APAGAR UM CARACTERE. Antes, no Linux, Backspace FECHAVA o teclado e o
+// botao oeste do controle (Quadrado/X) tirava a tela cheia: em campo de texto
+// o oeste agora apaga, um caractere por aperto, e segurar repete (400 ms, depois
+// a cada 90 ms). Campo vazio nao faz nada e nunca fecha o teclado.
+static int   bsSegura;
+static Uint32 bsProx;
+static int apagarUmCaractere(void) {
+  if (n <= 0) return 0;
+  do n--; while (n > 0 && ((unsigned char)texto[n] & 0xC0) == 0x80);
+  texto[n] = 0;
+  fileira = nFileiras - 1;
+  coluna = colunaPronto();
+  return 1;
+}
+
 static void teclado_evento_(const SDL_Event *e) {
   SDL_Keycode k;
   Uint16 mod;
@@ -876,6 +891,11 @@ static void teclado_evento_(const SDL_Event *e) {
     }
     return;
   }
+  if (e->type == SDL_KEYUP) {
+    SDL_Keycode ku = e->key.keysym.sym;
+    if (ku == SDLK_BACKSPACE || ku == SDLK_DELETE) bsSegura = 0;
+    return;
+  }
   if (e->type != SDL_KEYDOWN) return;
   k = e->key.keysym.sym;
   mod = e->key.keysym.mod;
@@ -884,17 +904,11 @@ static void teclado_evento_(const SDL_Event *e) {
     return;
   }
   if (k == SDLK_BACKSPACE || k == SDLK_DELETE) {
-#ifdef _WIN32
-    if (mod & KMOD_CTRL) { n = 0; texto[0] = 0; }
-    else if (n > 0) {
-      do n--; while (n > 0 && ((unsigned char)texto[n] & 0xC0) == 0x80);
-      texto[n] = 0;
-    }
+    if (mod & KMOD_CTRL) { n = 0; texto[0] = 0; bsSegura = 0; return; }
+    if (!e->key.repeat) apagarUmCaractere();
+    bsSegura = 1;
+    bsProx = SDL_GetTicks() + 400u;
     return;
-#else
-    fechar(TECLADO_CANCELOU);
-    return;
-#endif
   }
   if (((mod & KMOD_CTRL) && k == SDLK_v) || ((mod & KMOD_SHIFT) && k == SDLK_INSERT)) {
     char *clip = SDL_GetClipboardText();
@@ -988,7 +1002,11 @@ static void teclado_evento_(const SDL_Event *e) {
 
 static void teclado_atualizar_(float dt, Uint32 agora) {
   int f, c;
-  (void)agora;
+  if (aberto && bsSegura && (Sint32)(agora - bsProx) >= 0) {
+    apagarUmCaractere();
+    bsProx = agora + 90u;
+  }
+  if (!aberto) bsSegura = 0;
   if (aberto) {
     char t[TECLADO_LONGO + 1];
     // O IME que teclado_abrir_com deixou pendente ("Do Android") abre aqui,
@@ -1120,7 +1138,7 @@ static void teMedir(void) {
   for (i = 0; i < 3; i++) { float w = teDicaLarg("OK", lc[i]); if (w > dicaMax) dicaMax = w; }
   wA[0] = dicaMax; wA[1] = teDicaLarg("→", "Teclado"); wA[2] = teDicaLarg("Voltar", "Cancelar");
   wB[0] = teDicaLarg("Setas", "Navegar"); wB[1] = teDicaLarg("OK", "Digitar"); wB[2] = wA[2];
-  if (emCamadas) { float w = teDicaLarg("OK", "Maiúsculas"); if (w > wB[1]) wB[1] = w; }
+  if (emCamadas) { float w = teDicaLarg("OK", i18n("Maiúsculas")); if (w > wB[1]) wB[1] = w; }
   { float na = wA[0] + wA[1] + wA[2] - 20.0f, nb = wB[0] + wB[1] + wB[2] - 20.0f;
     float need = segNeed > na ? segNeed : na;
     if (nb > need) need = nb;
@@ -1610,18 +1628,20 @@ static void teDesenhar(Uint32 agora) {
       TxtLinha t = txt_linha_corta(TXT_ILHA_GENERO, av, 240, 196, 140, 255, ew);
       txt_desenhar_alpha(t, x, by + (30 - t.h) * 0.5f, a);
     } else if (celRecebido && fileira == nFileiras - 1) {
-      TxtLinha t = txt_linha_corta(TXT_ILHA_GENERO, "Recebido do celular. Confira e aperte Concluir.", 243, 242, 239, 255, ew);
+      TxtLinha t = txt_linha_corta(TXT_ILHA_GENERO, i18n("Recebido do celular. Confira e aperte Concluir."), 243, 242, 239, 255, ew);
       txt_desenhar_alpha(t, x, by + (30 - t.h) * 0.5f, 0.62f * a);
     } else if (fileira < 0) {
       const char *ks[3] = { "OK", "→", "Voltar" };
       const char *ls[3] = { coluna == TE_B_CEL ? "Digitar pelo celular" : coluna == TE_B_FALAR ? "Falar" : "Teclado da TV", "Teclado", "Cancelar" };
       teDicas(ks, ls, 3, x, by, ew, a);
     } else {
-      const char *ks[3] = { "Setas", "OK", "Voltar" };
-      const char *ls[3] = { "Navegar", "Digitar", "Cancelar" };
+      // v2.25: a dica do botao OESTE (Quadrado no DualShock, X no Xbox):
+      // apaga um caractere aqui, como o Backspace.
+      const char *ks[4] = { "Setas", "OK", "Oeste", "Voltar" };
+      const char *ls[4] = { "Navegar", "Digitar", "Apagar", "Cancelar" };
       // Na tecla das maiusculas o OK diz o que ela e: a tecla so tem a seta.
       if (ehCamadas(fileira) && teclaCam[coluna < nTeclasCam ? coluna : 0] == TE_K_CAIXA) ls[1] = "Maiúsculas";
-      teDicas(ks, ls, 3, x, by, ew, a);
+      teDicas(ks, ls, 4, x, by, ew, a);
     } }
 
   // COLUNA DA DIREITA: a grade.

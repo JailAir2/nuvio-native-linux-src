@@ -170,9 +170,9 @@ void desc_tmdb_definir(const char *chave) {
   // Toda chamada aqui e da API v3 (?api_key=). A conta pode trazer um token v4
   // (JWT "eyJ...", ~200 caracteres): posto em api_key da 401 em tudo — MEDIDO
   // na TV — e nem cabe no campo. Fica a chave do pacote.
-  if (strlen(chave) != 32 || !strncmp(chave, "eyJ", 3)) { printf("[desc] tmdb: chave da conta nao e v3, ignorada\n"); return; }
+  if (strlen(chave) != 32 || !strncmp(chave, "eyJ", 3)) { printf("[desc] TMDB: key of the account not and v3, ignored\n"); return; }
   snprintf(tmdbChave, sizeof tmdbChave, "%s", chave);
-  printf("[desc] tmdb: chave da conta\n");
+  printf("[desc] TMDB: key of the account\n");
   fflush(stdout);
 }
 
@@ -185,7 +185,7 @@ void desc_tmdb(const char *dirArte) {
   // sem elenco, ficha, colecao e notas — e quase ninguem grava. A da conta,
   // quando existe, continua ganhando (desc_tmdb_definir chega depois).
 #ifdef NV_TMDB_API_KEY
-  if (!tmdbChave[0] && sizeof(NV_TMDB_API_KEY) > 1) { snprintf(tmdbChave, sizeof tmdbChave, "%s", NV_TMDB_API_KEY); printf("[desc] tmdb: chave do pacote\n"); }
+  if (!tmdbChave[0] && sizeof(NV_TMDB_API_KEY) > 1) { snprintf(tmdbChave, sizeof tmdbChave, "%s", NV_TMDB_API_KEY); printf("[desc] TMDB: key of the package\n"); }
 #endif
   snprintf(caminho, sizeof caminho, "%s/tmdb.txt", dirArte ? dirArte : ".");
   f = fopen(caminho, "r");
@@ -196,7 +196,7 @@ void desc_tmdb(const char *dirArte) {
   }
   fclose(f);
   snprintf(tmdbChavePacote, sizeof tmdbChavePacote, "%s", tmdbChave);
-  printf("[desc] tmdb %s\n", tmdbChave[0] ? "ok" : "ausente");
+  printf("[desc] TMDB %s\n", tmdbChave[0] ? "ok" : "ausente");
 }
 
 // PORTAO UNICO do TMDB. Todo pedido a api.themoviedb.org passa por aqui, entao
@@ -437,7 +437,7 @@ static int urlArteInteira(const char *ini, const char *fim, const char *chave,
       (soRaiz || !js_texto(ini, fim, chave, v, sizeof v))) return 0;
   n = strlen(v);
   if (n >= tam) {
-    printf("[descoberta] %s de \"%s\" tem %s%zu bytes e o campo guarda %zu: "
+    printf("[descoberta] %s of \"%s\" has %s%zu bytes and the campo keeps %zu: "
            "descartada inteira, nao cortada (#361)\n", chave, dono && dono[0] ? dono : "?",
            n + 1 >= sizeof v ? ">=" : "", n, tam - 1);
     fflush(stdout);
@@ -516,7 +516,7 @@ static void fotosDoElenco(CatItem *d, const char *imdbSerie, int serie, int mant
   // sinopse em ingles num app em outro idioma.
   chave = desc_chave_tmdb();            // "" com a integracao desligada
   if (!chave[0]) {
-    printf("[desc] elenco %s: sem chave do TMDB (integracao %s)\n", imdbSerie,
+    printf("[desc] cast %s: without key of the TMDB (integracao %s)\n", imdbSerie,
            ajustes_tmdb_ligado() ? "ligada, chave vazia" : "desligada");
     fflush(stdout);
     return;
@@ -526,12 +526,12 @@ static void fotosDoElenco(CatItem *d, const char *imdbSerie, int serie, int mant
   corpo = rede_baixar(url, 20);
   // Cada saida muda diz por que: elenco sem foto e sem clique (Samsung, Ted
   // Lasso, 05/10/2026) chegou ao log sem nenhuma linha que apontasse a causa.
-  if (!corpo) { printf("[desc] elenco %s: /find do TMDB nao respondeu\n", imdbSerie); fflush(stdout); return; }
+  if (!corpo) { printf("[desc] cast %s: /find of the TMDB did not answer\n", imdbSerie); fflush(stdout); return; }
   { const char *vet = serie ? "tv_results" : "movie_results";
     const char *p = js_array(corpo, NULL, vet);
     if (p) idTmdb = (long)js_num(p, js_fim(p), "id", 0); }
   free(corpo);
-  if (!idTmdb) { printf("[desc] elenco %s: o TMDB nao conhece este id (%s)\n", imdbSerie, serie ? "tv" : "movie"); fflush(stdout); return; }
+  if (!idTmdb) { printf("[desc] cast %s: the TMDB not conhece this id (%s)\n", imdbSerie, serie ? "tv" : "movie"); fflush(stdout); return; }
   d->tmdb = idTmdb;
 
   // TITULO E SINOPSE NO IDIOMA DA INTERFACE.
@@ -684,14 +684,14 @@ static void fotosDoElenco(CatItem *d, const char *imdbSerie, int serie, int mant
       int comFoto = 0, k;
       for (k = 0; k < d->nElenco; k++) comFoto += d->elenco[k].foto[0] != 0;
       if (semNomes)
-        printf("[desc] elenco %s: %d nome(s) do TMDB (/%s), %d com foto\n", imdbSerie, d->nElenco, endpoint, comFoto);
+        printf("[desc] cast %s: %d name(s) of the TMDB (/%s), %d with foto\n", imdbSerie, d->nElenco, endpoint, comFoto);
       else
-        printf("[desc] elenco %s: %d nome(s), %d casaram com o TMDB, %d com foto\n", imdbSerie, d->nElenco, casados, comFoto);
+        printf("[desc] cast %s: %d name(s), %d casaram with the TMDB, %d with foto\n", imdbSerie, d->nElenco, casados, comFoto);
       free(corpo);
-    } else printf("[desc] elenco %s: /%s do TMDB nao respondeu\n", imdbSerie, endpoint);
+    } else printf("[desc] cast %s: /%s of the TMDB did not answer\n", imdbSerie, endpoint);
     fflush(stdout);
   } else {
-    printf("[desc] elenco %s: sem fotos (\"Elenco do TMDB\" desligado nos ajustes)\n", imdbSerie);
+    printf("[desc] cast %s: without fotos (\"Cast of the TMDB\" off in the settings)\n", imdbSerie);
     fflush(stdout);
   }
 
@@ -992,7 +992,7 @@ void desc_alvo_busca(const char *base, const char *tipo, const char *id,
     // Teto cheio: o alvo NAO sera consultado. Antes era em silencio, e quem
     // tem addons demais via a busca "nao achar" o titulo local sem nenhuma
     // pista do porque. So o nome do addon vai ao log (a URL leva credencial).
-    printf("[desc] busca: teto de %d alvos; \"%s\" (%s) fora da busca\n",
+    printf("[desc] search: ceiling of %d targets; \"%s\" (%s) outside of the search\n",
            BUSCA_ALVOS, titulo ? titulo : "", addon ? addon : "");
   }
   pthread_mutex_unlock(&buscaTrava);
@@ -1703,7 +1703,7 @@ static void lerPrefs(void) {
     }
   }
   fclose(f);
-  printf("[desc] prefs de fileira: %d na ordem, %d desligadas, %d renomeadas\n",
+  printf("[desc] prefs of row: %d in the order, %d desligadas, %d renomeadas\n",
          nPrefOrdem, nPrefOff, nPrefTit);
 }
 
@@ -2067,7 +2067,7 @@ static void *fioManifesto(void *u) {
       mani[meu].pronto = 1;
       pthread_cond_broadcast(&maniCond);
       pthread_mutex_unlock(&maniTrava);
-      printf("[desc] manifesto lento chegou depois da montagem seguir sem ele; fica para a proxima volta\n");
+      printf("[desc] manifest arrived late: mount continues without it; retried on next load\n");
       fflush(stdout);
       if (!buscando) desc_repetir_silencioso();
       continue;
@@ -2194,7 +2194,7 @@ static char *maniPegar(const char *url, int esperar, int *tentado) {
       while (esperar && !mani[i].pronto && g == maniGeracao) {
         if (descAgoraMs() >= prazo) {
           mani[i].largado = 1;
-          printf("[desc] manifesto lento: %s; a montagem segue sem ele (%llu ms desde a largada)\n",
+          printf("[desc] manifest slow: %s; the mount segue without it (%llu ms since the largada)\n",
                  url, (unsigned long long)(descAgoraMs() - maniLargadaMs));
           fflush(stdout);
           break;
@@ -2602,7 +2602,7 @@ static int lerManifesto(int iAddon, const char *base, Decl *saida, int max,
     // addon que so tem stream.
     if (ativo) {
       nManiFalhouVolta++;
-      printf("[desc]   %s: manifesto sem resposta nesta volta\n", addons_nome(iAddon));
+      printf("[desc]   %s: manifest no answer in this returns\n", addons_nome(iAddon));
     }
     return 0;
   }
@@ -3085,7 +3085,7 @@ static int continuarLocal(CatItem *saida, int max) {
         snprintf(saida[i].titulo, sizeof saida[i].titulo, "%s",
                  i18n(!strcmp(saida[i].tipo, "series") ? "Programa de TV" : "Filme"));
   }
-  if (n) printf("[desc] continuar assistindo local: %d\n", n);
+  if (n) printf("[desc] continue watching local: %d\n", n);
   return n;
 }
 
@@ -3231,7 +3231,7 @@ static int recuarPelaDesmarcacao(const char *serie, int *t, int *e, long long re
   int nt, ne;
   if (!cwPrimeira || *t < 1 || *e < 1) return 0;
   if (!cwPrimeira(serie, *t, *e, remotoMs, &nt, &ne) || (nt == *t && ne == *e)) return 0;
-  printf("[desc] continuar assistindo: %s a seguir ajustado pela desmarcacao: T%dE%d -> T%dE%d\n",
+  printf("[desc] continue watching: %s the follow ajustado by the desmarcacao: T%of%d -> T%of%d\n",
          serie, *t, *e, nt, ne);
   *t = nt; *e = ne;
   return 1;
@@ -3318,7 +3318,7 @@ static int filtrarRemoto(CatItem *v, int n, int (*aSeguir)(const char *),
         int pct = (int)(100.0 * r->posSeg / r->durSeg);
         if (pct >= 1) {
           if (pct > 100) pct = 100;
-          printf("[desc] continuar assistindo: %s T%dE%d do remoto e mais velho que "
+          printf("[desc] continue watching: %s T%of%d of the remote and older than "
                  "T%dE%d visto aqui (%d%%); fica o daqui\n", r->contentId,
                  v[i].temporada, v[i].episodio, r->temporada, r->episodio, pct);
           snprintf(v[i].imdb, sizeof v[i].imdb, "%s:%d:%d", r->contentId,
@@ -3380,7 +3380,7 @@ static int contaASeguir(CatItem *lista, int n, int max, int comOutraFonte) {
   nSem = contalib_sementes_a_seguir(sem, PROX_MAX_BUSCAS,
                                     ajustes_cw_do_episodio_mais_alto());
   if (nSem < 0) {
-    printf("[desc] continuar assistindo: a seguir da conta: vistos da conta nao puxados "
+    printf("[desc] continue watching: the follow of the account: seen of the account not puxados "
            "ou velhos; nenhuma semente\n");
     descCwoDefinir(cwo_conta_definir, NULL, 0);
     return n;
@@ -3451,7 +3451,7 @@ static int contaASeguir(CatItem *lista, int n, int max, int comOutraFonte) {
       for (b = a - 1; b >= 0 && lista[b].retomadoMs < t.retomadoMs; b--) lista[b + 1] = lista[b];
       lista[b + 1] = t;
     } }
-  printf("[desc] continuar assistindo: a seguir da conta: %d da conta, %d ja pausada(s), "
+  printf("[desc] continue watching: the follow of the account: %d of the account, %d already pausada(s), "
          "%d vista(s) em outra fonte, %d velha(s) (>60 dias), %d consultada(s), "
          "%d confirmada(s), %d na lista\n", nSem, fPausado, fVisto, fVelho, nLote,
          confirmados, entraram);
@@ -3516,7 +3516,7 @@ static int montarContinuar(CatItem *saida, int max) {
     }
   }
   if (fonte == AJ_CWF_SIMKL && !simkl_ativo())
-    printf("[desc] continuar assistindo: fonte Simkl sem vinculo; fileira vazia\n");
+    printf("[desc] continue watching: source Simkl without link; row empty\n");
 
   // TRAKT E SIMKL NA MESMA OBRA: progresso vence sugestao sem prova. Os dois
   // costumam concordar (muita gente sincroniza um no outro), e dois cards da
@@ -3604,7 +3604,7 @@ static int montarContinuar(CatItem *saida, int max) {
     }
     nJ = w;
     if (tirados)
-      printf("[desc] continuar assistindo: %d tirado(s) pela pessoa, remoto ainda nao refletiu\n",
+      printf("[desc] continue watching: %d removed(s) by the pessoa, remote still not refletiu\n",
              tirados); }
 
   // OCULTO PELA PESSOA, EM DISCO (#203): o "Tirar de Continuar assistindo" num
@@ -3616,13 +3616,13 @@ static int montarContinuar(CatItem *saida, int max) {
     for (i = 0; i < nJ; i++) {
       if (prog_oculto_vence(juntos[i].item->imdb, juntos[i].ms)) { ocultos++; continue; }
       if (prog_oculto_soltar(juntos[i].item->imdb, juntos[i].ms)) {
-        printf("[desc] continuar assistindo: %s voltou (episodio novo)\n", juntos[i].item->imdb);
+        printf("[desc] continue watching: %s returned (episode new)\n", juntos[i].item->imdb);
       }
       juntos[w++] = juntos[i];
     }
     nJ = w;
     if (ocultos)
-      printf("[desc] continuar assistindo: %d oculto(s) pela pessoa\n", ocultos); }
+      printf("[desc] continue watching: %d oculto(s) by the pessoa\n", ocultos); }
 
   // Insercao: estavel, nJ <= 36, e roda uma vez por ciclo de descoberta.
   for (i = 1; i < nJ; i++) {
@@ -3674,12 +3674,12 @@ static int montarContinuar(CatItem *saida, int max) {
       // do web) e a Ordenacao nao o move.
       if (x.aSeguir && x.estreiaMs == CWO_SEM_DATA) {
         semData++;
-        printf("[desc] continuar assistindo: a seguir %s sem data de estreia (conta como exibido)\n",
+        printf("[desc] continue watching: the follow %s without data of estreia (account the exibido)\n",
                c->imdb);
       }
       if (!naoExibidos && cwo_futuro(&x, agora)) {
         escondidos++;
-        printf("[desc] continuar assistindo: a seguir %s ainda nao foi ao ar; escondido "
+        printf("[desc] continue watching: the follow %s still not was to the ar; escondido "
                "(nao exibidos desligado)\n", c->imdb);
         continue;
       }
@@ -3688,7 +3688,7 @@ static int montarContinuar(CatItem *saida, int max) {
     }
     nJ = w;
     if (proxFora)
-      printf("[desc] continuar assistindo: %d proximo(s) fora (Proximo episodio no Continuar desligado)\n", proxFora);
+      printf("[desc] continue watching: %d next(s) outside (Next episode in the Continue off)\n", proxFora);
     principal = cwo_ordenar(cwo, nJ, modo, agora, perm);
     for (i = 0; i < nJ; i++) ordenados[i] = juntos[perm[i]];
     // O CORTE DE `max` COM RESERVA PARA OS FUTUROS (cwo_corte, cwordem.h).
@@ -3709,7 +3709,7 @@ static int montarContinuar(CatItem *saida, int max) {
     }
     if (modo != CWO_PADRAO)
       for (i = 0; i < mf; i++)
-        printf("[desc] continuar assistindo: futuro %s estreia %lld%s\n",
+        printf("[desc] continue watching: futuro %s estreia %lld%s\n",
                futIds[i], cwo_estreia(futIds[i]),
                modo == CWO_SEPARAR ? " (Proximos episodios)" : " (no fim)");
     { int cortadosFut = nJ - principal - mf, cortados = principal - mp;
@@ -3718,7 +3718,7 @@ static int montarContinuar(CatItem *saida, int max) {
       // depois deste retorno): a home nunca ve a lista nova com o conjunto velho.
       descCwoDefinir(cwo_publicar_futuros, futIds, nFut);
       if (modo != CWO_PADRAO || escondidos || semData)
-        printf("[desc] continuar assistindo: ordem %s, %d futuro(s)%s, %d escondido(s), "
+        printf("[desc] continue watching: order %s, %d futuro(s)%s, %d escondido(s), "
                "%d sem data, nao exibidos %s, corte: %d exibido(s) e %d futuro(s) fora\n",
                modo == CWO_SEPARAR ? "separar futuros" : modo == CWO_STREAMING
                                    ? "estilo streaming" : "padrao",
@@ -3745,13 +3745,13 @@ static int montarContinuar(CatItem *saida, int max) {
     if (querConta) {
       ProgRegistro *rd = malloc(sizeof *rd * PROG_MAX);
       if (rd) {
-        printf("[desc] continuar assistindo: conta vazia (%d registro(s) no progresso, perfil %d)\n",
+        printf("[desc] continue watching: account empty (%d registro(s) in the progress, profile %d)\n",
                prog_ler(rd, PROG_MAX), perfis_ativo());
         free(rd);
       }
     }
     if (k > 0) {
-      printf("[desc] continuar assistindo: Trakt sem resposta e lista vazia; "
+      printf("[desc] continue watching: Trakt no answer and list empty; "
              "mantidos os %d card(s) da tela\n", k);
       fflush(stdout);
       free(doSimkl);
@@ -3761,7 +3761,7 @@ static int montarContinuar(CatItem *saida, int max) {
   for (i = 0; i < nJ; i++) {
     saida[i] = *juntos[i].item;
     if (getenv("NUVIO_CW_LOG"))
-      printf("[desc] cw[%d] %s T%dE%d %d%% ms=%lld %s\n", i, saida[i].imdb, saida[i].temporada,
+      printf("[desc] cw[%d] %s T%of%d %d%% ms=%lld %s\n", i, saida[i].imdb, saida[i].temporada,
              saida[i].episodio, saida[i].progresso, juntos[i].ms,
              juntos[i].item >= daConta && juntos[i].item < daConta + CONT_MAX ? "conta"
              : doSimkl && juntos[i].item >= doSimkl && juntos[i].item < doSimkl + CONT_MAX ? "simkl"
@@ -3771,7 +3771,7 @@ static int montarContinuar(CatItem *saida, int max) {
   // ingles a cada refazagem. O que falta e buscado depois de publicada
   // (localizarContinuarPublicado), para o texto novo nunca atrasar a fileira.
   aplicarLocCache(saida, nJ);
-  printf("[desc] continuar assistindo: %d do Trakt, %d do Simkl (%d fora de 1-90%%), "
+  printf("[desc] continue watching: %d of the Trakt, %d of the Simkl (%d outside of 1-90%%), "
          "%d da conta, %d repetido(s); %d na fileira\n",
          nT, nS, fora, nL, repetidos, nJ);
   fflush(stdout);
@@ -3878,7 +3878,7 @@ int desc_continuar_otimista(int indice) {
     if (travou) cwGerNaTela = __atomic_add_fetch(&cwGer, 1u, __ATOMIC_RELAXED);
   }
   if (travou) pthread_mutex_unlock(&cwPubTrava);
-  printf("[desc] continuar assistindo: %s %s ao sair do player (local; a refacao confirma)\n",
+  printf("[desc] continue watching: %s %s to the exit of the player (local; the refacao confirma)\n",
          novo.imdb, mudou ? "na frente" : "ja estava na frente");
   fflush(stdout);
   return mudou;
@@ -3900,7 +3900,7 @@ static CatItem *cwAntesDePublicar(int *k) {
 }
 static void cwDepoisDePublicar(CatItem *c, int k) {
   if (c) {
-    printf("[desc] continuar assistindo: a refacao feita durante a montagem fica "
+    printf("[desc] continue watching: the refacao feita durante the mount stays "
            "(%d item(ns))\n", k);
     // cwGerMontar NAO anda: o lote de montar() segue com a janela velha, e
     // cada publicacao seguinte dele precisa da mesma reaplicacao.
@@ -3919,7 +3919,7 @@ static void publicarMontagem(const CatItem *lote, int n, const CatFileira *fils,
   cat_definir_tudo(lote, n, fils, nf);
   cwDepoisDePublicar(cw, k);
   nv_perfil_sessao_destravar();
-  printf("[perf] publicarMontagem: %d itens, %d fileiras, %.1f ms\n", n, nf, cat_relogio_ms() - t0);
+  printf("[perf] publicarMontagem: %d items, %d rows, %.1f ms\n", n, nf, cat_relogio_ms() - t0);
   fflush(stdout);
 }
 
@@ -4075,7 +4075,7 @@ static int ordenarCandidatos(Decl *decls, int nDecl, int *ordem, int nFixas,
                          decls[ordem[k]].nomeAddon, decls[ordem[k]].tipo, -1);
       fil_gravar_registro();
     } else {
-      printf("[fileiras] lista de addons ainda e de outro perfil: nada registrado\n");
+      printf("[fileiras] list of add-ons still and of other profile: nothing registrado\n");
       fflush(stdout);
     }
   }
@@ -4141,7 +4141,7 @@ static int ordenarCandidatos(Decl *decls, int nDecl, int *ordem, int nFixas,
       for (q = 0; q < dadas && q < 16; q++) {
         int pos = 0;
         while (pos < nOrdem && ordem[pos] != vagaCand[q]) pos++;
-        printf("[desc] vaga garantida (addon novo): %s entra em %d (%s)\n",
+        printf("[desc] slot reserved (new add-on): %s enters at %d (%s)\n",
                addons_nome(vagaAd[q]), pos, decls[vagaCand[q]].titulo);
       }
   }
@@ -4222,7 +4222,7 @@ static int salvarSnapshot(const CatFileira *fils, int n, unsigned geracao) {
   static CatFileira todas[CAT_FIL_MAX];
   int i, k, m = 0;
   if (nManiFalhouVolta > 0) {
-    printf("[desc] snapshot da home nao gravado: %d manifesto(s) sem resposta "
+    printf("[desc] snapshot of the home not written: %d manifest(s) no answer "
            "nesta volta\n", nManiFalhouVolta);
     fflush(stdout);
     return 0;
@@ -4242,7 +4242,7 @@ static int salvarSnapshot(const CatFileira *fils, int n, unsigned geracao) {
   { double t0 = cat_relogio_ms();
     int r = 0;
     DESC_PUBLICAR(r = homeestado_salvar_se_geracao(todas, m, geracao));
-    printf("[perf] snapshot da home: %d fileiras em %.1f ms\n", m, cat_relogio_ms() - t0);
+    printf("[perf] snapshot of the home: %d rows in %.1f ms\n", m, cat_relogio_ms() - t0);
     fflush(stdout);
     return r; }
 }
@@ -4448,7 +4448,7 @@ static void publicarParcial(CatItem **lote, int *cap, int n,
     if (j->nCol) memcpy(*lote + n + j->nWl, j->col, sizeof(CatItem) * (size_t)j->nCol);
     if (listasNaTela && !*listasNaTela) {
       *listasNaTela = 1;
-      printf("[desc] listas do Trakt na tela junto das fileiras: %d + %d\n", j->nWl, j->nCol);
+      printf("[desc] lists of the Trakt in the screen together of the rows: %d + %d\n", j->nWl, j->nCol);
       marco("listas do trakt na tela");
     }
   }
@@ -4504,7 +4504,7 @@ static void esperarConta(unsigned minhaGeracao) {
     Uint32 desde = 0;
     jaEsperou = 1;
     sessaoEsperada = descSessao();
-    printf("[desc] esperando a conta (addons, colecoes, ordem) antes de montar a Home\n"); fflush(stdout);
+    printf("[desc] waiting the account (add-ons, colecoes, order) before of build the Home\n"); fflush(stdout);
     while (minhaGeracao == montagemGeracao && (k = esperaAddons()) != 0) {
       if (k == 2) {   // perfil ja escolhido: o prazo corre
         if (!desde) desde = SDL_GetTicks();
@@ -4512,7 +4512,7 @@ static void esperarConta(unsigned minhaGeracao) {
       }
       SDL_Delay(50);
     }
-    printf("[desc] conta pronta: %d addon(s) (espera encerrada)\n", addons_n()); fflush(stdout);
+    printf("[desc] account ready: %d add-on(s) (waits encerrada)\n", addons_n()); fflush(stdout);
   }
   // Condenada no meio: a volta que a substitui ainda precisa esperar a conta.
   if (deTroca && minhaGeracao != montagemGeracao) esperaContaPendente = 1;
@@ -4527,7 +4527,7 @@ static void *montar(void *u) {
   unsigned socialGeracao;
   unsigned minhaGeracao = montagemGeracao;
   if (!descSessaoVincular(montagemSessao)) {
-    printf("[desc] volta largada: a sessao do perfil mudou antes de ela comecar\n");
+    printf("[desc] returns largada: the session of the profile changed before of it comecar\n");
     fflush(stdout);
     free(lote); buscandoSoltar(); descTentarAbertura(); return NULL;
   }
@@ -4737,7 +4737,7 @@ static void *montar(void *u) {
     // addons. Larga de novo com a lista de agora; o cache por URL+versao e o
     // mesmo, e os fios da largada velha saem sozinhos (maniGeracao).
     if (addons_versao() != versaoLargada) {
-      printf("[desc] lista de addons mudou desde a largada: manifestos da lista "
+      printf("[desc] list of add-ons changed since the largada: manifestos of the list "
              "nova em paralelo\n");
       fflush(stdout);
       versaoLargada = addons_versao();
@@ -4809,15 +4809,15 @@ static void *montar(void *u) {
         // contado em lerManifesto mesmo depois de `saida` encher) torna o
         // corte visivel e diz o numero que falta.
         if (!addons_ativo(i))
-          printf("[desc]   %s: desligado na conta, nenhum catalogo vira fileira\n",
+          printf("[desc]   %s: off in the account, in the catalog vira row\n",
                  addons_nome(i));
         else if (real > lidos)
-          printf("[desc]   %s: %d catalogo(s) declarado(s) (cota %d, "
+          printf("[desc]   %s: %d catalog(s) declarado(s) (cota %d, "
                  "manifesto tem %d — %d de fora por cota; %d escolhido(s) "
                  "alem da ordem do manifesto)\n",
                  addons_nome(i), lidos, cota, real, real - lidos, promovidos);
         else
-          printf("[desc]   %s: %d catalogo(s) declarado(s) (cota %d)\n",
+          printf("[desc]   %s: %d catalog(s) declarado(s) (cota %d)\n",
                  addons_nome(i), lidos, cota);
       } }
     // FORA OS QUE SO RESPONDEM COM TERMO DE BUSCA, antes de ordenacao e cota.
@@ -4833,7 +4833,7 @@ static void *montar(void *u) {
       for (r2 = 0; r2 < nDecl; r2++) {
         if (decls[r2].exigeParam) {
           if (cortados < 6)
-            printf("[desc]   fora da home (so responde com busca): %s\n", decls[r2].titulo);
+            printf("[desc]   outside of the home (only answers with search): %s\n", decls[r2].titulo);
           cortados++;
           continue;
         }
@@ -4842,9 +4842,9 @@ static void *montar(void *u) {
       }
       cortados += nSoBuscaVolta;
       if (cortados)
-        printf("[desc] %d catalogo(s) so respondem com busca e nao viram fileira\n", cortados);
+        printf("[desc] %d catalog(s) only respondem with search and not viram row\n", cortados);
       nDecl = w2; }
-    printf("[desc] %d catalogos declarados pelos addons\n", nDecl);
+    printf("[desc] %d catalogs declarados pelos add-ons\n", nDecl);
     // FANTASMAS. Addon removido da conta deixava os catalogos dele na lista de
     // fileiras — e na home — ate o proximo login (@rawldon). Aqui TODOS os
     // manifestos desta volta ja foram lidos, entao a lista de addons vivos e
@@ -4876,23 +4876,23 @@ static void *montar(void *u) {
       int na = lista && addons_copiar_identidades
         ? addons_copiar_identidades(lista, ADDONS_MAX, versaoManifestos, perfilLista) : -1;
       if (na < 0)
-        printf("[fileiras] poda adiada: sem retrato completo da lista desta volta\n");
+        printf("[fileiras] poda postponed: without retrato complete of the list of this returns\n");
       else {
         for (q = 0; q < na; q++) {
           ids[q] = lista[q].id; bases[q] = lista[q].base; ativos[q] = lista[q].ativo;
           if (ativos[q] && !ids[q][0]) semId++;
         }
         if (addons_versao() != versaoManifestos || addons_perfil_da_lista() != perfilLista)
-          printf("[fileiras] poda adiada: lista ou perfil mudou durante a copia\n");
+          printf("[fileiras] poda postponed: list or profile changed durante the copy\n");
         else if (semId)
-          printf("[fileiras] poda adiada: %d addon(s) sem manifesto lido nesta volta\n", semId);
+          printf("[fileiras] poda postponed: %d add-on(s) without manifest read in this returns\n", semId);
         else if (nv_perfil_sessao_travar(descSessao())) {
           if (addons_travar_lista && addons_destravar_lista && fil_podar_catalogos_de &&
               addons_travar_lista(versaoManifestos, perfilLista)) {
         if (fil_podar_catalogos_de(ids, bases, na, perfilLista, versaoManifestos)) fil_gravar_registro();
         // As que ficaram (com escolha da pessoa) deixam de ocupar vaga.
         { int m = fil_marcar_sem_addon(ids, bases, ativos, na, perfilLista);
-          if (m) printf("[fileiras] %d fileira(s) de addon removido/desligado fora da conta de vagas\n", m); }
+          if (m) printf("[fileiras] %d row(s) of add-on removed/off outside of the account of vagas\n", m); }
         // #204: quais catalogos os manifestos declaram AGORA, ANTES do registro
         // abaixo. Com o vetor de candidatos cheio (DECL_MAX) a lista pode estar
         // truncada, e dai "nao declarado" nao quer dizer nada: nao marca.
@@ -4916,7 +4916,7 @@ static void *montar(void *u) {
     // ALVOS DE BUSCA. Independem da ordem/filtro das FILEIRAS da home: um
     // catalogo pode estar desativado na home e ainda assim ser bom para
     // procurar (o Akashi so tem busca, nao tem fileira que valha a pena).
-    printf("[desc] %d alvos de busca\n", desc_busca_n_alvos());
+    printf("[desc] %d targets of search\n", desc_busca_n_alvos());
     marco("manifestos lidos");
     LISTAS_SE_PRONTAS();
     if (CONDENADA("depois dos manifestos")) goto condenada;
@@ -4948,7 +4948,7 @@ static void *montar(void *u) {
           fil_registrar_se_couber_de(&passadaVolta, foraCota[q].chave, foraCota[q].titulo,
                                   foraCota[q].addon, foraCota[q].tipo);
         fil_gravar_registro();
-        printf("[desc] %d catalogo(s) fora da cota listados em Fileiras da Home "
+        printf("[desc] %d catalog(s) outside of the cota listados in Rows of the Home "
                "para escolha\n", nForaCota);
       }
       foraCotaSoltar();
@@ -5069,7 +5069,7 @@ static void *montar(void *u) {
               got = tarefas[k].nPrimeira;
               respondeu = got > 0;
               if (got) origem = tarefas[k].primeira;
-              printf("[desc] catalogo lento: %s (%s); primeira pagina: %d titulos depois de %llu ms\n",
+              printf("[desc] catalog slow: %s (%s); first page: %d titles after of %llu ms\n",
                      d->titulo, d->nomeAddon, got,
                      (unsigned long long)(descAgoraMs() - tarefas[k].inicioMs));
             } else {
@@ -5084,7 +5084,7 @@ static void *montar(void *u) {
               // pede outro no lugar dele.
               vazios++;
               fil_registrar_de(&passadaVolta, d->chave, d->titulo, d->nomeAddon, d->tipo, 0);
-              printf("[desc] catalogo vazio: %s\n", d->titulo);
+              printf("[desc] catalog empty: %s\n", d->titulo);
               // Vazio valido: a chave continua na ESTRUTURA (snapshot, via
               // pendSnap), mas nao ocupa vaga na tela (#195). Desde 9b17d38
               // ela virava fileira so com titulo, sem card, e contava no
@@ -5103,7 +5103,7 @@ static void *montar(void *u) {
               // para responder "por que esta fileira nao apareceu" por fileira
               // pedida, e nao so por total.
               if (!largado)
-                printf("[desc] catalogo sem resposta a tempo: %s (%s)\n",
+                printf("[desc] catalog no answer the time: %s (%s)\n",
                        d->titulo, d->nomeAddon);
               // Timeout preserva o ultimo lote bom desta chave. No primeiro
               // arranque, sem snapshot, segue omitida de forma segura.
@@ -5139,7 +5139,7 @@ static void *montar(void *u) {
           }
           n += got;
           pthread_mutex_lock(&cargaTrava); carga.fileiras++; pthread_mutex_unlock(&cargaTrava);
-          printf("[desc] fileira %d: %s (%d)\n", nFil - 1, d->titulo, got);
+          printf("[desc] row %d: %s (%d)\n", nFil - 1, d->titulo, got);
           // PUBLICA A CADA FILEIRA, em vez de so no fim.
           //
           // Medido no Mac: o catalogo da rede so aparecia aos 12.991 ms, e ate
@@ -5225,7 +5225,7 @@ static void *montar(void *u) {
           got = lerCatalogoHome(dh->base, dh->tipo, dh->id, hItens,
                                 HOME_VISTOS_MAX, qtd, dh->paginavel, &resp);
           got = homeVistosLimitar(got, n, 0, homeVistosReserva());
-          printf("[desc] destaque: catalogo %s so para o destaque (%d titulo(s))\n", dh->titulo, got);
+          printf("[desc] destaque: catalog %s only to the destaque (%d title(s))\n", dh->titulo, got);
           if (got > 0) {
             GARANTE(got);
             if (got <= cap - n) {
@@ -5250,13 +5250,13 @@ static void *montar(void *u) {
       // sao as quatro respostas possiveis de um catalogo, e sem separa-las o
       // unico numero disponivel era o total de fileiras — que fica igual quer o
       // addon esteja fora do ar, quer o catalogo esteja vazio.
-      printf("[desc] catalogos: %d pedido(s) em %d rodada(s), %d responderam, "
+      printf("[desc] catalogs: %d request(s) in %d rodada(s), %d responderam, "
              "%d sem resposta, %d vazio(s), %d repetido(s); %d de %d fileira(s) "
              "no limite\n",
              pedidos, rodadas, responderam, pedidos - responderam, vazios,
              duplicados, nFil, teto);
       if (nFil < teto)
-        printf("[desc] o limite de %d fileiras nao foi preenchido: acabaram os "
+        printf("[desc] the limit of %d rows not was preenchido: acabaram the "
                "catalogos disponiveis (%d declarados, %d na ordem)\n",
                teto, nDecl, nOrdem);
       fflush(stdout);
@@ -5371,7 +5371,7 @@ static void *montar(void *u) {
       before++;
       for (j = 0; j < np; j++) if (!strcmp(lote[n + j].imdb, c->imdb)) { kept++; break; }
     }
-    printf("[library-sync] source=simkl profile=%d added=%d removed=%d kept=%d accepted=%d\n",
+    printf("[library-sync] source=Simkl profile=%d added=%d removed=%d kept=%d accepted=%d\n",
            perfis_ativo(), np - kept, before - kept, kept, accepted);
     for (k = n, w = n; k < n + np; k++) {
       int jj, ja = 0;
@@ -5385,7 +5385,7 @@ static void *montar(void *u) {
     }
     novos = w - n;
     n = w;
-    if (np) printf("[desc] plantowatch do Simkl: %d, %d novo(s) no catalogo\n", np, novos);
+    if (np) printf("[desc] plantowatch of the Simkl: %d, %d new(s) in the catalog\n", np, novos);
   }
   preservarFileirasAusentes(&lote, &n, &cap, filsLote, &nFilsLote);
   // Preservar uma linha antiga tambem respeita a vaga do Continuar em voo.
@@ -5457,10 +5457,10 @@ static void *montar(void *u) {
       // meio nao passam mais por aqui.
       { char txt[96];
         if (minhaGeracao != montagemGeracao)
-          printf("[desc] montagem descartada: remontagem pedida no meio "
+          printf("[desc] mount dropped: rebuild pedida in the meio "
                  "(credencial/addons/idioma); recomecando\n");
         else
-          printf("[desc] montagem descartada: %s mudou no meio; recomecando\n",
+          printf("[desc] mount dropped: %s changed in the meio; recomecando\n",
                  homeestado_mudancas_texto(mudou & HOMEESTADO_MUDOU_FONTE,
                                            txt, sizeof txt)); }
       fflush(stdout);
@@ -5481,10 +5481,10 @@ static void *montar(void *u) {
     if (depois != antes || cat_do_cache()) {
       publicarMontagem(lote, n, filsMontadas, nFileirasMontadas);
       marco("catalogo da rede publicado");
-      printf("[desc] catalogo montado com %d titulos\n", n);
+      printf("[desc] catalog montado with %d titles\n", n);
     } else {
       marco("catalogo da rede igual ao da tela: nao republicado");
-      printf("[desc] catalogo montado com %d titulos, igual ao que esta na tela; mantido\n", n);
+      printf("[desc] catalog montado with %d titles, igual to the that this in the screen; kept\n", n);
     }
     DESC_PUBLICAR(cat_cache_substituido());
     localizarContinuarPublicado();
@@ -5531,14 +5531,14 @@ static void *montar(void *u) {
       // pede rede se a estrutura nova quiser um catalogo que esta volta nao
       // buscou. Mesmo nesse caso o que chegou fica na tela e no cache.
       char txt[96], qual[96];
-      printf("[desc] estrutura mudou durante a montagem (%s): o que chegou "
+      printf("[desc] estrutura changed durante the mount (%s): the that arrived "
              "vale; remontando sem rede\n",
              homeestado_mudancas_texto(mudou & HOMEESTADO_MUDOU_ESTRUTURA,
                                        txt, sizeof txt));
       fflush(stdout);
       desc_remontar_fileiras();
       if (estruturaNovaPedeRede(filsLote, nFilsLote, qual, sizeof qual)) {
-        printf("[desc] a estrutura nova pede catalogo que esta volta nao "
+        printf("[desc] the estrutura new asks catalog that this returns not "
                "buscou (%s): ciclo de rede depois deste\n", qual);
         fflush(stdout);
         desc_repetir_silencioso();
@@ -5576,10 +5576,10 @@ static void *montar(void *u) {
       if (!(homeestado_mudancas(&ctxIni, &ctxCache) & HOMEESTADO_MUDOU_FONTE))
         cat_gravar_cache_se_sessao(dirArteDesc, donoIni, ctxIni.perfil, descSessao());
       else
-        printf("[desc] cache descartado: conta/perfil/addons mudou durante a montagem\n");
+        printf("[desc] cache dropped: account/profile/add-ons changed durante the mount\n");
     }
   } else {
-    printf("[desc] nada veio da rede; segue o catalogo do pacote\n");
+    printf("[desc] nothing came of the network; segue the catalog of the package\n");
   }
   fflush(stdout);
   free(lote);
@@ -5593,7 +5593,7 @@ static void *montar(void *u) {
     // PEDIDO JA ATENDIDO: nenhum outro chegou depois de esta volta ler a lista
     // de addons, entao repetir daria o mesmo resultado. Ver geracaoPedida.
     if (geracaoLida == geracaoPedida)
-      printf("[desc] remontagem dispensada: a lista nova entrou nesta volta\n");
+      printf("[desc] rebuild dispensada: the list new entered in this returns\n");
     else
       descIniciarAdiado();
   }
@@ -5604,7 +5604,7 @@ condenada:
   // desde que ela foi condenada (as publicacoes em partes conferem a geracao),
   // e a volta nova le credencial, idioma e lista de addons de agora. O pedido
   // que a condenou e atendido por ela, entao a marca de "repetir no fim" cai.
-  printf("[desc] montagem interrompida (%s): remontagem pedida "
+  printf("[desc] mount interrompida (%s): rebuild pedida "
          "(credencial/addons/idioma); recomecando ja\n", ondeParou);
   fflush(stdout);
   socialSoltar(social);
@@ -5646,7 +5646,7 @@ static int descIniciarTravado(int conferirVoltas, unsigned voltasAoAgendar,
     int semAbertura = aberturaSessao != sessao;
     aberturaPendente = 1;  // The drawing thread opens/prepares before retrying.
     pthread_mutex_unlock(&listaTrava);
-    printf("[desc] volta recusada: %s\n", semAbertura
+    printf("[desc] returns refused: %s\n", semAbertura
            ? "sessao do perfil ainda nao aberta (desc_abrir_sessao)"
            : "abertura do perfil esperando os addons da conta");
     fflush(stdout);
@@ -5654,7 +5654,7 @@ static int descIniciarTravado(int conferirVoltas, unsigned voltasAoAgendar,
   }
   if (conferirVoltas && descVoltas != voltasAoAgendar) {
     pthread_mutex_unlock(&listaTrava);
-    printf("[desc] volta adiada dispensada: outra volta ja comecou depois do pedido\n");
+    printf("[desc] returns postponed dispensada: other returns already started after of the request\n");
     fflush(stdout);
     return DESC_ATENDIDO;
   }
@@ -5662,7 +5662,7 @@ static int descIniciarTravado(int conferirVoltas, unsigned voltasAoAgendar,
     if (apenasAbertura && montagemSessao == sessao) aberturaPendente = 0;
     else if (repetirSeOcupado) { descDeb.adiado = 0; repetirAoFim = 1; }   // a volta no ar repete ao fim
     pthread_mutex_unlock(&listaTrava);
-    if (!repetirSeOcupado) { printf("[desc] ja montando; pedido ignorado\n"); fflush(stdout); }
+    if (!repetirSeOcupado) { printf("[desc] already montando; request ignored\n"); fflush(stdout); }
     return DESC_OCUPADO;
   }
   if (aberturaPendente) {
@@ -5781,7 +5781,7 @@ void desc_remontar_fileiras(void) {
   // mas o manifesto do addon ainda nao, e por isso nenhuma casa; com
   // "sem-base=0 engolidas=0" o casamento falhou por outro motivo e o problema
   // e a comparacao, nao a ordem de chegada.
-  printf("[col] fileiras de catalogo=%d engolidas=%d (%d na declaracao) | "
+  printf("[col] rows of catalog=%d engolidas=%d (%d in the declaracao) | "
          "colecoes=%d fontes-sem-base=%d\n", nCat, engolidas,
          engolidasNaDeclaracao, col_n(), col_fontes_sem_base());
   // COM engolidas=0 E colecoes>0, o que falta e ver os DOIS lados da
@@ -5812,7 +5812,7 @@ void desc_remontar_fileiras(void) {
         "colecao tem addon e tipo, mas outro id de catalogo",
         "CASOU — nao engoliu porque o grupo esta oculto"
       };
-      printf("[col]   %s (%s): nivel=%d %s%s%s\n",
+      printf("[col]   %s (%s): level=%d %s%s%s\n",
              f2->catId, f2->tipo, nivel, porque[nivel],
              grupo[0] ? " | grupo=" : "", grupo[0] ? grupo : "");
       // NIVEL 3 PRECISA DIZER QUEM ESCONDEU. Sao duas listas independentes com
@@ -5823,7 +5823,7 @@ void desc_remontar_fileiras(void) {
       if (nivel == 3) {
         char ch[96];
         col_chave_grupo(grupo, ch, sizeof ch);
-        printf("[col]     %s oculto por: %s%s\n", ch,
+        printf("[col]     %s oculto by: %s%s\n", ch,
                fil_oculta(ch) ? "esta TV " : "",
                catordem_oculta(ch, ch) ? "a conta" : "");
       }
@@ -5859,7 +5859,7 @@ void desc_remontar_fileiras(void) {
     for (i = 0; !ja && i < nFileirasMontadas; i++)
       if (!strcmp(filsMontadas[i].chave, heroAlimChave)) { saidaFil[nOut++] = filsMontadas[i]; break; }
   }
-  printf("[desc] fileiras remontadas sem rede: %d de %d%s\n",
+  printf("[desc] rows remontadas without network: %d of %d%s\n",
          nOut, nFileirasMontadas,
          engolidas ? " (algumas engolidas por colecao)" : "");
   fflush(stdout);
@@ -5885,7 +5885,7 @@ void desc_remontar_fileiras(void) {
   // por aqui nao engole mais nada. Zerar a contagem torna isso explicito em vez
   // de depender do valor que a montagem seguinte vai escrever.
   if (engolidas && catalogosNaoPedidos > 0) {
-    printf("[desc] %d fileira(s) sairam por estarem dentro de colecao e %d "
+    printf("[desc] %d row(s) sairam by estarem inside of colecao and %d "
            "catalogo(s) ficaram fora do teto: pedindo ciclo para preencher\n",
            engolidas, catalogosNaoPedidos);
     fflush(stdout);
@@ -5932,11 +5932,11 @@ static void descIniciarAdiado(void) {
   pthread_mutex_unlock(&listaTrava);
   if (w == 0) { desc_iniciar(); return; }
   if (w < 0) {
-    printf("[desc] remontagem coalescida: ja ha uma agendada (minimo %llu s entre voltas)\n",
+    printf("[desc] rebuild coalescida: already there is one agendada (minimum %llu s between voltas)\n",
            NV_DESC_MIN_MS / 1000ull);
     fflush(stdout); return;
   }
-  printf("[desc] remontagem adiada %ld ms (minimo %llu s entre voltas)\n", w, NV_DESC_MIN_MS / 1000ull);
+  printf("[desc] rebuild postponed %ld ms (minimum %llu s between voltas)\n", w, NV_DESC_MIN_MS / 1000ull);
   fflush(stdout);
   a = malloc(sizeof *a);
   if (a) { a->ms = (unsigned)w; a->voltas = voltas; }
@@ -5955,12 +5955,12 @@ static void repetirInterno(void) {
   // espera o fim dela (que publica o que ja tem) e vira UMA volta nova. O
   // pedido da pessoa condena sempre (descPedidoPessoa).
   if (!descPedidoPessoa && !nv_desc_pode_condenar(&descDeb, descAgoraMs())) {
-    printf("[desc] remontagem pedida; volta em curso e recente: termina e repete uma vez\n");
+    printf("[desc] rebuild pedida; returns in running and recent: termina and repete one time\n");
     fflush(stdout);
     return;
   }
   montagemGeracao++;
-  printf("[desc] remontagem pedida; a volta em curso para no proximo ponto seguro e recomeca\n");
+  printf("[desc] rebuild pedida; the returns in running to in the next ponto safe and recomeca\n");
   fflush(stdout);
 }
 
@@ -6002,7 +6002,7 @@ int desc_tirar_fileiras_de_addons_ausentes(void) {
     nFileirasMontadas = w;
   }
   DESC_PUBLICAR(cat_republicar_fileiras(restam, nr));
-  printf("[desc] %d fileira(s) de addon removido/desligado sairam da tela na hora\n", tirou);
+  printf("[desc] %d row(s) of add-on removed/off sairam of the screen in the time\n", tirou);
   fflush(stdout);
   return tirou;
 }
@@ -6017,7 +6017,7 @@ void desc_repetir_addons(void) {
   if (atendido) { geracaoPedida++; repetirAoFim = 1; }
   pthread_mutex_unlock(&listaTrava);
   if (!atendido) { desc_repetir_silencioso(); return; }
-  printf("[desc] addons novos: a volta em curso ainda nao leu a lista; atendido por ela\n");
+  printf("[desc] add-ons novos: the returns in running still not read the list; atendido by it\n");
   fflush(stdout);
 }
 
@@ -6514,7 +6514,7 @@ static void locSalvarDisco(void) {
   if (fclose(f) != 0 || rename(tmp, caminho) != 0) remove(tmp);
   LOC_FS_LIBERAR();
   LOC_MARCAR_SUJO();
-  printf("[desc] texto localizado gravado: %d titulo(s)\n", n);
+  printf("[desc] text localizado written: %d title(s)\n", n);
   fflush(stdout);
 }
 
@@ -6534,7 +6534,7 @@ static void locLerDisco(void) {
     fclose(f);
     remove(caminho);
     LOC_FS_LIBERAR();
-    printf("[desc] texto localizado do disco descartado (outra conta/perfil)\n");
+    printf("[desc] text localizado of the disk dropped (other account/profile)\n");
     fflush(stdout);
     return;
   }
@@ -6561,7 +6561,7 @@ static void locLerDisco(void) {
   pthread_mutex_unlock(&locTrava);
   fclose(f);
   LOC_FS_LIBERAR();
-  printf("[desc] texto localizado do disco: %d titulo(s)\n", n);
+  printf("[desc] text localizado of the disk: %d title(s)\n", n);
   fflush(stdout);
 }
 
@@ -6682,7 +6682,7 @@ int desc_localizar_catalogo_cache(void) {
   }
   free(e);
   if (mudou) {
-    printf("[desc] cache do catalogo: %d titulo(s) no idioma ja no primeiro quadro\n", mudou);
+    printf("[desc] cache of the catalog: %d title(s) in the language already in the first frame\n", mudou);
     fflush(stdout);
   }
   return mudou;
@@ -6843,7 +6843,7 @@ int desc_sinopse_completar_item(CatItem *c, MetaprovGet get, void *ctx) {
   if (!corpo || !metaTextos(corpo, tit, sizeof tit, sin, sizeof sin)) {
     const char *porque = corpo ? "a ficha nao tem descricao" : "sem resposta da rede";
     free(corpo);
-    printf("[hero] sinopse NAO preenchida %s (%s)\n", id, porque);
+    printf("[hero] sinopse not preenchida %s (%s)\n", id, porque);
     fflush(stdout);
     return 0;
   }
@@ -7684,7 +7684,7 @@ static int epAlvoDe(int alvoItem, const char *id) {
   if (!descSessaoAtual()) return -1;
   int i = cat_indice_vivo(alvoItem, id);
   if (i != alvoItem) {
-    printf("[desc] episodios de %s: catalogo remontou no meio do pedido (%d -> %d)\n",
+    printf("[desc] episodes of %s: catalog remontou in the meio of the request (%d -> %d)\n",
            id, alvoItem, i);
     fflush(stdout);
   }
@@ -7822,7 +7822,7 @@ static int publicarEpisodiosEscolhidos(const char *corpo, int alvoItem,
   pthread_mutex_unlock(&epPedidoTrava);
   free(eps);
   marco("episodios na tela");
-  printf("[desc] %s: %d episodios publicados antes dos extras\n", titulo, n);
+  printf("[desc] %s: %d episodes publicados before of the extras\n", titulo, n);
   fflush(stdout);
   return n;
 }
@@ -7886,7 +7886,7 @@ static int episodiosDoAddon(int alvoItem, const char *serie, const char *titulo,
     // 4 variantes contra 12: os 8 a mais nao se perdem). No empate ou com menos
     // ela nao serve nem de lista nem de texto: o "nome" dela e nome de arquivo.
     if (arq && n2 <= nCine) {
-      printf("[desc] %s: %s respondeu %d videos para %d episodios (lista de arquivos) "
+      printf("[desc] %s: %s answered %d videos to %d episodes (list of files) "
              "contra %d do Cinemeta; nao serve de lista de episodios\n",
              titulo, addons_nome(i), brutos, n2, nCine);
       fflush(stdout);
@@ -7894,7 +7894,7 @@ static int episodiosDoAddon(int alvoItem, const char *serie, const char *titulo,
       continue;
     }
     if (arq && !metaArquivosCompativeis(c2, corpoCine)) {
-      printf("[desc] %s: %s respondeu lista de arquivos com menos temporadas ou "
+      printf("[desc] %s: %s answered list of files with less seasons or "
              "cobertura inferior a 90%%; mantendo a lista do Cinemeta\n", titulo, addons_nome(i));
       fflush(stdout);
       free(c2);
@@ -7912,7 +7912,7 @@ static int episodiosDoAddon(int alvoItem, const char *serie, const char *titulo,
     // So chegou aqui por saber MAIS episodios. A lista e dela; o texto nao:
     // o nome do Cinemeta entra por cima nos episodios que os dois tem, e o
     // texto do addon nao conta como aplicado (o TMDB segue podendo traduzir).
-    printf("[desc] %s: %s tem %d episodios (lista de arquivos) contra %d do Cinemeta; "
+    printf("[desc] %s: %s has %d episodes (list of files) contra %d of the Cinemeta; "
            "usando a lista do addon com os nomes do Cinemeta\n",
            titulo, melhorNome, melhor, nCine);
     fflush(stdout);
@@ -7920,7 +7920,7 @@ static int episodiosDoAddon(int alvoItem, const char *serie, const char *titulo,
                                 DESC_MESCLA_TEXTO, tp);
     arte_reserva_episodios(serie, melhorCorpo);
   } else if (melhor > nCine || (aplicar && melhor >= nCine)) {
-    printf("[desc] %s: %s tem %d episodios contra %d do Cinemeta; usando a lista do addon\n",
+    printf("[desc] %s: %s has %d episodes contra %d of the Cinemeta; using the list of the add-on\n",
            titulo, melhorNome, melhor, nCine);
     fflush(stdout);
     publicarEpisodiosSubstituir(melhorCorpo, alvoItem, titulo,
@@ -7929,7 +7929,7 @@ static int episodiosDoAddon(int alvoItem, const char *serie, const char *titulo,
     arte_reserva_episodios(serie, melhorCorpo);
     usouTexto = aplicar;
   } else if (aplicar) {
-    printf("[desc] %s: %s tem %d episodios contra %d do Cinemeta; nome e sinopse do addon\n",
+    printf("[desc] %s: %s has %d episodes contra %d of the Cinemeta; name and sinopse of the add-on\n",
            titulo, melhorNome, melhor, nCine);
     fflush(stdout);
     publicarEpisodios(corpoCine, alvoItem, titulo, melhorCorpo, DESC_MESCLA_TEXTO, tp);
@@ -8267,7 +8267,7 @@ static int tentarFichaDoAddon(MetaFontes *mf, int i, const char *tipoItem, const
   c = metaDoAddonT(i, cand[k], id, 8);
   if (!c) return 0;
   if (!metaValida(c)) { free(c); return 0; }
-  printf("[desc] ficha do addon %s\n", addons_nome(i));
+  printf("[desc] card of the add-on %s\n", addons_nome(i));
   fflush(stdout);
   metaFontesAdd(mf, c, addons_nome(i), 0);
   return 1;
@@ -8400,7 +8400,7 @@ static int metaCatalogoResolver(const CatItem *orig, MetaFontes *mf, int indice)
     if (paralelo) { cm = cedo.corpo; fil = cedo.fil; }
     else cm = cinemetaMeta(tp[0] ? tp : orig->tipo, cid, &fil);
     if (cm) {
-      printf("[desc] ficha do catalogo Nuvio/Cinemeta (%s)\n", mf->n ? "complemento" : "por mapeamento");
+      printf("[desc] card of the catalog Nuvio/Cinemeta (%s)\n", mf->n ? "complemento" : "por mapeamento");
       fflush(stdout);
       metaFontesAdd(mf, cm, "Cinemeta", 1);
       if (mf->n == 1) mf->ehFilme = fil;
@@ -8488,7 +8488,7 @@ static int episodiosDoCatalogo(int alvoItem, const char *titulo, const char *ser
           (melhor < 0 || nEp[i] > nEp[melhor]))
         melhor = i;
     if (melhor >= 0) {
-      printf("[desc] %s: %s respondeu uma lista de arquivos com %d episodios; "
+      printf("[desc] %s: %s answered one list of files with %d episodes; "
              "sem ampliar temporadas/cobertura do catalogo; usando os %d de %s\n", titulo, mf->nome[fonte], nEp[fonte], nEp[melhor],
              mf->nome[melhor]);
       fflush(stdout);
@@ -8525,7 +8525,7 @@ static int episodiosDoCatalogo(int alvoItem, const char *titulo, const char *ser
 static int preCede(const char *id) {
   if (!descSessaoAtual()) return 1;
   if (!epPedidoSaiu()) return 0;
-  printf("[desc] pedido de %s cedeu ao titulo em cena\n", id);
+  printf("[desc] request of %s cedeu to the title in cena\n", id);
   fflush(stdout);
   return 1;
 }
@@ -8636,7 +8636,7 @@ static void *buscarEps(void *u) {
   if (!corpo || preCede(meuId)) { metaFontesLiberar(&mf); free(corpo); epConcluir(); return NULL; }
   if (nTipos > 1) {
     const char *resolvido = ehFilme ? "movie" : "series";
-    printf("[desc] %s: tipo '%s' do catalogo resolvido como '%s' pelo /meta\n",
+    printf("[desc] %s: type '%s' of the catalog resolvido the '%s' by the /meta\n",
            it->titulo, orig->tipo, resolvido);
     snprintf(base.tipo, sizeof base.tipo, "%s", resolvido);
     // Id do TMDB so vale com o tipo certo (/movie/94664 e /tv/94664 sao
@@ -8770,7 +8770,7 @@ static void *buscarEps(void *u) {
           } else free(c5);
         }
         free(cA);
-        printf("[desc] %s: texto do addon %s\n", edit.titulo, nomeA);
+        printf("[desc] %s: text of the add-on %s\n", edit.titulo, nomeA);
         fflush(stdout);
       }
     }
@@ -8808,19 +8808,19 @@ static void *buscarEps(void *u) {
         char tt[32] = "";
         if (strncmp(it->imdb, "kitsu:", 6)) metaImdbDaFicha(corpo, tt, sizeof tt);
         if (tt[0]) {
-          printf("[desc] elenco %s: fotos pelo IMDb da ficha (%s)\n", it->imdb, tt); fflush(stdout);
+          printf("[desc] cast %s: fotos by the IMDb of the card (%s)\n", it->imdb, tt); fflush(stdout);
           // ARTE PELO MESMO IMDb: o item de busca com id de fora traz so o
           // POSTER, e a pagina abria com ele esticado no fundo (sem fundo largo
           // nenhum para trocar). O metahub monta as URLs pelo "tt", como o
           // hero ja faz (artehero.c).
           if (!edit.backdrop[0] || !strcmp(edit.backdrop, edit.poster)) {
             snprintf(edit.backdrop, sizeof edit.backdrop, "https://images.metahub.space/background/medium/%s/img", tt);
-            printf("[desc] %s: fundo pelo IMDb da ficha\n", it->imdb); fflush(stdout);
+            printf("[desc] %s: background by the IMDb of the card\n", it->imdb); fflush(stdout);
           }
           if (!edit.logo[0])
             snprintf(edit.logo, sizeof edit.logo, "https://images.metahub.space/logo/medium/%s/img", tt);
           fotosDoElenco(&edit, tt, !strcmp(it->tipo, "series"), manter);
-        } else { printf("[desc] elenco %s: id fora do IMDb, sem fotos (meta pedido como %s)\n", it->imdb, serie); fflush(stdout); }
+        } else { printf("[desc] cast %s: id outside of the IMDb, without fotos (meta request the %s)\n", it->imdb, serie); fflush(stdout); }
       } }
     // AS ABAS NAO SAO DESTA CAUDA (#372). Ela roda com fioEpVivo ja solto: o
     // mesmo titulo reaberto (bloco de episodios reciclado) publica outra lista
@@ -8830,7 +8830,7 @@ static void *buscarEps(void *u) {
     alvoItem = epPublicacaoIniciar(alvoItem);
     if (alvoItem >= 0) descCatAtualizar(cat_atualizar_item_sem_abas, alvoItem, &edit);
     pthread_mutex_unlock(&epPedidoTrava);
-    printf("[desc] %s: %d atores, dir='%s', %d temporadas\n",
+    printf("[desc] %s: %d atores, dir='%s', %d seasons\n",
            edit.titulo, edit.nElenco, edit.direcao, edit.nTemporadas);
     fflush(stdout);
 
@@ -8897,7 +8897,7 @@ static void *buscarEps(void *u) {
             if (preenchidas != 0 && alvoItem >= 0 &&
                 cat_n_episodios(alvoItem) == neps) {
               descCatEpisodios(alvoItem, tmp, neps);
-              printf("[desc] %s: nota/sinopse TMDB em %d episodios\n",
+              printf("[desc] %s: note/sinopse TMDB in %d episodes\n",
                      edit.titulo, preenchidas);
               fflush(stdout);
             }
@@ -9241,7 +9241,7 @@ static void colecaoLog(const char *nome, const char *base, const char *tipo, con
       }
     pthread_mutex_unlock(&nomeCatTrava);
   }
-  printf("[colecao] aba=%.127s catalogo=%.7s/%.95s extra=genre:%.95s,skip:%d rc=%d itens=%d motivo=%s\n",
+  printf("[colecao] aba=%.127s catalog=%.7s/%.95s extra=genre:%.95s,skip:%d rc=%d items=%d reason=%s\n",
          colecaoLogCampo(aba[0] ? aba : id), colecaoLogCampo(tipo),
          colecaoLogCampo(id), colecaoLogCampo(genre), skip, status, itens, motivo);
   fflush(stdout);
@@ -9844,7 +9844,7 @@ static void *buscarTitulo(void *arg) {
       snprintf(s.imdb, sizeof s.imdb, "%s", id);
       s.tmdb = sobTmdb;
       sobIndice = descCatAcrescentar(&s);
-      printf("[desc] sob demanda tmdb %ld -> %s com semente, indice %d\n", sobTmdb, id, sobIndice);
+      printf("[desc] on demand TMDB %ld -> %s with seed, index %d\n", sobTmdb, id, sobIndice);
       fflush(stdout);
       sobFioVivo = 0;
       return NULL;
@@ -9878,7 +9878,7 @@ static void *buscarTitulo(void *arg) {
       } }
     free(corpo);
   }
-  printf("[desc] sob demanda %s -> indice %d\n", id, achou); fflush(stdout);
+  printf("[desc] on demand %s -> index %d\n", id, achou); fflush(stdout);
   sobIndice = achou;
   sobFioVivo = 0;
   return NULL;
@@ -9971,7 +9971,7 @@ void desc_pedir_titulo_semente(const char *imdb, long tmdb, const char *tipo,
     if (j >= 0) { sobIndice = j; return; } }
   snprintf(s.imdb, sizeof s.imdb, "%s", id);
   sobIndice = descCatAcrescentar(&s);
-  printf("[desc] sob demanda %s com semente, indice %d\n", id, sobIndice);
+  printf("[desc] on demand %s with seed, index %d\n", id, sobIndice);
   fflush(stdout);
 }
 

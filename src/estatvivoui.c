@@ -215,7 +215,7 @@ void estatvivo_abrir(void) {
   if (!fixado) tamanho = t >= 0 && t < EV_TAM_N ? t : ultimoTamanho();
   aberto = 1;
   fixado = 0;
-  printf("[estatisticas] aberto (tamanho %d)\n", tamanho);
+  printf("[estatisticas] open (size %d)\n", tamanho);
   fflush(stdout);
 }
 void estatvivo_fechar(void) { aberto = 0; fixado = 0; editando = 0; }

@@ -87,7 +87,7 @@ void abertura_iniciar(const char *dirArte) {
     s = IMG_Load(cam);
   }
   }
-  if (!s) { printf("[abertura] sem a marca (%s)\n", cam); return; }
+  if (!s) { printf("[abertura] without the mark (%s)\n", cam); return; }
   c = SDL_ConvertSurfaceFormat(s, SDL_PIXELFORMAT_ABGR8888, 0);   // RGBA em bytes
   SDL_FreeSurface(s);
   if (!c) return;
@@ -113,7 +113,7 @@ int abertura_ativa(void) { return estado < 3; }
 static void acabar(void) {
   estado = 3;
   if (marca) { gfx_tex_esquecer(marca); glDeleteTextures(1, &marca); marca = 0; }
-  printf("[abertura] fim em %u ms\n", (unsigned)(SDL_GetTicks() - inicio));
+  printf("[abertura] end in %u ms\n", (unsigned)(SDL_GetTicks() - inicio));
   fflush(stdout);
 }
 

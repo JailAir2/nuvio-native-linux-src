@@ -827,10 +827,10 @@ static void cenaSocial(int s) {
       sTxt(TXT_G18R, "Filme", r.x + 26, y, 1); { TxtLinha t = txt(TXT_G18R, "58%"); txt_desenhar_alpha(t, r.x + r.w - 26 - t.w, y, 0.55f); }
       sBar((GfxRect){ r.x + 26, y + 28, r.w - 52, 6 }, 0.58f, 1);
       y += 46;
-      sTxt(TXT_G18R, "Série", r.x + 26, y, 1); { TxtLinha t = txt(TXT_G18R, "42%"); txt_desenhar_alpha(t, r.x + r.w - 26 - t.w, y, 0.55f); }
+      sTxt(TXT_G18R, i18n("Série"), r.x + 26, y, 1); { TxtLinha t = txt(TXT_G18R, "42%"); txt_desenhar_alpha(t, r.x + r.w - 26 - t.w, y, 0.55f); }
       sBar((GfxRect){ r.x + 26, y + 28, r.w - 52, 6 }, 0.42f, 0.5f);
       y += 50;
-      txt_bloco(TXT_ILHA_APOIO, "Não quer? Ajustes › Notificações › Receber enquetes", TX, r.x + 26, y, r.w - 52, 22, 0.55f, 2); }
+      txt_bloco(TXT_ILHA_APOIO, i18n("Não quer? Ajustes › Notificações › Receber enquetes"), TX, r.x + 26, y, r.w - 52, 22, 0.55f, 2); }
   }
 }
 
@@ -968,7 +968,7 @@ static void cenaPlugins(int s) {
     sTxt(TXT_AJ_TEXTO, "Remover repositório", x + 20, y + 24, 1);
     { TxtLinha t = txt(TXT_G18R, "OK duas vezes"); txt_desenhar_alpha(t, x + w - 20 - t.w, y + 26, 0.55f); }
     y += 96;
-    txt_bloco(TXT_G18R, "Cada scraper vira mais uma origem na folha de Fontes, rodando junto com os addons. Limites globais de memória e de pedidos.",
+    txt_bloco(TXT_G18R, i18n("Cada scraper vira mais uma origem na folha de Fontes, rodando junto com os addons. Limites globais de memória e de pedidos."),
               TX, x, y, w, 27, 0.55f, 4);
   } else {
     sCaps("Na folha de Fontes", x, y + 12, 1);
@@ -978,7 +978,7 @@ static void cenaPlugins(int s) {
     sTxt(TXT_ILHA_APOIO, "escolhido por você", x + 20, y + 48, 0.55f);
     sTag("P2P", x + w - 70, y + 30, 2);
     y += 110;
-    txt_bloco(TXT_G18R, "Motor embutido, sem servidor na rede. A escolha automática nunca usa P2P. Limite de disco até 1,5 GB, memória 32 MB, para se faltar espaço e diz por quê.",
+    txt_bloco(TXT_G18R, i18n("Motor embutido, sem servidor na rede. A escolha automática nunca usa P2P. Limite de disco até 1,5 GB, memória 32 MB, para se faltar espaço e diz por quê."),
               TX, x, y, w, 27, 0.55f, 5);
   }
 }
@@ -1022,11 +1022,11 @@ static void cenaAjustes(int s) {
     y += 76;
     icone("aj_zap", (GfxRect){ x + 20, y + 23, 26, 26 }, 1);
     sTxt(TXT_AJ_TEXTO, "Memória para imagens", x + 62, y + 24, 1);
-    { TxtLinha t = txt(TXT_G18R, "Automático"); txt_desenhar_alpha(t, x + w - 20 - t.w, y + 26, 0.55f); }
+    { TxtLinha t = txt(TXT_G18R, i18n("Automático")); txt_desenhar_alpha(t, x + w - 20 - t.w, y + 26, 0.55f); }
     y += 76;
     icone("aj_captions", (GfxRect){ x + 20, y + 23, 26, 26 }, 0.55f);
     sTxt(TXT_AJ_TEXTO, "AutoSync pelo áudio", x + 62, y + 24, 0.55f);
-    { TxtLinha t = txt(TXT_ILHA_APOIO, "Só no Android"); txt_desenhar_alpha(t, x + w - 20 - t.w, y + 28, 0.55f); }
+    { TxtLinha t = txt(TXT_ILHA_APOIO, i18n("Só no Android")); txt_desenhar_alpha(t, x + w - 20 - t.w, y + 28, 0.55f); }
     y += 92;
     { GfxRect m = { x, y, w, 150 };
       sIlha(m, 28);
@@ -1437,7 +1437,7 @@ static void telaHero(float a, float dy) {
       if (aberto && !saindo) ponteiro_alvo(x, 740 + dy, bw, 78, ptHeroFoco, ptHeroOk, i, 0);
       x += bw + 20;
     } }
-  { TxtLinha k = txt(TXT_G18R, "Seu aparelho"), d = txt_linha(TXT_AJ_16B, devNome(), 16, 18, 22, 255);
+  { TxtLinha k = txt(TXT_G18R, i18n("Seu aparelho")), d = txt_linha(TXT_AJ_16B, devNome(), 16, 18, 22, 255);
     float w = k.w + 14 + d.w + 36, x = 960 - w * 0.5f;
     txtMeio(k, x, 856 + dy, 40, 0.6f * a);
     gfx_cor((GfxRect){ x + k.w + 14, 856 + dy, d.w + 36, 40 }, 0.5f, 1, 1, 1, 0.9f * a);
@@ -1599,7 +1599,7 @@ static void telaResumo(float a, float dy) {
   fundo("13.jpg", a);
   topo(a);
   a *= anim_suave(troca);
-  { TxtLinha t = txt(TXT_AJ_NUM64, "O que muda pra você"); txt_desenhar_alpha(t, x, y, a); y += t.h + 10; }
+  { TxtLinha t = txt(TXT_AJ_NUM64, i18n("O que muda pra você")); txt_desenhar_alpha(t, x, y, a); y += t.h + 10; }
   { char l[300];
     TxtLinha t;
     snprintf(l, sizeof l, "%s%s%s", essencial ? i18n("Só o essencial.") : "", essencial ? " " : "",
@@ -1689,7 +1689,7 @@ static void telaFim(float a, float dy) {
   x = 1040; y = 150 + dy;
   capsA(TXT_AJ_16B, "Fim do guia", 3.4f, x, y, a);
   y += 34;
-  y += txt_bloco(TXT_AJ_NUM64, "Dúvida depois? O Guia de uso fica à mão.", TX, x, y, 790, 68, a, 3) + 26;
+  y += txt_bloco(TXT_AJ_NUM64, i18n("Dúvida depois? O Guia de uso fica à mão."), TX, x, y, 790, 68, a, 3) + 26;
   { static const char *const C[3] = { "Ajustes", "Sobre e ajuda", "Guia de uso" };
     float cx = x, ar, ag, ab;
     acento(&ar, &ag, &ab);

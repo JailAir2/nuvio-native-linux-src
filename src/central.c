@@ -179,7 +179,7 @@ void central_abrir(void) {
   toquerol_limpar(&toqueCentral);
 #endif
   aviso[0] = 0;
-  printf("[central] aberta (%d atalhos)\n", botoes(NULL, NULL));
+  printf("[central] open (%d atalhos)\n", botoes(NULL, NULL));
   fflush(stdout);
 }
 void central_fechar(void) { aberta = 0; editando = 0; escolhendoCor = 0; }
@@ -397,7 +397,7 @@ int central_tecla(const SDL_Event *e, int pode) {
     // subir. E o que diz, num log de TV, se o KEYUP vale como "soltou".
     if (!chLogado) {
       chLogado = 1;
-      printf("[central] CH+ subiu %u ms depois de descer\n", (unsigned)(t - chs.tUlt));
+      printf("[central] CH+ rose %u ms after of descer\n", (unsigned)(t - chs.tUlt));
       fflush(stdout);
     }
     chs_sobe(&chs, t);
@@ -534,7 +534,7 @@ static void linhaInfo(float x, float yc, float wMax, float a) {
             off ? 0.94f : 0.953f, off ? 0.72f : 0.949f, off ? 0.42f : 0.937f, (off ? 1.0f : 0.7f) * a);
   x += 18.0f;
   if (off) {
-    TxtLinha o = txt_linha(TXT_ILHA_HORA, "Sem internet", 240, 184, 107, 255);
+    TxtLinha o = txt_linha(TXT_ILHA_HORA, i18n("Sem internet"), 240, 184, 107, 255);
     txt_desenhar_alpha(o, x + 6.0f, yc - (float)o.h * 0.5f, a);
     x += 6.0f + (float)o.w;
   }

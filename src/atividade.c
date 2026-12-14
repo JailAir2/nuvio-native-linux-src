@@ -210,7 +210,7 @@ static int fioEnviar(void *u) {
     // 400/404 de um servidor que ainda nao conhece o evento — sai da fila:
     // reenviar para sempre um evento que o servidor recusa so gastaria rede.
     manter = st == 0 || st >= 500 || st == 429 || st == 401;
-    printf("[atividade] envio HTTP %d%s\n", st, manter ? " (fica na fila)" : "");
+    printf("[atividade] upload HTTP %d%s\n", st, manter ? " (fica na fila)" : "");
     fflush(stdout);
     travar();
     if (manter) { fioVivo = 0; destravar(); return 0; }
@@ -255,7 +255,7 @@ static void enfileirar(const AtivEvento *e) {
   gravar();
   acordarFio();
   destravar();
-  printf("[atividade] %s %s T%dE%d %d%% %ds\n", e->ev, e->imdb, e->temporada,
+  printf("[atividade] %s %s T%of%d %d%% %ds\n", e->ev, e->imdb, e->temporada,
          e->episodio, e->pct, e->seg);
   fflush(stdout);
 }

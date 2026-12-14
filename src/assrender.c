@@ -516,7 +516,7 @@ static void ass_iniciar_locked(int sistema) {
   layAplW = layAplVW = assFrameW; layAplH = layAplVH = assFrameH; layAplEscala = 1.0;
   clock_gettime(CLOCK_MONOTONIC, &t1);
   /* Uma vez por sessao; na C9 a pasta tem 106 MB de fontes. */
-  printf("[ass] libass iniciado em %ld ms (fontes de %s)\n",
+  printf("[ass] libass iniciado in %ld ms (sources of %s)\n",
          (long)((t1.tv_sec - t0.tv_sec) * 1000L + (t1.tv_nsec - t0.tv_nsec) / 1000000L),
          fontDir[0] ? fontDir : "-");
   fflush(stdout);
@@ -1254,7 +1254,7 @@ static void ass_medir_locked(long long agora, int temTexto, long long inicioMax)
       if (atraso > assMed.atrasoMax) assMed.atrasoMax = atraso;
       /* Uma linha por fala que entra: Start do evento, quando apareceu no
        * relogio do video, e a diferenca. E a medida do "atrasada". */
-      printf("[ass] fala %lld.%03lld apareceu em %lld.%03lld (%+lld ms)\n",
+      printf("[ass] fala %lld.%03lld apareceu in %lld.%03lld (%+lld ms)\n",
              inicioMax / 1000, inicioMax % 1000, agora / 1000, agora % 1000, atraso);
     }
     assMed.ultimoTextoMs = agora; assMed.vazios = 0;
@@ -1262,7 +1262,7 @@ static void ass_medir_locked(long long agora, int temTexto, long long inicioMax)
   assMed.textoAnterior = temTexto;
   if (m - assMed.ultimoRelatorio >= 10.0) {
     if (assMed.ultimoRelatorio > 0)
-      printf("[ass] 10s: quadros=%ld trocas=%ld renders=%ld iguais=%ld render medio=%.1fms max=%.1fms "
+      printf("[ass] 10s: frames=%ld trocas=%ld renders=%ld iguais=%ld render medio=%.1fms max=%.1fms "
              "piscas=%ld (vazios=%ld) falas=%ld atraso medio=%lldms max=%lldms eventos=%d\n",
              assMed.quadros, assMed.trocas, assMed.renders, assMed.iguais,
              assMed.renders ? assMed.renderSomaUs / 1000.0 / assMed.renders : 0.0,

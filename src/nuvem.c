@@ -59,7 +59,7 @@ int nuvem_configurar(const char *dirArte) {
       if (fgets(linha, sizeof linha, f)) { tiraFim(linha); if (linha[0]) snprintf(anon, sizeof anon, "%s", linha); }
       if (fgets(linha, sizeof linha, f)) { tiraFim(linha); if (linha[0]) snprintf(baseLogin, sizeof baseLogin, "%s", linha); }
       fclose(f);
-      printf("[nuvem] configuracao de art/nuvem.txt\n");
+      printf("[nuvem] configuracao of art/cloud.txt\n");
     }
   }
   // Barra no fim quebraria toda concatenacao com o caminho da RPC: o web
@@ -72,7 +72,7 @@ int nuvem_configurar(const char *dirArte) {
   if (!url[0] || !anon[0]) {
     // Dizer isto alto importa: sem configuracao o app nao "fica sem sync", ele
     // fica sem LOGIN, e a tela vai parecer quebrada sem explicar por que.
-    printf("[nuvem] SEM CONFIGURACAO (url=%s chave=%s): login e sync desligados\n",
+    printf("[nuvem] without CONFIGURACAO (url=%s key=%s): login and sync off\n",
            url[0] ? "ok" : "vazia", anon[0] ? "ok" : "vazia");
     return 0;
   }
@@ -202,7 +202,7 @@ void nuvem_falhou(void) {
     for (i = 1; i < falhas && espera < FREIO_MAX; i++) espera *= 2; }
   if (espera > FREIO_MAX) espera = FREIO_MAX;
   freioAte = (long)time(NULL) + espera;
-  printf("[nuvem] freio por %ds (falha %d)\n", espera, falhas);
+  printf("[nuvem] freio by %ds (fails %d)\n", espera, falhas);
 }
 
 void nuvem_ok(void) {

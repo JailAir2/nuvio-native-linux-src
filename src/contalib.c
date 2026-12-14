@@ -161,7 +161,7 @@ static void urlInteira(const char *p, const char *f, const char *chave,
   if (!js_texto(p, f, chave, v, sizeof v)) return;
   n = strlen(v);
   if (n >= tam) {
-    printf("[contalib] %s de %s tem %s%zu bytes e o campo guarda %zu: descartada, "
+    printf("[contalib] %s of %s has %s%zu bytes and the campo keeps %zu: dropped, "
            "nao cortada (#361)\n", chave, id, n + 1 >= sizeof v ? ">=" : "", n, tam - 1);
     fflush(stdout);
     return;
@@ -230,7 +230,7 @@ int contalib_ler_biblioteca(const char *json) {
   }
   if (k < 1) { free(novo); free(seq); return nItens > 0 ? -1 : 0; }
   if (fora > 0)
-    printf("[contalib] biblioteca da conta tem %d itens; guardando os %d mais "
+    printf("[contalib] library of the account has %d items; guardando the %d more "
            "recentes (teto %d)\n", k + fora, k, CONTALIB_MAX);
 
   // Ordem por `added_at` decrescente. O seletor "Ordenar" da biblioteca tem
@@ -287,7 +287,7 @@ int contalib_ler_biblioteca(const char *json) {
   aplicado = 1;
   marcaCatN = -1;
   marcaIdx = -1;
-  printf("[contalib] biblioteca da conta: %d itens\n", k);
+  printf("[contalib] library of the account: %d items\n", k);
   return k;
 }
 
@@ -324,7 +324,7 @@ int contalib_ler_vistos(const char *json) {
   nVistos = k;
   vistosPuxadoEm = time(NULL);
   pthread_mutex_unlock(&vistosTrava);
-  printf("[contalib] vistos da conta: %d linhas\n", k);
+  printf("[contalib] seen of the account: %d lines\n", k);
   return k;
 }
 
@@ -411,7 +411,7 @@ int contalib_aplicar_catalogo(void) {
       entraram = cat_acrescentar_lote(novos, q, idx);
       if (entraram > 0) { marcados += entraram; ultimo = idx[entraram - 1]; }
       if (entraram < q)
-        printf("[contalib] %d itens da conta nao couberam no catalogo\n",
+        printf("[contalib] %d items of the account not couberam in the catalog\n",
                q - entraram);
     }
     free(novos);
@@ -426,7 +426,7 @@ int contalib_aplicar_catalogo(void) {
     const CatItem *c = cat_item(ultimo);
     if (c) snprintf(marcaId, sizeof marcaId, "%s", c->imdb);
   }
-  printf("[contalib] biblioteca da conta aplicada: %d no catalogo (%d novos)\n",
+  printf("[contalib] library of the account applied: %d in the catalog (%d novos)\n",
          marcados, nFaltam);
   return marcados;
 }
@@ -520,15 +520,15 @@ int contalib_aplicar_vistos(void) {
     cat_historico_definir_id(vistos[i].id, vistos[i].tipo, 1);
     k++;
   }
-  if (k) printf("[visto] marcado por conta-importacao pos=0 dur=0 assistido=0s n=%d titulos (sem reproducao local)\n", k);
-  if (ke) printf("[visto] marcado por conta-importacao pos=0 dur=0 assistido=0s n=%d episodios (sem reproducao local)\n", ke);
+  if (k) printf("[visto] marked by conta-importacao after=0 dur=0 watched=0s n=%d titles (without playback local)\n", k);
+  if (ke) printf("[visto] marked by conta-importacao after=0 dur=0 watched=0s n=%d episodes (without playback local)\n", ke);
   // O LOG POR FONTE (vistoep.h). A conta fala de TODOS os titulos num pull so,
   // e este pull roda a cada ciclo: uma linha de total, e uma por titulo SO
   // onde algo foi barrado — e la que se le "a conta ainda acha que foi visto".
   if (ke || total.bloqueados || total.venceu || jornal) {
-    printf("[vistoep] conta: +%d episodios (bloqueados %d; remoto mais novo %d)",
+    printf("[vistoep] account: +%d episodes (bloqueados %d; remote more new %d)",
            total.vistos, total.bloqueados, total.venceu);
-    if (jornal) printf(" | %d seguros pelo jornal (intencao de visto preservada)", jornal);
+    if (jornal) printf(" | %d seguros by the journal (intencao of seen preservada)", jornal);
     printf("\n");
   }
   for (j = 0; j < nBarrado; j++) {
@@ -540,7 +540,7 @@ int contalib_aplicar_vistos(void) {
     for (q = 0; q < lim && u + 12 < sizeof quais; q++)
       u += (size_t)snprintf(quais + u, sizeof quais - u, " T%dE%d",
                             barrado[j].f.par[q].temporada, barrado[j].f.par[q].episodio);
-    printf("[vistoep] %s: conta bloqueados %d:%s%s\n", barrado[j].id,
+    printf("[vistoep] %s: account bloqueados %d:%s%s\n", barrado[j].id,
            barrado[j].f.bloqueados, quais, barrado[j].f.bloqueados > lim ? " ..." : "");
   }
   fflush(stdout);

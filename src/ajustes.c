@@ -3,6 +3,8 @@
 // cancela. A lista mostra valor e chevron, a ficha explica alcance e padrao.
 // IDs, chaves persistidas e indices de valores continuam os legados.
 #include "ajustes.h"
+#include "prefs.h"
+#include "home.h"
 #include "legfontes.h"
 #include "logrede.h"
 #include "jsw.h"
@@ -728,6 +730,13 @@ typedef enum {
   // DESKTOP (Steam Deck): abrir a janela em tela cheia, sem barra de titulo.
   // LOCAL: a janela e deste aparelho. No fim: valor[]/CHAVE[] posicionais.
   AJ_TELA_CHEIA,
+  // v2.26: leitura adiante do buffer (30..180 s, padrao 90). LOCAL, append-only.
+  AJ_BUFFER_ALVO,
+  // v2.26: preferencias desta TV em um arquivo (prefs.c). LOCAL, append-only.
+  AJ_PREFS_EXPORTAR, AJ_PREFS_IMPORTAR,
+  // v2.29: bateria do controle Bluetooth na ilha do relogio (bateria.h).
+  // LOCAL e no fim pelo mesmo motivo: valor[] e CHAVE[] sao posicionais.
+  AJ_BATERIA,
   AJ_N
 } OpcaoId;
 _Static_assert(DEBRID_RD == 0 && DEBRID_TB == 1 && DEBRID_PM == 2 && DEBRID_AD == 3,
@@ -1148,7 +1157,7 @@ static const char *V_TMDB_LING[] = {
 _Static_assert(sizeof V_TMDB_LING / sizeof *V_TMDB_LING == 34,
                "V_TMDB_LING casa com ESC(..., 34), W_TMDB_LING e L[] de ajustes_tmdb_idioma");
 _Static_assert(sizeof V_IDIOMA / sizeof *V_IDIOMA == IDIOMA_N + 1,
-               "V_IDIOMA: \"Automático\" e um rotulo por IDIOMA_* de idiomacod.h");
+               "V_IDIOMA: the first entry is Automatic and there is one label per IDIOMA_* in idiomacod.h");
 // Preenchido em rotulosDeIdioma(), no arranque: os nomes saem de linguas.c em
 // vez de serem uma segunda lista escrita a mao aqui. LING_MAX_OPC e folga: se
 // linguas.c crescer, o excedente simplesmente nao aparece — melhor que ler
@@ -1320,6 +1329,11 @@ typedef struct {
 #define NUM(rot, lo, hi, st, suf) { rot, OP_NUMERO, NULL, 0, lo, hi, st, suf }
 #define LER(rot)            { rot, OP_LEITURA, NULL, 0, 0, 0, 0, NULL }
 #define ACAO(rot)           { rot, OP_ACAO,    NULL, 0, 0, 0, 0, NULL }
+
+// v2.26: estado das duas linhas de preferencias (prefs.c). A coluna do valor
+// mostra o caminho do arquivo depois de exportar e o aviso do import.
+static char prefsMsg[600];
+static int  prefsConfirmado;
 
 // Qual campo do portal esta sendo digitado: 0 = nenhum, AJ_STALKER_PORTAL ou
 // AJ_STALKER_MAC. A modal e uma so; o destino do que sair dela e isto.
@@ -1868,6 +1882,10 @@ static const Opcao OPCOES[AJ_N] = {
   ESC("Tamanho do destaque", V_HERO_TAMANHO, 3),       // local: heroSizeLocal
   ESC("Mostrar detalhes da pasta no destaque", V_LIGA, 2),
   ESC("Iniciar em tela cheia", V_LIGA, 2),   // local: telaCheiaLocal
+  NUM("Leitura adiante do buffer (s)", 30, 180, 30, NULL),
+  ACAO("Exportar preferências"),
+  ACAO("Importar preferências"),
+  ESC("Bateria do controle",            V_LIGA, 2),          // local: batteryLocal
 };
 
 // Nome de cada opcao no arquivo. O formato era POSICIONAL — uma linha por
@@ -1876,313 +1894,399 @@ static const Opcao OPCOES[AJ_N] = {
 // chave por linha, opcao nova nasce no padrao e as antigas continuam onde
 // estavam. Os nomes seguem os do app web onde existe correspondente.
 static const char *CHAVE[] = {
-  "qualidade", "dolbyVision", "dolbyAtmos",
-  "legendaIdioma", "audioIdioma", "pauseOverlayEnabled",
-  // Sem "-": grava no ajustes.txt como qualquer outra. Nao tem equivalente na
-  // conta (o app web nao expoe esta escolha), entao o blob simplesmente nao
-  // traz a chave e o valor local fica de pe.
-  "escolherFonteManual",
-  // LOCAIS (#130), mesma razao: o app web nao tem estas escolhas.
-  "fonteAutoLocal", "fonteReporLocal", "fonteTextoLocal",
-  "modernLandscapePostersEnabled", "modernHeroFullScreenBackdropEnabled", "heroFundoLocal",
-  // LOCAL, e em ingles como pedido: o app web nao tem esta escolha (grep em
-  // NuvioWeb 0.3.38 por hero/backdrop: so buildHeroBackdropSources, sem
-  // preferencia), entao nao ha chave dele para reusar.
-  "heroDifferentFromCard", "trailerHero",
-  // "-": local, nao vem da conta e nao vai para ajustes.txt. Os dois vivem em
-  // fileirasui.txt (fileiras.c) e a conta nao tem chave equivalente — o teto do
-  // web para este runtime e uma CONSTANTE (HOME_MAX_ROWS_LEGACY_TV), nao uma
-  // preferencia, e a ordem da conta nunca pode ser ESCRITA pela TV.
-  "-limiteFileiras", "-ordenarFileiras",
-  // LOCAL (#95): nao ha chave no blob da conta — o app web nao expoe isto.
-  "collapseSidebar", "modernSidebar", "modernSidebarBlur",
-  "heroSectionEnabled", "-heroCatalogKeys",
-  // LOCAL, e nao do web: o app oficial nao tem tela de escolha de perfil com
-  // fundo de arte, entao nao ha campo equivalente no blob da conta.
-  "perfilFundoLocal",
-  "discoverLocation", "posterLabelsEnabled", "catalogAddonNameEnabled",
-  "catalogTypeSuffixEnabled", "hideUnreleasedContent",
-  "homeImdbRatingsVisibility", "classicFocusGradientEnabled",
+  "quality",
+  "dolbyVision",
+  "dolbyAtmos",
+  "subtitleLanguage",
+  "audioLanguage",
+  "pauseOverlayEnabled",
+  "chooseSourceManual",
+  "sourceAutoLocal",
+  "sourceResetLocal",
+  "sourceTextLocal",
+  "modernLandscapePostersEnabled",
+  "modernHeroFullScreenBackdropEnabled",
+  "heroBackgroundLocal",
+  "heroDifferentFromCard",
+  "trailerHero",
+  "-limiteFileiras",
+  "-ordenarFileiras",
+  "collapseSidebar",
+  "modernSidebar",
+  "modernSidebarBlur",
+  "heroSectionEnabled",
+  "-heroCatalogKeys",
+  "profileBackgroundLocal",
+  "discoverLocation",
+  "posterLabelsEnabled",
+  "catalogAddonNameEnabled",
+  "catalogTypeSuffixEnabled",
+  "hideUnreleasedContent",
+  "homeImdbRatingsVisibility",
+  "classicFocusGradientEnabled",
   "continueWatchingEnabled",
-  // LOCAL, e nao do web: o app oficial nao tem esta escolha, entao nao ha
-  // campo dela no blob da conta. Chave propria para nao colidir com um nome
-  // que o servidor possa criar depois.
   "cwOkLocal",
-  // LOCAL, e nao do web: o app oficial nao tem esta escolha, entao nao ha
-  // campo dela no blob da conta. Chave propria para nao colidir com um nome
-  // que o servidor possa criar depois.
-  "cwFonteLocal",
+  "cwSourceLocal",
   "continueWatchingCardStyle",
-  "useEpisodeThumbnailsInCw", "blurContinueWatchingNextUp",
-  "nextUpFromFurthestEpisode", "showUnairedNextUp", "continueWatchingSortMode",
-  "blurUnwatchedEpisodes", "detailPageTrailerButtonEnabled",
-  "preferExternalMetaAddonDetail", "showFullReleaseDate", "detalheVeu", "trailerAuto", "trailerQualidade", "trailerAspecto",
-  // LOCAL: o app web nao tem esta escolha (NuvioWeb 0.3.38: trailerSource e
-  // estado interno da tela de detalhe, nenhuma chave em settings/), entao o
-  // nome e proprio e somenteDesteAparelho o segura aqui.
-  "trailerFonteLocal",
-  "focusedPosterBackdropExpandEnabled", "focusedPosterBackdropExpandDelaySeconds",
+  "useEpisodeThumbnailsInCw",
+  "blurContinueWatchingNextUp",
+  "nextUpFromFurthestEpisode",
+  "showUnairedNextUp",
+  "continueWatchingSortMode",
+  "blurUnwatchedEpisodes",
+  "detailPageTrailerButtonEnabled",
+  "preferExternalMetaAddonDetail",
+  "showFullReleaseDate",
+  "detailVeil",
+  "trailerAuto",
+  "trailerQuality",
+  "trailerAspect",
+  "trailerSourceLocal",
+  "focusedPosterBackdropExpandEnabled",
+  "focusedPosterBackdropExpandDelaySeconds",
   "fastHorizontalNavigationEnabled",
-  "bordaFocoCartaz",
-  "cardDepthEnabled", "cardDepthEdgeStrength", "cardDepthSheenStrength",
-  "cardDepthEdgeCoverage", "cardDepthPostersEnabled",
-  "cardDepthContinueWatchingEnabled", "cardDepthEpisodeCardsEnabled",
-  "cardDepthCastEnabled", "cardDepthTrailersEnabled",
-  "posterCardWidthDp", "posterCardCornerRadiusDp", "qualidadeImagem",
-  "idioma", "animacoes", "resolucaoUi",
-  // A conta JA MANDAVA esta chave e o app a jogava fora: ela vem dentro de
-  // theme_settings no blob de ajustes (profileSettingsSyncService.js), e o
-  // laco de ajustes_aplicar_blob so procura as chaves que estao nesta lista.
-  // Quem escolher JADE no app web ganha o anel jade na TV sem configurar de
-  // novo — e o contrario tambem vale.
+  "borderFocusPoster",
+  "cardDepthEnabled",
+  "cardDepthEdgeStrength",
+  "cardDepthSheenStrength",
+  "cardDepthEdgeCoverage",
+  "cardDepthPostersEnabled",
+  "cardDepthContinueWatchingEnabled",
+  "cardDepthEpisodeCardsEnabled",
+  "cardDepthCastEnabled",
+  "cardDepthTrailersEnabled",
+  "posterCardWidthDp",
+  "posterCardCornerRadiusDp",
+  "qualityImage",
+  "language",
+  "animations",
+  "resolutionUi",
   "selected_theme",
-  // LOCAL, sem o "-" para sobreviver ao fechamento: o web nao tem esta escolha.
-  "corDaLogoLocal",
-  // Conta: sao linhas locais, nao vem nem vao para o perfil na nuvem.
-  // "salvosDestino" e LOCAL como cwFonteLocal, e por isso SEM o "-": o app
-  // oficial nao tem esta escolha, entao nao ha campo dela no blob da conta —
-  // mas ela precisa sobreviver ao fechamento, e gravar() pula toda chave
-  // iniciada por "-".
-  "-perfil", "-sync", "-addons",
-  // Portal IPTV: os VALORES moram em stalker-p<N>.txt, por perfil, porque um
-  // deles e credencial (ver stalker.h). Aqui sao so linhas de tela, e por isso
-  // levam "-": nada delas entra no ajustes.txt nem no blob da conta.
-  "-stalkerPortal", "-stalkerMac", "-stalkerLimpar",
-  "-xtreamServidor", "-xtreamUsuario", "-xtreamSenha", "-xtreamLimpar",
-  // A grade e LOCAL e sem "-": o app oficial nao tem a escolha (#158).
-  "-xtreamConta", "epgPaisLocal",
-  "salvosDestino", "-trakt", "-simkl", "-sair",
-  "-versao", "-atualizar", "-registro", "envioAuto", "-espaco", "texturasMB",
-  // Integracoes: os nomes sao exatamente os que profileSettingsSyncService.js
-  // exporta dentro de tmdb_settings / mdblist_settings — a conta aplica e a
-  // TV respeita a escolha feita no app web, e vice-versa.
-  "tmdb_enabled", "tmdb_language", "tmdb_use_artwork", "tmdb_use_basic_info",
+  "colorOfLogoLocal",
+  "-perfil",
+  "-sync",
+  "-addons",
+  "-stalkerPortal",
+  "-stalkerMac",
+  "-stalkerLimpar",
+  "-xtreamServidor",
+  "-xtreamUsuario",
+  "-xtreamSenha",
+  "-xtreamLimpar",
+  "-xtreamConta",
+  "epgCountryLocal",
+  "savedDestination",
+  "-trakt",
+  "-simkl",
+  "-sair",
+  "-versao",
+  "-atualizar",
+  "-registro",
+  "sendAuto",
+  "-espaco",
+  "texturesMb",
+  "tmdb_enabled",
+  "tmdb_language",
+  "tmdb_use_artwork",
+  "tmdb_use_basic_info",
   "tmdb_use_details",
-  "tmdb_use_release_dates", "tmdb_use_credits", "tmdb_use_productions",
-  "tmdb_use_networks", "tmdb_use_episodes", "tmdb_use_trailers",
-  "tmdb_use_more_like_this", "tmdb_use_collections",
+  "tmdb_use_release_dates",
+  "tmdb_use_credits",
+  "tmdb_use_productions",
+  "tmdb_use_networks",
+  "tmdb_use_episodes",
+  "tmdb_use_trailers",
+  "tmdb_use_more_like_this",
+  "tmdb_use_collections",
   "tmdb_enrich_continue_watching",
-  // A chave do mdblist chega pelas CREDENCIAIS da conta (sync.c), nao pelo
-  // blob de ajustes; a linha aqui so mostra o estado, por isso o "-".
-  "mdblist_enabled", "-mdblistChave",
-  "mdblist_show_trakt", "mdblist_show_imdb", "mdblist_show_tmdb",
-  "mdblist_show_letterboxd", "mdblist_show_tomatoes", "mdblist_show_audience",
-  "mdblist_show_metacritic", "mdblist_show_mal",
-  // "-": o VALOR mora em fanart.txt (dados), por aparelho; e credencial, nao
-  // entra no ajustes.txt nem no blob da conta.
+  "mdblist_enabled",
+  "-mdblistChave",
+  "mdblist_show_trakt",
+  "mdblist_show_imdb",
+  "mdblist_show_tmdb",
+  "mdblist_show_letterboxd",
+  "mdblist_show_tomatoes",
+  "mdblist_show_audience",
+  "mdblist_show_metacritic",
+  "mdblist_show_mal",
   "-fanartChave",
   "-diagnostico",
   "-velocidade",
-  // Locais e SEM o "-": sobrevivem ao fechamento, e o web nao tem a escolha.
-  "menuExplorarLocal", "menuGuiaLocal", "menuAgendaLocal", "menuPerfilLocal",
-  // Tres modos (V_FOCO_TRAILER). Na CONTA continua o booleano do web
-  // (layoutPreferences), focusedPosterBackdropTrailerEnabled: ver chaveConta.
-  // O nome no arquivo mudou porque o indice mudou de sentido (V_LIGA: 0 =
-  // Ligado; aqui 0 = Desligado) e a chave velha migra (focoTrailerMigrar).
-  "trailerCartazModo",
-  "itensFileiraLocal",
-  "fonteInterface",
-  "gpuEfeitosLocal",
-  // LOCAL e SEM o "-": o web nao tem esta escolha e ela precisa sobreviver.
-  "vidroLocal",
-  // Ligado: LOCAL e SEM o "-" (sobrevive ao fechamento). O endereco mora em
-  // p2p.txt (dados), por aparelho; o teste e so uma acao.
-  "p2pLocal", "-p2pEndereco", "-p2pTestar",
-  // Escolha LOCAL e sem "-". Os campos moram em posteres.txt (dados), por
-  // aparelho, e o teste e so uma acao.
-  "posterProvLocal", "-posterInst", "-posterToken", "-posterExtra",
-  "-posterChave", "-posterModelo", "-posterTestar",
-  // LOCAL e SEM o "-": a Dinamica nao existe na conta (ver V_HOME_LAYOUT).
+  "menuExploreLocal",
+  "menuGuideLocal",
+  "menuScheduleLocal",
+  "menuProfileLocal",
+  "trailerPosterMode",
+  "itemsRowLocal",
+  "sourceInterface",
+  "gpuEffectsLocal",
+  "glassLocal",
+  "p2pLocal",
+  "-p2pEndereco",
+  "-p2pTestar",
+  "posterPreviewLocal",
+  "-posterInst",
+  "-posterToken",
+  "-posterExtra",
+  "-posterChave",
+  "-posterModelo",
+  "-posterTestar",
   "homeLayoutLocal",
-  // Credenciais: moram em debrid.txt (dados), por aparelho, nunca aqui.
-  "-debridAD", "-debridADTestar", "-debridRD", "-debridTB", "-debridPM",
-  "-debridRDTestar", "-debridTBTestar", "-debridPMTestar",
-  // LOCAL e SEM o "-": o web nao tem esta escolha e ela precisa sobreviver.
-  "soCinemetaLocal",
-  // LOCAIS e SEM o "-": sobrevivem ao fechamento; o web nao tem a linha.
-  "notaTituloImdb", "notaTituloTomates", "notaTituloAudiencia", "notaTituloMeta",
-  "notaTituloMetaUser", "notaTituloTrakt", "notaTituloTmdb", "notaTituloLetter",
-  "notaTituloMal", "notaTituloEbert", "notaTituloScore",
-  // Sem gravar: o estado vive em recomendacoes-perfil.txt (recomenda.c), por conta.
-  "-perfilPesquisavel", "-perfilEditar",
-  // LOCAL e SEM o "-": visual desta TV, como a propria Interface de vidro.
-  "vidroContornoLocal",
-  // Locais: o app oficial nao tem estas duas escolhas.
-  "trailerDestaqueSomLocal", "trailerDestaqueEsperaLocal",
-  // LOCAL e SEM o "-": o web nao tem esta escolha e ela precisa sobreviver.
-  "cwConcluidoLocal",
-  // LOCAL e SEM o "-": escolha desta TV, somada a marca uses_primary_addons da
-  // conta (ver perfis_ativo_addons).
-  "addonsPrincipalLocal",
-  // LOCAL e SEM o "-": o web nao tem esta escolha.
-  "heroTransicaoLocal",
-  // LOCAIS e SEM o "-": o web nao tem estas escolhas e elas precisam sobreviver.
-  "posterAddonLocal", "fundoAddonLocal", "logoAddonLocal", "colArteContaLocal",
-  // LOCAL e SEM o "-": o web nao tem esta escolha (la a cor vem do pacote).
-  "selosColoridosLocal",
-  // LOCAL e SEM o "-": o web nao tem esta escolha.
-  "trailerDetalheSomLocal",
-  // LOCAIS e SEM o "-": a rede, o provedor e a TV sao desta casa.
-  "liveTvResolucaoLocal", "xtreamFormatoLocal", "liveTvEsperaLocal",
+  "-debridAD",
+  "-debridADTestar",
+  "-debridRD",
+  "-debridTB",
+  "-debridPM",
+  "-debridRDTestar",
+  "-debridTBTestar",
+  "-debridPMTestar",
+  "onlyCinemetaLocal",
+  "ratingTitleImdb",
+  "ratingTitleTomatoes",
+  "ratingTitleAudience",
+  "ratingTitleMeta",
+  "ratingTitleMetaUser",
+  "ratingTitleTrakt",
+  "ratingTitleTmdb",
+  "ratingTitleLetter",
+  "ratingTitleMal",
+  "ratingTitleEbert",
+  "ratingTitleScore",
+  "-perfilPesquisavel",
+  "-perfilEditar",
+  "glassOutlineLocal",
+  "trailerHeroSoundLocal",
+  "trailerHeroWaitLocal",
+  "cwCompletedLocal",
+  "addonsMainLocal",
+  "heroTransitionLocal",
+  "posterAddonLocal",
+  "backgroundAddonLocal",
+  "logoAddonLocal",
+  "columnArtAccountLocal",
+  "labelsColoredLocal",
+  "trailerDetailSoundLocal",
+  "liveTvResolutionLocal",
+  "xtreamFormatLocal",
+  "liveTvWaitLocal",
   "-liveTvDiag",
-  "liveTvModoLocal",
+  "liveTvModeLocal",
   "liveTvProxyLocal",
-  "relogioTelaLocal",
-  "relogioPosLocal",
-  "seloVistoLocal",
-  // LOCAL e SEM o "-"; a chave e credencial e mora em seekr.txt (dados).
-  "seekrLocal", "-seekrChave", "-seekrTestar",
-  "seekrFitaLocal", "seekrAjusteLocal",
-  "saidaPlayerLocal",
-  // LOCAL e SEM o "-": o web nao tem a pergunta.
-  "reacaoCreditosLocal",
-  "fonteEsperaLocal",
-  // "-": acao, nao grava. O medidor e LOCAL e SEM o "-": e desta TV.
-  "-verRegistro", "medidorFormaLocal",   // era "medidorDesempenhoLocal" (V_LIGA): ver ajustes_dir
+  "clockScreenLocal",
+  "clockAfterLocal",
+  "badgeSeenLocal",
+  "seekrLocal",
+  "-seekrChave",
+  "-seekrTestar",
+  "seekrStripLocal",
+  "seekrSettingLocal",
+  "outputPlayerLocal",
+  "reactionCreditsLocal",
+  "sourceWaitLocal",
+  "-verRegistro",
+  "meterShapeLocal",
   "-guiaUso",
-  // "-": a escolha mora em selos-p<N>.txt (por perfil), nao em ajustes.txt.
-  "-selosPacote", "-selosPacoteAdd", "-selosPacoteRem",
-  "tamanhoUiLocal",
-  "fundoLocal",
-  "vidroOpacLocal", "vidroFoscoLocal",
-  "iconeAppLocal",
+  "-selosPacote",
+  "-selosPacoteAdd",
+  "-selosPacoteRem",
+  "sizeUiLocal",
+  "backgroundLocal",
+  "glassOpacityLocal",
+  "glassFrostLocal",
+  "iconAppLocal",
   "-discord",
-  "tamanhoAjustesLocal",
+  "sizeSettingsLocal",
   "logoTrailerLocal",
-  "legendaSecundariaIdioma",
-  "legendaSyncAudioLocal",
+  "subtitleSecondaryLanguage",
+  "subtitleSyncAudioLocal",
   "cacheSeekLocal",
   "trailerZoomTpkLocal",
   "-plugins",
-  // LOCAL e SEM o "-" (sobrevive ao fechamento); o resto e acao/estado.
-  "jellyfinLocal", "-jellyfinServidor", "-jellyfinEntrar", "-jellyfinSair",
-  "avancadasLocal",
-  "legenda2PosLocal", "legenda2EscalaLocal", "legenda2CorLocal", "legenda2FundoLocal", "legenda2BordaLocal",
-  "-embyServidor", "-embyEntrar", "-embySair", "-plexEntrar", "-plexServidor", "-plexSair",
-  "fontePrioridadeLocal", "fonteHdrLocal",
-  "logoAppLocal", "aberturaAppLocal",
-  "enquetesLocal",
-  "buscaCinemetaLocal",
-  "esmaecerLocal", "brilhoPlayerLocal",
+  "jellyfinLocal",
+  "-jellyfinServidor",
+  "-jellyfinEntrar",
+  "-jellyfinSair",
+  "advancedLocal",
+  "subtitle2AfterLocal",
+  "subtitle2ScaleLocal",
+  "subtitle2ColorLocal",
+  "subtitle2BackgroundLocal",
+  "subtitle2BorderLocal",
+  "-embyServidor",
+  "-embyEntrar",
+  "-embySair",
+  "-plexEntrar",
+  "-plexServidor",
+  "-plexSair",
+  "sourcePrioridadeLocal",
+  "sourceHdrLocal",
+  "logoAppLocal",
+  "openingAppLocal",
+  "pollsLocal",
+  "searchCinemetaLocal",
+  "fadeLocal",
+  "brightnessPlayerLocal",
   "-novidades20",
-  "manterVideoLocal",
-  "descansoEstiloLocal", "descansoFonteLocal",
+  "keepVideoLocal",
+  "restStyleLocal",
+  "restSourceLocal",
   "relogio12hLocal",
-  "tamanhoMaxLocal", "tamanhoMinLocal",
+  "sizeMaxLocal",
+  "sizeMinLocal",
   "-apoiar",
-  "legendaForcadaLocal",
-  "classifPlayerLocal",
-  // #202. O escopo usa o NOME do oficial (stream_auto_play_source no blob)
-  // para ir e voltar da conta; as listas e o padrao sao de fonteregra.c. O
-  // "usar os outros" e o modo da regex o oficial nao tem: nascem POR PERFIL
-  // (nao estao em somenteDesteAparelho) e o blob simplesmente nao os traz.
-  "streamAutoPlaySource", "-fonteAddonsPermitidos", "-fontePluginsPermitidos",
-  "fonteOutrosLocal", "fonteRegexLocal", "-fonteRegexPadrao", "-fonteRegexModelo",
-  "espacoFileirasLocal", "espacoTitulosLocal",
-  "proporcaoPadraoLocal",
-  "cwRetidoTambemLocal",
-  "psContinuarLocal",
-#ifdef NV_TPK
-  "dtsTpkLocal",   // Desligado / 5.1 / Estereo: outro significado que o dtsSaidaLocal da LG
-#else
-  "dtsSaidaLocal",
-#endif
+  "subtitleForcedLocal",
+  "ratingPlayerLocal",
+  "streamAutoPlaySource",
+  "-fonteAddonsPermitidos",
+  "-fontePluginsPermitidos",
+  "sourceOutrosLocal",
+  "sourceRegexLocal",
+  "-fonteRegexPadrao",
+  "-fonteRegexModelo",
+  "spacingRowsLocal",
+  "spacingTitlesLocal",
+  "aspectDefaultLocal",
+  "cwRetainedAlsoLocal",
+  "psContinueLocal",
+  "dtsOutputLocal",
   "dvMkvLocal",
-  "histContaLocal",
+  "historyAccountLocal",
   "socialLocal",
-  "-fonteOrdem", "fonteOrdemUsoLocal",
-  "fonteTocarConferindoLocal",
-  "fonteAquecerLocal",
-  "fonteConferirVariasLocal",
-  "fontePrepararLocal",
-  "cwProximoLocal",
-  "buscaNuvioLocal", "buscaOrigemLocal",
-  "ajustesLayoutLocal",
-  "p2pLimiteLocal",
-  "p2pDestinoLocal",
-  "fonteOrdemLocal",
-  "legendaSyncAutoLocal",
-  "legendaMostrarLocal",
+  "-fonteOrdem",
+  "sourceOrderUsageLocal",
+  "sourcePlayCheckingLocal",
+  "sourceWarmLocal",
+  "sourceCheckManyLocal",
+  "sourcePrepareLocal",
+  "cwNextLocal",
+  "searchNuvioLocal",
+  "searchOriginLocal",
+  "settingsLayoutLocal",
+  "p2pLimitLocal",
+  "p2pDestinationLocal",
+  "sourceOrderLocal",
+  "subtitleSyncAutoLocal",
+  "subtitleShowLocal",
   "-avisoLegal",
   "hdrUiLocal",
-  "telaAberturaLocal",
-  "cwMinimoLocal",
+  "screenOpeningLocal",
+  "cwMinimumLocal",
   "bufferPlayerLocal",
-  "pularAberturaLocal",
+  "pularOpeningLocal",
   "pularResumoLocal",
-  "proximoAutoLocal",
-  "pularCreditosLocal",
-  "proximoContagemLocal",
-  "interfaceModoLocal",
-  "micBuscaLocal",
+  "nextAutoLocal",
+  "pularCreditsLocal",
+  "nextContagemLocal",
+  "interfaceModeLocal",
+  "micSearchLocal",
   "menuTopoLocal",
-  "abasEstiloLocal",
-  "tecladoAndroidLocal",
-  "legendaContornoCorLocal",
-  "-falhaProvedores", "-falhaProvedorOrdem",
-  "-falhaRDLinks", "-falhaTBLinks", "-falhaPMLinks", "-falhaADLinks",
-  "-falhaAddons", "-falhaAddonOrdem", "-falhaAddonLinks",
-  "retomadaMornaLocal", "manterVideoPrazoLocal",
-  "estatTamanhoLocal",
+  "abasStyleLocal",
+  "keyboardAndroidLocal",
+  "subtitleOutlineColorLocal",
+  "-falhaProvedores",
+  "-falhaProvedorOrdem",
+  "-falhaRDLinks",
+  "-falhaTBLinks",
+  "-falhaPMLinks",
+  "-falhaADLinks",
+  "-falhaAddons",
+  "-falhaAddonOrdem",
+  "-falhaAddonLinks",
+  "retomadaMornaLocal",
+  "keepVideoDeadlineLocal",
+  "estatSizeLocal",
   "hideWatchedMoviesLocal",
   "estatLadoLocal",
   "-dicasControle",
-  "heroGeneroLocal",
-  "aberturaAddonLocal",
-  "heroSinopseLocal", "heroNotasLocal", "heroAnoLocal", "heroDuracaoLocal",
-  // O endereço mora em curadoria.txt (dados), por aparelho — como o do
-  // servidor P2P. O "-" é porque nunca vai para a conta.
+  "heroGenreLocal",
+  "openingAddonLocal",
+  "heroOverviewLocal",
+  "heroRatingsLocal",
+  "heroYearLocal",
+  "heroDurationLocal",
   "-curadoria",
-  "aberturaFundoLocal",
+  "openingBackgroundLocal",
   "heroSynopsisSizeLocal",
-  "epTamanhoLocal",
-  "fontePrecarregarLocal",
-
+  "epSizeLocal",
+  "sourcePrecarregarLocal",
   "-provedoresEscopo",
-  "muralTitulosLocal",
+  "muralTitlesLocal",
   "friendsRowStyleLocal",
-  "fonteIdiomaAudioLocal",
-  "audioSecundarioIdioma",
-#ifdef NV_ANDROID
-  "-baixarRegistro",
-#endif
-
-  "-filtrosFontes", "-filtroTamanhoMax", "-filtroGrupos",
-  "-legenda1Tamanho", "-legenda1Fonte", "-legenda1Cor", "-legenda1Opacidade",
-  "-legenda1Fundo", "-legenda1Posicao", "-legenda1Borda", "-legenda1Atraso",
-  "-legenda1Negrito", "-legenda1CorBorda", "-legenda1Restaurar",
-  "legenda2FonteLocal", "legenda2OpacidadeLocal", "legenda2PosicaoLocal", "legenda2AtrasoLocal",
-  "legenda2NegritoLocal", "legenda2CorBordaLocal", "-legenda2Restaurar",
-  "colecaoExibicaoPadraoLocal",
-  "playerExternoLocal",
+  "sourceLanguageAudioLocal",
+  "audioSecundarioLanguage",
+  "-filtrosFontes",
+  "-filtroTamanhoMax",
+  "-filtroGrupos",
+  "-legenda1Tamanho",
+  "-legenda1Fonte",
+  "-legenda1Cor",
+  "-legenda1Opacidade",
+  "-legenda1Fundo",
+  "-legenda1Posicao",
+  "-legenda1Borda",
+  "-legenda1Atraso",
+  "-legenda1Negrito",
+  "-legenda1CorBorda",
+  "-legenda1Restaurar",
+  "subtitle2SourceLocal",
+  "subtitle2OpacityLocal",
+  "subtitle2PositionLocal",
+  "subtitle2DelayLocal",
+  "subtitle2NegritoLocal",
+  "subtitle2ColorBorderLocal",
+  "-legenda2Restaurar",
+  "colecaoExibicaoDefaultLocal",
+  "playerExternalLocal",
   "trailerAudioLocal",
-  "playerExternoAnimeLocal",
-  "aberturaEstiloLocal",
-  "menuCartazLocal",
+  "playerExternalAnimeLocal",
+  "openingStyleLocal",
+  "menuPosterLocal",
   "rowTitleStyleLocal",
-  "vidroQualidadeLocal",
-  "fundoDinamicaLocal",
-  "fundoDinamicaCorLocal",
-  "escalaTextoLocal",
-  "fonteGrupoLocal", "fonteGrupoSessoesLocal",
-  "linkReusarLocal", "linkPrazoLocal",
-  "detEspacoLocal",
-  "focoAcentoLocal",
-  "notaTituloOrdem",
+  "glassQualityLocal",
+  "backgroundDinamicaLocal",
+  "backgroundDinamicaColorLocal",
+  "scaleTextLocal",
+  "sourceGrupoLocal",
+  "sourceGrupoSessionsLocal",
+  "linkReusarLocal",
+  "linkDeadlineLocal",
+  "detSpacingLocal",
+  "focusAcentoLocal",
+  "ratingTitleOrder",
   "artToneLocal",
-  "palcoFundoLocal",
-  "-urlLista", "-urlM3uAdd", "-urlXmltvAdd", "-urlRem",
-  "notaEpisodio",
+  "palcoBackgroundLocal",
+  "-urlLista",
+  "-urlM3uAdd",
+  "-urlXmltvAdd",
+  "-urlRem",
+  "ratingEpisode",
   "liveTvSugerirLocal",
   "audioOffsetMsLocal",
   "-xtreamConexoes",
   "ampliarUiLocal",
-  "guiaFonteLocal", "-guiaRecarregar", "-m3uUrl", "-m3uEpg", "-m3uLimpar",
-  "-iptvConta", "-iptvAddXtream", "-iptvAddM3u", "-iptvAddStalker",
-  "-iptvNome", "-iptvAtiva", "-iptvRemover",
-  "-iptvListaXtream", "-iptvListaM3u", "-iptvListaStalker",
-  "-iptvAcoes", "-iptvExcluir", "-iptvSalvar", "-iptvCancelar",
-  "guiaOrdemLocal", "-iptvOrdem", "epgMemoriaLocal", "-guiaCategorias",
+  "guideSourceLocal",
+  "-guiaRecarregar",
+  "-m3uUrl",
+  "-m3uEpg",
+  "-m3uLimpar",
+  "-iptvConta",
+  "-iptvAddXtream",
+  "-iptvAddM3u",
+  "-iptvAddStalker",
+  "-iptvNome",
+  "-iptvAtiva",
+  "-iptvRemover",
+  "-iptvListaXtream",
+  "-iptvListaM3u",
+  "-iptvListaStalker",
+  "-iptvAcoes",
+  "-iptvExcluir",
+  "-iptvSalvar",
+  "-iptvCancelar",
+  "guideOrderLocal",
+  "-iptvOrdem",
+  "epgMemoryLocal",
+  "-guiaCategorias",
   "libraryRowLocal",
   "ampliarAlgoLocal",
   "ampliarNitidezLocal",
@@ -2190,19 +2294,453 @@ static const char *CHAVE[] = {
   "-limparCache",
   "tunneledPlaybackLocal",
   "dv7ConversionLocal",
-  "logRedeLocal",
-  "plrFormatoLocal",
-  "-perfilInfantil",   // estado em perfilinfantil.c, nunca no ajustes.txt
-  "pausaComentariosLocal",
-  "pausaNotasLocal",
-  "pausaElencoLocal",
-  "plrFormatoPosLocal",
+  "logNetworkLocal",
+  "plrFormatLocal",
+  "-perfilInfantil",
+  "pauseComentariosLocal",
+  "pauseRatingsLocal",
+  "pauseCastLocal",
+  "plrFormatAfterLocal",
   "plrCodecLocal",
   "suavizarDegradesLocal",
   "heroSizeLocal",
   "heroFolderDetailsLocal",
-  "telaCheiaLocal",
+  "screenFullLocal",
+  "bufferReadAheadLocal",
+  "prefsExportLocal",
+  "prefsImportLocal",
+  "batteryLocal",
 };
+
+// Nome antigo (v2.28): o leitor aceita os dois, o gravador escreve so o novo.
+// NULL quando a chave ja era ingles.
+static const char *CHAVE_VELHA[] = {
+  "qualidade",
+  NULL,
+  NULL,
+  "legendaIdioma",
+  "audioIdioma",
+  NULL,
+  "escolherFonteManual",
+  "fonteAutoLocal",
+  "fonteReporLocal",
+  "fonteTextoLocal",
+  NULL,
+  NULL,
+  "heroFundoLocal",
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  "perfilFundoLocal",
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  "cwFonteLocal",
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  "detalheVeu",
+  NULL,
+  "trailerQualidade",
+  "trailerAspecto",
+  "trailerFonteLocal",
+  NULL,
+  NULL,
+  NULL,
+  "bordaFocoCartaz",
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  "qualidadeImagem",
+  "idioma",
+  "animacoes",
+  "resolucaoUi",
+  NULL,
+  "corDaLogoLocal",
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  "epgPaisLocal",
+  "salvosDestino",
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  "envioAuto",
+  NULL,
+  "texturasMB",
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  "menuExplorarLocal",
+  "menuGuiaLocal",
+  "menuAgendaLocal",
+  "menuPerfilLocal",
+  "trailerCartazModo",
+  "itensFileiraLocal",
+  "fonteInterface",
+  "gpuEfeitosLocal",
+  "vidroLocal",
+  NULL,
+  NULL,
+  NULL,
+  "posterProvLocal",
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  "soCinemetaLocal",
+  "notaTituloImdb",
+  "notaTituloTomates",
+  "notaTituloAudiencia",
+  "notaTituloMeta",
+  "notaTituloMetaUser",
+  "notaTituloTrakt",
+  "notaTituloTmdb",
+  "notaTituloLetter",
+  "notaTituloMal",
+  "notaTituloEbert",
+  "notaTituloScore",
+  NULL,
+  NULL,
+  "vidroContornoLocal",
+  "trailerDestaqueSomLocal",
+  "trailerDestaqueEsperaLocal",
+  "cwConcluidoLocal",
+  "addonsPrincipalLocal",
+  "heroTransicaoLocal",
+  NULL,
+  "fundoAddonLocal",
+  NULL,
+  "colArteContaLocal",
+  "selosColoridosLocal",
+  "trailerDetalheSomLocal",
+  "liveTvResolucaoLocal",
+  "xtreamFormatoLocal",
+  "liveTvEsperaLocal",
+  NULL,
+  "liveTvModoLocal",
+  NULL,
+  "relogioTelaLocal",
+  "relogioPosLocal",
+  "seloVistoLocal",
+  NULL,
+  NULL,
+  NULL,
+  "seekrFitaLocal",
+  "seekrAjusteLocal",
+  "saidaPlayerLocal",
+  "reacaoCreditosLocal",
+  "fonteEsperaLocal",
+  NULL,
+  "medidorFormaLocal",
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  "tamanhoUiLocal",
+  "fundoLocal",
+  "vidroOpacLocal",
+  "vidroFoscoLocal",
+  "iconeAppLocal",
+  NULL,
+  "tamanhoAjustesLocal",
+  NULL,
+  "legendaSecundariaIdioma",
+  "legendaSyncAudioLocal",
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  "avancadasLocal",
+  "legenda2PosLocal",
+  "legenda2EscalaLocal",
+  "legenda2CorLocal",
+  "legenda2FundoLocal",
+  "legenda2BordaLocal",
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  "fontePrioridadeLocal",
+  "fonteHdrLocal",
+  NULL,
+  "aberturaAppLocal",
+  "enquetesLocal",
+  "buscaCinemetaLocal",
+  "esmaecerLocal",
+  "brilhoPlayerLocal",
+  NULL,
+  "manterVideoLocal",
+  "descansoEstiloLocal",
+  "descansoFonteLocal",
+  NULL,
+  "tamanhoMaxLocal",
+  "tamanhoMinLocal",
+  NULL,
+  "legendaForcadaLocal",
+  "classifPlayerLocal",
+  NULL,
+  NULL,
+  NULL,
+  "fonteOutrosLocal",
+  "fonteRegexLocal",
+  NULL,
+  NULL,
+  "espacoFileirasLocal",
+  "espacoTitulosLocal",
+  "proporcaoPadraoLocal",
+  "cwRetidoTambemLocal",
+  "psContinuarLocal",
+  "dtsSaidaLocal",
+  NULL,
+  "histContaLocal",
+  NULL,
+  NULL,
+  "fonteOrdemUsoLocal",
+  "fonteTocarConferindoLocal",
+  "fonteAquecerLocal",
+  "fonteConferirVariasLocal",
+  "fontePrepararLocal",
+  "cwProximoLocal",
+  "buscaNuvioLocal",
+  "buscaOrigemLocal",
+  "ajustesLayoutLocal",
+  "p2pLimiteLocal",
+  "p2pDestinoLocal",
+  "fonteOrdemLocal",
+  "legendaSyncAutoLocal",
+  "legendaMostrarLocal",
+  NULL,
+  NULL,
+  "telaAberturaLocal",
+  "cwMinimoLocal",
+  NULL,
+  "pularAberturaLocal",
+  NULL,
+  "proximoAutoLocal",
+  "pularCreditosLocal",
+  "proximoContagemLocal",
+  "interfaceModoLocal",
+  "micBuscaLocal",
+  NULL,
+  "abasEstiloLocal",
+  "tecladoAndroidLocal",
+  "legendaContornoCorLocal",
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  "manterVideoPrazoLocal",
+  "estatTamanhoLocal",
+  NULL,
+  NULL,
+  NULL,
+  "heroGeneroLocal",
+  "aberturaAddonLocal",
+  "heroSinopseLocal",
+  "heroNotasLocal",
+  "heroAnoLocal",
+  "heroDuracaoLocal",
+  NULL,
+  "aberturaFundoLocal",
+  NULL,
+  "epTamanhoLocal",
+  "fontePrecarregarLocal",
+  NULL,
+  "muralTitulosLocal",
+  NULL,
+  "fonteIdiomaAudioLocal",
+  "audioSecundarioIdioma",
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  "legenda2FonteLocal",
+  "legenda2OpacidadeLocal",
+  "legenda2PosicaoLocal",
+  "legenda2AtrasoLocal",
+  "legenda2NegritoLocal",
+  "legenda2CorBordaLocal",
+  NULL,
+  "colecaoExibicaoPadraoLocal",
+  "playerExternoLocal",
+  NULL,
+  "playerExternoAnimeLocal",
+  "aberturaEstiloLocal",
+  "menuCartazLocal",
+  NULL,
+  "vidroQualidadeLocal",
+  "fundoDinamicaLocal",
+  "fundoDinamicaCorLocal",
+  "escalaTextoLocal",
+  "fonteGrupoLocal",
+  "fonteGrupoSessoesLocal",
+  NULL,
+  "linkPrazoLocal",
+  "detEspacoLocal",
+  "focoAcentoLocal",
+  "notaTituloOrdem",
+  NULL,
+  "palcoFundoLocal",
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  "notaEpisodio",
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  "guiaFonteLocal",
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  "guiaOrdemLocal",
+  NULL,
+  "epgMemoriaLocal",
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  "logRedeLocal",
+  "plrFormatoLocal",
+  NULL,
+  "pausaComentariosLocal",
+  "pausaNotasLocal",
+  "pausaElencoLocal",
+  "plrFormatoPosLocal",
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  "telaCheiaLocal",
+  NULL,
+  NULL,
+  NULL,  NULL,
+};
+
+// Chave nova OU antiga: o leitor aceita as duas, o gravador escreve so a nova.
+// Sem isto o arquivo de quem ja tem o app perderia o ajuste.
+static int chaveIgual(int i, const char *chave) {
+  if (!CHAVE[i]) return 0;
+  if (!strcmp(CHAVE[i], chave)) return 1;
+  return CHAVE_VELHA[i] && !strcmp(CHAVE_VELHA[i], chave);
+}
+
+
 // QUATRO VETORES PARALELOS indexados pelo mesmo enum AJ_*: OPCOES, CHAVE,
 // valor e as secoes. OPCOES ja e declarado [AJ_N], e `valor` aceita inicializacao
 // parcial em silencio — CHAVE nao tem nenhuma protecao. Inserir uma opcao no
@@ -3085,6 +3623,7 @@ void ajustes_teste_vidro_env(void) {
   if ((o && *o) || (f && *f) || (q && *q)) valor[AJ_VIDRO] = 0;   // o teste e do vidro: liga
 }
 int ajustes_relogio_ligado(void) { return lig(AJ_RELOGIO); }
+int ajustes_bateria_ligada(void) { return lig(AJ_BATERIA); }
 int ajustes_relogio_pos(void) { return valor[AJ_RELOGIO_POS]; }
 int ajustes_classif_player(void) { return lig(AJ_PLR_CLASSIF); }
 int ajustes_relogio_12h(void) { return valor[AJ_RELOGIO_12H] == 1; }
@@ -3106,7 +3645,7 @@ static float tamanhoUiAutomatico(void) {
 #endif
     if (!isfinite(inches) || inches < 20 || inches > 120) inches = 0;
     factor = ui_size_inches(inches);
-    printf("[ui] tamanho automatico: %.0f\" -> %.0f%%\n", inches, factor * 100);
+    printf("[ui] size automatic: %.0f\" -> %.0f%%\n", inches, factor * 100);
   }
   return factor;
 }
@@ -3192,6 +3731,13 @@ int ajustes_layout_lista(void) { return !ajLayoutSelecionavel() || valor[AJ_LAYO
 int ajustes_esconder_logo_trailer(void) { return lig(AJ_LOGO_TRAILER); }
 // Desktop: abrir a janela em tela cheia (main.c). LOCAL, desligado de fabrica.
 int ajustes_tela_cheia(void) { return lig(AJ_TELA_CHEIA); }
+// v2.26: alvo de leitura adiante, em segundos. Padrao 90; faixa 30..180.
+int ajustes_buffer_alvo(void) {
+  int v = valor[AJ_BUFFER_ALVO];
+  if (v < 30) v = 90;
+  if (v > 180) v = 180;
+  return v;
+}
 int ajustes_audio_offset_ms(void) { return audsync_offset_ms(valor[AJ_AUDIO_OFFSET]); }
 int ajustes_legenda_sync_auto(void) { return lig(AJ_LEG_SYNC_AUTO); }
 int ajustes_teclado_android(void) { int v = valor[AJ_TECLADO_ANDROID]; return v < 0 || v > 2 ? 0 : v; }   // 0 auto, 1 do app, 2 do Android
@@ -3274,7 +3820,7 @@ static void ppReconciliar(void) {
     if (achou >= 0) valor[op] = b + 3 + achou;
     else {
       if (ppPkg[k][0]) {
-        printf("[ajustes] player externo %s nao esta instalado; perguntando\n", ppPkg[k]);
+        printf("[ajustes] player external %s not this instalado; perguntando\n", ppPkg[k]);
         ppPkg[k][0] = 0; mudou = 1;
         valor[op] = b + 2;
       } else if (valor[op] >= b + 3) valor[op] = b + 2;
@@ -3708,7 +4254,7 @@ static int trailerHeroVetado;
 void ajustes_trailer_hero_vetar(const char *gpu) {
   if (trailerHeroVetado) return;
   trailerHeroVetado = 1;
-  printf("[trailer] desligado no hero: %s (Mali-4xx)\n", gpu ? gpu : "?");
+  printf("[trailer] off in the hero: %s (Mali-4xx)\n", gpu ? gpu : "?");
 }
 int   ajustes_trailer_hero(void)      { return lig(AJ_HERO_TRAILER) && !SEGURO && !trailerHeroVetado; }
 // POR QUE os trailers da home (destaque e cartaz) estao fora MESMO com a
@@ -4069,6 +4615,10 @@ int ajustes_teste_op_nota_ep(void) { return AJ_NT_EP; }
 // opcao valia so enquanto o app estivesse aberto, e voltar depois mostrava tudo
 // no padrao — o que faz a tela inteira parecer decorativa.
 static char dirAjustes[512];
+// v2.28: quantas chaves antigas (portugues) este arquivo trouxe. Uma linha no
+// log por arquivo, e o arquivo e regravado em ingles.
+static int chavesAntigas;
+static int perfilAntigas;
 static int memoriaEscolhida;   // so a confirmacao da opcao marca uma escolha explicita
 
 
@@ -4689,7 +5239,7 @@ static void spRecolher(void) {
     else spResultado = selospacote_adicionar(spCorpo, spUrl);
     free(spCorpo); spCorpo = NULL;
     atomic_store_explicit(&spEstado, 2, memory_order_release);
-    if (spResultado == SELOS_OK) printf("[selos] pacote adicionado: %s\n", rede_url_publica(spUrl, (char[160]){0}, 160));
+    if (spResultado == SELOS_OK) printf("[selos] package adicionado: %s\n", rede_url_publica(spUrl, (char[160]){0}, 160));
     fflush(stdout);
   }
   spEspelhar();
@@ -4721,7 +5271,7 @@ static void memoriaMigrar(void) {
   if (m) { free(m); return; }
   if (!memoriaEscolhida && valor[AJ_TEX_MB] == 0) {
     valor[AJ_TEX_MB] = 4;   // TEX_MB_DE[4] = 300
-    printf("[ajustes] memoria para imagens -> 300 MB (migracao unica da 2.0.5)\n");
+    printf("[ajustes] memory to images -> 300 MB (migration single of the 2.0.5)\n");
   }
   if (gravar()) dados_gravar("memoriaimagens-205.txt", "1\n");
 }
@@ -4733,7 +5283,7 @@ static void efeitos720Migrar(int legado) {
   if (m) { free(m); return; }
   if (legado && performanceAutoVersao < 1 && valor[AJ_RESOLUCAO] == RES_720 && valor[AJ_GPU_EFEITOS] == 0) {
     valor[AJ_GPU_EFEITOS] = 3;
-    printf("[ajustes] efeitos em 720p -> Minimos (migracao unica da 2.0.5)\n");
+    printf("[ajustes] efeitos in 720p -> Minimos (migration single of the 2.0.5)\n");
   }
   if (!legado || gravar()) dados_gravar("efeitos720-205.txt", "1\n");
 }
@@ -4837,10 +5387,18 @@ void ajustes_dir(const char *dir) {
   // "Da conta". Quem salvava era a SEGUNDA leitura de main.c — e a migracao do
   // Tizen logo abaixo grava no meio da primeira, levando o padrao ao disco.
   rotulosDeIdioma();
-  snprintf(caminho, sizeof caminho, "%s/ajustes.txt", dirAjustes);
+  snprintf(caminho, sizeof caminho, "%s/settings.txt", dirAjustes);
   notaFontes[0] = -1;
   valor[AJ_NT_ORDEM] = 0;
   f = fopen(caminho, "r");
+  // v2.28: o arquivo desta versao se chama settings.txt. Quem vem de versao
+  // anterior (ou de um build que gravou ajustes.txt) ainda e lido aqui.
+  if (!f) {
+    snprintf(caminho, sizeof caminho, "%s/ajustes.txt", dirAjustes);
+    f = fopen(caminho, "r");
+    if (f) printf("[settings] settings.txt missing: read legacy ajustes.txt\n");
+  }
+  chavesAntigas = 0;
   if (!f) {
     efeitos720Migrar(0);
     // Nunca gravou nada: o idioma nasce em INGLES (v2.12; antes era automatico).
@@ -4952,7 +5510,8 @@ void ajustes_dir(const char *dir) {
     // Outline is aesthetic: migrate its removed Automatic value to On.
     if (!strcmp(chave, "vidroContornoLocal") && v == 2) v = 0;
     for (i = 0; i < AJ_N; i++) {
-      if (!CHAVE[i] || strcmp(CHAVE[i], chave)) continue;
+      if (!chaveIgual(i, chave)) continue;
+      if (strcmp(CHAVE[i], chave)) chavesAntigas++;
       if (OPCOES[i].tipo == OP_LEITURA || OPCOES[i].tipo == OP_ACAO) continue;
       // Valor fora da faixa (arquivo de outra versao, ou editado a mao) cai no
       // padrao em vez de indexar fora do vetor.
@@ -4987,7 +5546,7 @@ void ajustes_dir(const char *dir) {
   if (!viuMedidor && medidorAntigo >= 0) valor[AJ_MEDIDOR] = medidorAntigo == 0 ? 3 : 0;
   if (!viuRes && resAntiga >= 0) {
     valor[AJ_RESOLUCAO] = res_migrar(resAntiga);
-    printf("[ajustes] resolucao da interface: resolucao_ui %d -> resolucaoUi %d\n", resAntiga, valor[AJ_RESOLUCAO]);
+    printf("[ajustes] resolution of the interface: resolution_ui %d -> resolucaoUi %d\n", resAntiga, valor[AJ_RESOLUCAO]);
   }
   if (!viuEspera && prazoAntigo >= 0) {
     static const int DE_PARA[4] = { 1, 2, 3, 6 };   // 3 s, 5 s, 8 s, Todos
@@ -5004,7 +5563,7 @@ void ajustes_dir(const char *dir) {
 #endif
   if (!viuFoco && focoAntigo >= 0) {
     valor[AJ_FOCO_TRAILER] = focoTrailerMigrar(focoAntigo);
-    printf("[ajustes] trailer do cartaz em foco: focusedPosterBackdropTrailerEnabled %d -> trailerCartazModo %d\n",
+    printf("[ajustes] trailer of the poster in foco: focusedPosterBackdropTrailerEnabled %d -> trailerCartazModo %d\n",
            focoAntigo, valor[AJ_FOCO_TRAILER]);
   }
   // Escolha manual: "idioma" gravado e SEM a marca de automatico (arquivo de
@@ -5028,12 +5587,19 @@ void ajustes_dir(const char *dir) {
     valor[AJ_DET_TRAILER_SOM] = 1;
     if (!lig(AJ_HERO_TRAILER_SOM)) {
       valor[AJ_HERO_TRAILER_SOM] = 0;
-      printf("[ajustes] som do trailer: trailerDetalheSomLocal ligado -> Som do trailer ligado\n");
+      printf("[ajustes] sound of the trailer: trailerDetalheSomLocal on -> Sound of the trailer on\n");
     }
     gravar();
   }
   }
   fclose(f);
+  // v2.28: o arquivo de chaves em portugues vira ingles uma vez. Se a gravacao
+  // falhar, o arquivo antigo fica como esta e o leitor continua aceitando as
+  // chaves antigas — nenhum ajuste se perde.
+  if (chavesAntigas > 0) {
+    printf("[settings] settings.txt: %d keys renamed to English\n", chavesAntigas);
+    if (!gravar()) printf("[settings] settings.txt: could not rewrite the file; old keys still load\n");
+  }
   efeitos720Migrar(1);
   if (escalaVersao < 1) gravar();
   // "DINAMICA ESTILIZADA" SAIU (03/10/2026): a base tingida virou o Fundo
@@ -5042,7 +5608,7 @@ void ajustes_dir(const char *dir) {
   if (valor[AJ_TEMA] == AJ_TEMA_ESTILIZADA) {
     valor[AJ_TEMA] = AJ_TEMA_DINAMICA;
     valor[AJ_FUNDO] = FUNDO_FROST;
-    printf("[ajustes] tema estilizado -> Da arte + Fundo Frost\n");
+    printf("[ajustes] tema estilizado -> of the art + Background Frost\n");
     gravar();
   }
   // MIGRACAO UNICA (2.0.2, owner): everyone goes to Automatic once, 4K stored
@@ -5091,7 +5657,7 @@ void ajustes_dir(const char *dir) {
       free(resp);
       if (!disseNao && valor[AJ_ENVIO_AUTO] != 0) {
         valor[AJ_ENVIO_AUTO] = 0;
-        printf("[ajustes] envio automatico religado (migracao unica do #149)\n");
+        printf("[ajustes] upload automatic religado (migration single of the #149)\n");
         fflush(stdout);
       }
       m = fopen(marca, "w");
@@ -5124,7 +5690,7 @@ void ajustes_dir(const char *dir) {
     else {
       if (valor[AJ_TAMANHO_AJUSTES] == 1) {
         valor[AJ_TAMANHO_AJUSTES] = 0;
-        printf("[ajustes] tamanho dos ajustes 90%% -> 80%% (migracao unica da 2.0.3)\n");
+        printf("[ajustes] size of the settings 90%% -> 80%% (migration single of the 2.0.3)\n");
       }
       dados_gravar("ajustesescala-203.txt", "1\n");
       gravar();
@@ -5137,7 +5703,7 @@ void ajustes_dir(const char *dir) {
     else {
       if (valor[AJ_TAMANHO_AJUSTES] == 0) {
         valor[AJ_TAMANHO_AJUSTES] = 2;
-        printf("[ajustes] tamanho dos ajustes 80%% -> 100%% (migracao unica da 2.0.5)\n");
+        printf("[ajustes] size of the settings 80%% -> 100%% (migration single of the 2.0.5)\n");
       }
       dados_gravar("ajustesescala-205.txt", "1\n");
       gravar();
@@ -5151,7 +5717,7 @@ void ajustes_dir(const char *dir) {
     if (m) free(m);
     else {
       if (valor[AJ_PS_FUNDO] != 0)
-        printf("[ajustes] fundo da escolha de perfil -> Filmes (migracao unica da 2.0)\n");
+        printf("[ajustes] background of the choice of profile -> Movies (migration single of the 2.0)\n");
       valor[AJ_PS_FUNDO] = 0;
       dados_gravar("perfilfundo-20.txt", "1\n");
       gravar();
@@ -5164,7 +5730,7 @@ void ajustes_dir(const char *dir) {
   { char *m = dados_ler("aparencia-20.txt");
     if (m) free(m);
     else {
-      printf("[ajustes] aparencia -> Da arte + Cor da logo + Frost, sem vidro (migracao unica da 2.0)\n");
+      printf("[ajustes] aparencia -> of the art + Color of the logo + Frost, without glass (migration single of the 2.0)\n");
       valor[AJ_TEMA] = AJ_TEMA_DINAMICA;
       valor[AJ_COR_LOGO] = 0;        // V_LIGA: 0 = Ligado
       valor[AJ_FUNDO] = FUNDO_FROST;
@@ -5179,7 +5745,7 @@ void ajustes_dir(const char *dir) {
   { char *m = dados_ler("profundidade-205.txt");
     if (m) free(m);
     else {
-      printf("[ajustes] profundidade -> reflexo do foco ligado, 100%% (migracao unica da 2.0.5)\n");
+      printf("[ajustes] profundidade -> reflexo of the foco on, 100%% (migration single of the 2.0.5)\n");
       valor[AJ_PROF] = 0;            // V_LIGA: 0 = Ligado
       valor[AJ_PROF_BRILHO] = 100;
       dados_gravar("profundidade-205.txt", "1\n");
@@ -5195,7 +5761,7 @@ void ajustes_dir(const char *dir) {
     else {
       if (performanceAutoVersao < 1 && valor[AJ_AMPLIAR_UI] == 0) {
         valor[AJ_AMPLIAR_UI] = 1;
-        printf("[ajustes] ampliar interface -> App (4K) by default (migracao unica da 2.0.6)\n");
+        printf("[ajustes] ampliar interface -> App (4K) by default (migration single of the 2.0.6)\n");
       }
       dados_gravar("ampliarUi-206.txt", "1\n");
       gravar();
@@ -5224,7 +5790,7 @@ void ajustes_dir(const char *dir) {
       for (k = 0; k < 3; k++)
         if (viuLingua[k] && valor[L[k]] > LING_OPC_ORIGINAL) { valor[L[k]] -= 3; mexeu = 1; }
       if (mexeu)
-        printf("[ajustes] idiomas 31+ -> -3 (migracao unica da 2.0.6, #429)\n");
+        printf("[ajustes] languages 31+ -> -3 (migration single of the 2.0.6, #429)\n");
       dados_gravar("idiomas-206.txt", "1\n");
       if (mexeu) gravar();
     } }
@@ -5265,8 +5831,8 @@ static int gravar(void) {
   // proximo arranque nao herda o visual do perfil que estava sendo editado.
   memcpy(vv, valor, sizeof vv);
   if (edPerfil) for (i = 0; i < AJ_N; i++) if (dePerfil(i)) vv[i] = edSalvo[i];
-  snprintf(caminho, sizeof caminho, "%s/ajustes.txt", dirAjustes);
-  snprintf(tmp, sizeof tmp, "%s/ajustes.tmp", dirAjustes);
+  snprintf(caminho, sizeof caminho, "%s/settings.txt", dirAjustes);
+  snprintf(tmp, sizeof tmp, "%s/settings.tmp", dirAjustes);
   f = fopen(tmp, "w");
   if (!f) return 0;
   for (i = 0; i < AJ_N; i++) {
@@ -5437,7 +6003,7 @@ static void pstDefinir(int op, const char *texto) {
   }
   pstSalvar();
   pstAplicar();
-  printf("[poster] modelo salvo (n=%zu)\n", nTexto);
+  printf("[poster] modelo saved (n=%zu)\n", nTexto);
   fflush(stdout);
   return;
 recusado:
@@ -5446,7 +6012,7 @@ recusado:
     char url[96];
     // Sem esquema pode ser a chave nua: rede_url_publica a devolveria inteira.
     const char *publica = (!strncmp(b, "http://", 7) || !strncmp(b, "https://", 8)) ? b : "";
-    printf("[poster] modelo recusado: %s (n=%zu) %s\n", motivos[pstAviso], nTexto,
+    printf("[poster] modelo refused: %s (n=%zu) %s\n", motivos[pstAviso], nTexto,
            posterprov_redigir(publica, url, sizeof url));
     fflush(stdout); }
   uxNotificar(pstTexto(AJ_POSTER_TESTAR));
@@ -5649,7 +6215,7 @@ static void idiomaResolver(int notificar) {
   if (!mudou && fonte == idiomaUltimaFonte) return;   // nada novo: sem linha repetida
   idiomaUltimaFonte = fonte;
   idiomaFonteGravada = fonte;
-  printf("[idioma] automatico: %s (fonte: %s)\n", idiomaauto_codigo(novo),
+  printf("[idioma] automatic: %s (source: %s)\n", idiomaauto_codigo(novo),
          idiomaauto_fonte_nome(fonte));
   fflush(stdout);
   if (!mudou) { gravar(); return; }           // so a fonte mudou: fica gravada
@@ -5744,7 +6310,7 @@ static void sistemaRecolher(void) {
   sistemaPronto = 0;
   snprintf(sistemaLoc, sizeof sistemaLoc, "%s", sistemaBruto);
   sistemaPendente = 0;
-  printf("[idioma] locale da TV: \"%s\"\n", sistemaLoc);
+  printf("[idioma] locale of the TV: \"%s\"\n", sistemaLoc);
   fflush(stdout);
   idiomaResolver(1);
 }
@@ -5777,13 +6343,13 @@ void ajustes_idioma_auto_iniciar(void (*aoMudar)(const char *codigo, int fonte, 
   if (valor[AJ_IDIOMA] == 0) {
     sistemaConsultar();
     if (sistemaLoc[0]) {
-      printf("[idioma] locale da TV: \"%s\"\n", sistemaLoc);
+      printf("[idioma] locale of the TV: \"%s\"\n", sistemaLoc);
       fflush(stdout);
     }
     if (idiomaFonteGravada == IDA_TMDB || idiomaFonteGravada == IDA_LEGENDA) {
       // Veio da conta na ultima vez: fica assim ate o blob chegar.
       idiomaUltimaFonte = idiomaFonteGravada;
-      printf("[idioma] automatico: %s (fonte: %s)\n", idiomaauto_codigo(idiomaEfetivo),
+      printf("[idioma] automatic: %s (source: %s)\n", idiomaauto_codigo(idiomaEfetivo),
              idiomaauto_fonte_nome(idiomaFonteGravada));
       fflush(stdout);
     } else idiomaResolver(0);
@@ -5827,7 +6393,7 @@ void ajustes_tmdb_idioma_relatar(const char *blob) {
   int v = valor[AJ_TMDB_IDIOMA];
   if (!blob) return;
   textoCruDoBlob(blob, blob + strlen(blob), "tmdb_language", conta, sizeof conta);
-  printf("[tmdb] idioma dos metadados: %s (ajuste desta TV: %s); conta: tmdb_language=\"%s\"\n",
+  printf("[tmdb] language of the metadata: %s (setting of this TV: %s); account: TMDB_language=\"%s\"\n",
          ajustes_tmdb_idioma(),
          v <= 0 || v >= (int)(sizeof W_TMDB_LING / sizeof *W_TMDB_LING) - 1
            ? "da interface" : W_TMDB_LING[v],
@@ -5869,7 +6435,7 @@ static void idiomasDoBlob(const char *json, const char *fim) {
   }
   // A CONTA e o que VALE separados (#378): antes so saia o em vigor, que com
   // escolha local nesta TV nao dizia nada sobre a conta.
-  printf("[ajustes] idiomas da conta: legenda=\"%s\" legenda2=\"%s\" audio=\"%s\" audio2=\"%s\"; "
+  printf("[ajustes] languages of the account: subtitle=\"%s\" subtitle2=\"%s\" audio=\"%s\" audio2=\"%s\"; "
          "em vigor: legenda=\"%s\" audio=\"%s\" audio2=\"%s\"\n",
          ling_conta_legenda_valor(), ling_conta_legenda2_valor(), ling_conta_audio_valor(),
          ling_conta_audio2_valor(), ling_legenda(), ling_audio(), ling_audio2());
@@ -5975,7 +6541,7 @@ int ajustes_aplicar_blob(const char *json) {
         // Valor que este app nao conhece (versao nova do web, opcao nova).
         // Manter o que esta e a resposta certa: escolher um padrao aqui
         // inventaria uma preferencia que a pessoa nunca marcou.
-        printf("[ajustes] %s=\"%s\" nao reconhecido; mantido\n", CHAVE[i], texto);
+        printf("[ajustes] %s=\"%s\" not reconhecido; kept\n", CHAVE[i], texto);
         continue;
       }
     } else if ((bruto[0] >= '0' && bruto[0] <= '9') || bruto[0] == '-' || bruto[0] == '.') {
@@ -5991,7 +6557,7 @@ int ajustes_aplicar_blob(const char *json) {
     // a pessoa fez aqui pela que ela fez no celular. Com um tema FIXO aqui, a
     // conta continua mandando como sempre mandou.
     if (i == AJ_TEMA && temaLocal()) {
-      printf("[ajustes] selected_theme da conta mantido na conta: tema desta TV e local\n");
+      printf("[ajustes] selected_theme of the account kept in the account: tema of this TV and local\n");
       continue;
     }
     novo = limita(i, novo);
@@ -6003,7 +6569,7 @@ int ajustes_aplicar_blob(const char *json) {
   // opostas — o blob nao foi aplicado, ou foi aplicado e ja estava tudo igual —
   // e sem o numero nao da para saber qual. Foi exatamente a duvida que sobrou
   // na primeira verificacao na TV.
-  printf("[ajustes] blob da conta: %d chave(s) reconhecida(s), %d mudou(aram)\n",
+  printf("[ajustes] blob of the account: %d key(s) reconhecida(s), %d changed(aram)\n",
          reconhecidas, mudou);
   mudou += ajustesExtrasAplicar(original, web);
   free(web);
@@ -6126,6 +6692,7 @@ static int somenteDesteAparelho(int op) {
     case AJ_DESCANSO_ESTILO: case AJ_DESCANSO_FONTE: /* tela de descanso: desta TV */
     case AJ_ENQUETES:       /* o web nao tem a ilha; a conta guarda o opt-out por outro caminho (enquete.c) */
     case AJ_RELOGIO: case AJ_RELOGIO_POS: case AJ_SAIDA_PLAYER: /* o web nao tem a ilha */
+    case AJ_BATERIA:        /* a bateria do pad e desta TV */
     case AJ_RELOGIO_12H:    /* formato da hora: desta TV */
     case AJ_PLR_CLASSIF:    /* o web nao tem esta escolha */
     case AJ_CW_RETIDO_TAMBEM: /* o web nao tem a ilha */
@@ -6316,6 +6883,7 @@ static int perfilGravarVetor(int perfil, const int *v) {
 static int perfilLerVetor(int perfil, int *v, char *tem) {
   char nome[32], *t, *l;
   memset(tem, 0, AJ_N);
+  perfilAntigas = 0;
   if (perfil <= 0) return 0;
   nomePerfil(nome, sizeof nome, perfil);
   t = dados_ler(nome);
@@ -6329,7 +6897,8 @@ static int perfilLerVetor(int perfil, int *v, char *tem) {
       focoAntigo = x;
     else if (sscanf(l, "%63s %d", chave, &x) == 2)
       for (i = 0; i < AJ_N; i++) {
-        if (!dePerfil(i) || strcmp(CHAVE[i], chave)) continue;
+        if (!dePerfil(i) || !chaveIgual(i, chave)) continue;
+        if (strcmp(CHAVE[i], chave)) perfilAntigas++;
         if (i == AJ_COLECAO_EXIBICAO && (x < VT_LAY_AUTO || x >= VT_LAY_N)) x = VT_LAY_AUTO;
         v[i] = limita(i, x);
         tem[i] = 1;
@@ -6342,6 +6911,14 @@ static int perfilLerVetor(int perfil, int *v, char *tem) {
     tem[AJ_FOCO_TRAILER] = 1;
   }
   free(t);
+  if (perfilAntigas > 0) {
+    int todo[AJ_N], k;
+    printf("[settings] %s: %d keys renamed to English\n", nome, perfilAntigas);
+    memcpy(todo, valor, sizeof todo);
+    for (k = 0; k < AJ_N; k++) if (tem[k]) todo[k] = v[k];
+    if (!perfilGravarVetor(perfil, todo))
+      printf("[settings] %s: could not rewrite the file; old keys still load\n", nome);
+  }
   return 1;
 }
 
@@ -6380,7 +6957,7 @@ int ajustes_perfil_restaurar(int perfil) {
     gfx_escala_ui_definir(ajustes_tamanho_ui());
     gfx_escala_txt_definir(ajustes_escala_texto());
   }
-  printf("[ajustes] ajustes do perfil %d restaurados desta TV (%d mudaram)\n",
+  printf("[ajustes] settings of the profile %d restaurados of this TV (%d mudaram)\n",
          perfil, mudou);
   fflush(stdout);
   return existe;
@@ -6464,7 +7041,7 @@ int ajustes_migrar_escopo_para(const int *perfis, int n, int ativo) {
     gravados++;
   }
   if (!gravados || !dados_gravar("ajustes-escopo.txt", "2\n")) return 0;
-  printf("[ajustes] migracao 2.1: %d perfil(is) partem dos ajustes desta TV\n", n);
+  printf("[ajustes] migration 2.1: %d profile(is) partem of the settings of this TV\n", n);
   fflush(stdout);
   return 1;
 }
@@ -6516,7 +7093,7 @@ static int levarParaPerfil(const int *src, const char *tem, int destino) {
   if (ativo) aplicarVetorAtivo(dst, NULL);
   else if (!perfilGravarVetor(destino, dst)) return -1;
   if (mudouConta) sync_marcar_ajustes_pendentes_perfil(destino);
-  printf("[ajustes] ajustes levados ao perfil %d: %d mudaram (%d da conta, pendentes)\n", destino, mudou, mudouConta);
+  printf("[ajustes] settings levados to the profile %d: %d mudaram (%d of the account, pending)\n", destino, mudou, mudouConta);
   fflush(stdout);
   return mudou;
 }
@@ -6549,7 +7126,7 @@ int ajustes_edicao_iniciar(int perfil) {
   edPerfil = perfil;
   for (i = 0; i < AJ_N; i++) if (dePerfil(i)) valor[i] = v[i];
   reaplicarEfeitosPerfil();
-  printf("[ajustes] editando os ajustes do perfil %d (ativo: %d)\n", perfil, perfis_ativo());
+  printf("[ajustes] editando the settings of the profile %d (active: %d)\n", perfil, perfis_ativo());
   fflush(stdout);
   return 1;
 }
@@ -6562,7 +7139,7 @@ void ajustes_edicao_encerrar(void) {
   for (i = 0; i < AJ_N; i++) if (dePerfil(i)) valor[i] = edSalvo[i];
   gravar();
   reaplicarEfeitosPerfil();
-  printf("[ajustes] edicao do perfil %d encerrada\n", alvo);
+  printf("[ajustes] edicao of the profile %d encerrada\n", alvo);
   fflush(stdout);
 }
 
@@ -6715,7 +7292,7 @@ static int ajustesMesclarWeb(const char *base, char **saida) {
           indiceTmdbLing(conta) == valor[i]) continue;
     }
     if (!textoDoValor(i, vi, vf, troca[n].texto, sizeof troca[n].texto)) {
-      printf("[ajustes] %s nao tem forma para subir; mantido como esta na conta\n",
+      printf("[ajustes] %s not has forma to subir; kept the this in the account\n",
              CHAVE[i]);
       continue;
     }
@@ -6756,7 +7333,7 @@ static int ajustesMesclarWeb(const char *base, char **saida) {
   { char *mais = NULL;
     int m = fonteregra_mesclar(out, &mais);
     if (m > 0 && mais) { free(out); *saida = mais; n += m; } }
-  printf("[ajustes] %d ajuste(s) desta TV entram no blob da conta\n", n);
+  printf("[ajustes] %d setting(s) of this TV entram in the blob of the account\n", n);
   return n;
 }
 
@@ -6841,12 +7418,12 @@ static void conferirTela(void) {
       vezes[TELA[i].op]++;
   for (i = 0; i < AJ_N; i++)
     if (vezes[i] != 1 && !(vezes[i] == 0 && foraDestaPlataforma(i)))
-      printf("[ajustes] opcao %d (\"%s\") aparece %d vez(es) em TELA\n",
+      printf("[ajustes] opcao %d (\"%s\") aparece %d time(es) in Screen\n",
              i, OPCOES[i].rotulo, vezes[i]);
   if (TELA[0].tipo != IT_SEC)
-    printf("[ajustes] TELA nao comeca por uma categoria\n");
+    printf("[ajustes] Screen not starts by one categoria\n");
   if (nSecoes != (int)(sizeof SECAO_AJUDA / sizeof *SECAO_AJUDA))
-    printf("[ajustes] %d categorias e %d frases de ajuda\n", nSecoes,
+    printf("[ajustes] %d categories and %d help sentences\n", nSecoes,
            (int)(sizeof SECAO_AJUDA / sizeof *SECAO_AJUDA));
   fflush(stdout);
 }
@@ -6873,7 +7450,7 @@ static void conferirPadroes(void) {
     const Opcao *o = &OPCOES[i];
     int n = nValores(i);
     if (o->tipo == OP_ESCOLHA && n > 0 && (valor[i] < 0 || valor[i] >= n)) {
-      printf("[ajustes] padrao fora da lista em %d (\"%s\"): %d de %d valores"
+      printf("[ajustes] default outside of the list in %d (\"%s\"): %d of %d valores"
              " — vetor `valor[]` desalinhado; usando o primeiro\n",
              i, o->rotulo, valor[i], n);
       valor[i] = 0;
@@ -7455,6 +8032,7 @@ static const char *textoLeitura(int op) {
   // mostrava "100.1 MB em 119..." na coluna do valor (foto do dono, 16/09).
   // Nem "Abrir": o chevron "›" da linha ja diz que o OK leva a algum lugar, e
   // a palavra repetida em toda acao so empurrava o rotulo para o corte.
+  if (op == AJ_PREFS_EXPORTAR || op == AJ_PREFS_IMPORTAR) return prefsMsg;
   if (OPCOES[op].tipo == OP_ACAO) return "";
   return "";
 }
@@ -8096,6 +8674,7 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_BUSCA_ORIGEM: return "Ligado (padrão): cada grupo de resultados diz de qual fonte veio, como de AIOMetadata. Desligado: só o nome do grupo. Com uma única fonte de busca ativa, a fonte nunca aparece.";
     case AJ_ENQUETES: return "Ligado, o Nuvio pode convidar você a votar numa enquete curta na ilha do relógio. Desligado, nenhuma aparece. A escolha fica na sua conta.";
     case AJ_RELOGIO: return "Desligado, a pílula do relógio não fica na tela em repouso. Os avisos continuam saindo dela: ela aparece só para o aviso e some depois.";
+    case AJ_BATERIA: return "Ligado, a ilha mostra a bateria do controle Bluetooth ao lado do relógio: o ícone, a porcentagem e o nome do controle. Fica vermelho abaixo de 20%. O controle pode estar sob o Steam Input; o aparelho Bluetooth continua na lista. Some quando nenhum controle está ligado. A leitura roda em segundo plano e não segura a Home.";
     case AJ_SAIDA_PLAYER: return "Ao sair de um filme ou episódio no meio. Home: o vídeo encolhe até a pílula do relógio, que fica com o título para você retomar (CH+). Página do título: volta para onde você estava. Só vale com o relógio na tela; terminar o título segue para o próximo episódio como sempre.";
     case AJ_TAM_MAX: return "Na escolha automática, fontes maiores que este tamanho ficam para o fim da fila. Serve para quem tem franquia de internet limitada. Só vale para arquivos com tamanho conhecido; se só houver fontes fora da faixa, a melhor delas ainda toca.";
     case AJ_FONTE_ESCOPO: return "De onde o automático pode tocar: todas as fontes, só os add-ons instalados ou só os plugins ligados. Fica no seu perfil.";
@@ -8164,6 +8743,9 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_LIMPAR_CACHE: return "Remove arquivos temporários. Mantém perfis, contas, progresso e addons.";
     case AJ_ESPACO: return "Uso atual de memória pelo cache de imagens, não espaço ocupado no armazenamento da TV.";
     case AJ_TEX_MB: return "Quanta memória o cache de imagens pode usar. Automático escolhe pela RAM da TV. Um valor acima do que esta TV suporta é reduzido ao máximo dela — o painel ao lado mostra o teto em vigor.";
+    case AJ_BUFFER_ALVO: return "Quanto video o app mantem baixado a frente do ponto que esta tocando. 90 segundos e o valor escolhido; abaixo disso o download acelera para reencher, acima ele fica mais leve na rede.";
+    case AJ_PREFS_EXPORTAR: return "Grava um arquivo com os ajustes desta TV: fileiras e tamanho, player, volume, aspecto, cache, idioma, controle e navegacao, legenda e audio. Nao inclui addons, conta, login, Simkl, Discord nem historico, e nenhuma chave ou senha entra no arquivo.";
+    case AJ_PREFS_IMPORTAR: return "Le o arquivo nuvio-preferences.json da pasta do app, confere o formato e, depois de um segundo OK, restaura os ajustes e abre o app de novo com eles.";
     case AJ_VERSAO_I: return "Versão do aplicativo. Esta informação não pode ser alterada.";
     case AJ_ATUALIZAR:
       return atualizacao_nova()[0]
@@ -8482,7 +9064,7 @@ static void fileirasReagir(void) {
     // quem esta so na fila (fil_escolhida devolve a posicao mesmo alem dele).
     { int esc = fil_escolhida(fil_chave(i));
       if (esc >= 0 && esc < teto && fil_linha_vista(i) && !fil_linha_na_home(i)) {
-      printf("[ajustes] %d dentro do limite sem dados: ciclo de rede ao sair\n", i);
+      printf("[ajustes] %d inside of the limit without data: cycle of network to the exit\n", i);
       fflush(stdout);
       fileirasBusca = 1;
       return;
@@ -9710,6 +10292,16 @@ static int definirValorDireto(int op, int novo) {
     valor[op] = fil_limite_gravado();
     fil_confirmar_limite();
   }
+  // v2.22: A HOME MUDA NA HORA. O limite de fileiras e os itens por fileira
+  // remontam as fileiras (a principal e as de categoria) com o valor gravado,
+  // sem esperar reinicio, e o foco volta para um item que existe.
+  if (op == AJ_FIL_LIMITE || op == AJ_ITENS_FILEIRA) {
+    desc_remontar_fileiras();
+    home_focar_titulo(0);
+    printf("[ajustes] home remontada: limit=%d items by row=%d\n",
+           fil_limite(), ajustes_itens_fileira());
+    fflush(stdout);
+  }
   if (op == AJ_LEG_LINGUA || op == AJ_LEG_LINGUA2 || op == AJ_AUD_LINGUA || op == AJ_AUD_LINGUA2) aplicarIdioma(op);
   if (op == AJ_IDIOMA) { idiomaEscolhido(); desc_repetir(); }
   if (op == AJ_TAMANHO_UI) gfx_escala_ui_definir(ajustes_tamanho_ui());
@@ -9735,7 +10327,7 @@ static int definirValorDireto(int op, int novo) {
   // Picking 4K again = try again: forget that this TV did not hold it.
   if (op == AJ_RESOLUCAO && novo == RES_4K) {
     char *m = dados_ler(RES_ARQ_RECUO);
-    if (m) { free(m); dados_apagar(RES_ARQ_RECUO); printf("[4k] 4K escolhido de novo: tenta outra vez no proximo arranque\n"); }
+    if (m) { free(m); dados_apagar(RES_ARQ_RECUO); printf("[4k] 4K chosen of new: tries other time in the next startup\n"); }
   }
   // Back to Automatic = measure again at the next launch.
   if (op == AJ_RESOLUCAO && novo == RES_AUTO) dados_apagar(RES_ARQ_AUTO);
@@ -9852,6 +10444,39 @@ static void eventoTela(const SDL_Event *e) {
       // "Mais opcoes": abre (ou fecha) no lugar; o foco fica na linha e o
       // Baixo entra nas avancadas.
       if (TELA[focoItem].tipo == IT_MAIS) maisAberto[secAtual] = !maisAberto[secAtual];
+      return;
+    }
+    // v2.26: PREFERENCIAS DESTA TV. Exportar grava nuvio-preferences.json na
+    // pasta de dados e a coluna do valor mostra o caminho. Importar pede DOIS
+    // OKs (o segundo aplica), para nunca sobrescrever por engano.
+    if (focoOp == AJ_PREFS_EXPORTAR) {
+      char caminho[600];
+      if (prefs_exportar(caminho, sizeof caminho))
+        snprintf(prefsMsg, sizeof prefsMsg, i18n("Salvo em %s"), caminho);
+      else snprintf(prefsMsg, sizeof prefsMsg, "%s", i18n("Não foi possível salvar"));
+      printf("[prefs] export: %s\n", prefsMsg);
+      fflush(stdout);
+      return;
+    }
+    if (focoOp == AJ_PREFS_IMPORTAR) {
+      char caminho[600];
+      const char *f = prefs_arquivo();
+      if (access(f, F_OK) != 0) {
+        snprintf(prefsMsg, sizeof prefsMsg, "%s", i18n("Nenhum arquivo de preferências na pasta do app"));
+        return;
+      }
+      if (!prefsConfirmado) {
+        prefsConfirmado = 1;
+        snprintf(prefsMsg, sizeof prefsMsg, "%s", i18n("OK de novo substitui os ajustes desta TV"));
+        return;
+      }
+      prefsConfirmado = 0;
+      snprintf(caminho, sizeof caminho, "%s", f);
+      if (!prefs_importar(caminho)) {
+        snprintf(prefsMsg, sizeof prefsMsg, "%s", i18n("O arquivo não é válido"));
+        printf("[prefs] import refused: %s\n", caminho);
+        fflush(stdout);
+      }
       return;
     }
     if (OPCOES[focoOp].tipo != OP_ACAO) { uxAbrirEditor(focoOp); return; }
@@ -10830,6 +11455,7 @@ static AjPreview familiaPreviaOpcao(int op) {
     case AJ_FONTE_ESCOPO: case AJ_FONTE_ADDONS_PERM: case AJ_FONTE_PLUGINS_PERM: case AJ_FONTE_OUTROS:
     case AJ_FONTE_REGEX: case AJ_FONTE_REGEX_PADRAO: case AJ_FONTE_REGEX_MODELO:
     case AJ_FONTE_ORDEM: case AJ_FONTE_ORDEM_USO:
+    case AJ_BUFFER_ALVO:
       return AJPV_REPRO;
     case AJ_HOME_LAYOUT:
     case AJ_PALCO_FUNDO:
@@ -10881,6 +11507,7 @@ static AjPreview familiaPreviaOpcao(int op) {
     case AJ_SALVOS_DEST: case AJ_TRAKT: case AJ_SIMKL: case AJ_DISCORD: case AJ_HIST_CONTA: case AJ_SOCIAL:
       return AJPV_RASTREIO;
     case AJ_VERSAO_I: case AJ_ATUALIZAR: case AJ_ENVIAR_LOG: case AJ_GUIA: case AJ_NOVIDADES20: case AJ_DICASCONTROLE: case AJ_APOIAR:
+    case AJ_PREFS_EXPORTAR: case AJ_PREFS_IMPORTAR:
     case AJ_ENVIO_AUTO: case AJ_VER_REGISTRO: case AJ_LOG_REDE:
 #ifdef NV_ANDROID
     case AJ_BAIXAR_REGISTRO:
@@ -11125,7 +11752,7 @@ void ajustes_teste_ux_captura(int cenario) {
 // capturas nao conhecem o enum, que mora aqui. -1 se nao existe.
 int ajustes_teste_op_por_chave(const char *chave) {
   int i;
-  for (i = 0; i < AJ_N; i++) if (CHAVE[i] && !strcmp(CHAVE[i], chave)) return i;
+  for (i = 0; i < AJ_N; i++) if (chaveIgual(i, chave)) return i;
   return -1;
 }
 int ajustes_teste_op_atualizar(void) { return AJ_ATUALIZAR; }
@@ -11381,7 +12008,7 @@ int ajustes_rapido_op(const char *chave) {
   if (!chave || !chave[0]) return -1;
   if (!strcmp(chave, "corDestaque")) return AJ_RAPIDO_COR;
   for (i = 0; i < AJ_N; i++)
-    if (CHAVE[i] && CHAVE[i][0] != '-' && !strcmp(CHAVE[i], chave)) { op = i; break; }
+    if (CHAVE[i] && CHAVE[i][0] != '-' && chaveIgual(i, chave)) { op = i; break; }
   if (op < 0 || !ajOpcaoDisponivel(op) || OPCOES[op].tipo != OP_ESCOLHA) return -1;
   if (op == AJ_FIL_LIMITE || op == AJ_ITENS_FILEIRA) return -1;
   n = nValores(op);

@@ -122,7 +122,7 @@ static void esperar429(int segundos) {
     unsigned teto = restante > 0 ? (unsigned)restante * 1000u : 1u;
     if (esperaMs > teto) esperaMs = teto;
   }
-  printf("[trakt] HTTP 429; espera %u ms\n", esperaMs);
+  printf("[trakt] HTTP 429; waits %u ms\n", esperaMs);
   fflush(stdout);
 }
 
@@ -183,10 +183,10 @@ static void migrarUm(const char *legado, const char *novo) {
   if (ja) {
     free(ja);
     dados_apagar(legado);
-    printf("[trakt] %s antigo descartado: o perfil 1 ja tem %s\n", legado, alvo);
+    printf("[trakt] %s old dropped: the profile 1 already has %s\n", legado, alvo);
   } else if (dados_gravar(alvo, b)) {
     dados_apagar(legado);
-    printf("[trakt] %s migrado para %s (so o perfil 1)\n", legado, alvo);
+    printf("[trakt] %s migrado to %s (only the profile 1)\n", legado, alvo);
   }
   fflush(stdout);
   free(b);
@@ -258,7 +258,7 @@ int traktauth_carregar(void) {
     if (refresh[0] && criadoEm > 0 && expiraSeg > 0 &&
         (long)time(NULL) >= criadoEm + expiraSeg - 300) {
       renovacaoPend = 1;
-      printf("[trakt] token vencido no arquivo — renovando antes do 401\n");
+      printf("[trakt] token vencido in the file — renovando before of the 401\n");
     } else {
       trakt_definir(token, nuvem_trakt_cliente());
     }
@@ -288,7 +288,7 @@ fluxo:
           snprintf(url, sizeof url, "%s", c[2]);
           expiraEm = ate;
           estado = TRA_AGUARDANDO;
-          printf("[trakt] retomando o pedido pendente (%lds restantes)\n", ate - agora);
+          printf("[trakt] retomando the request pending (%lds remaining)\n", ate - agora);
         } else {
           dados_apagar(arqFluxo(perfil).s);
         }
@@ -318,7 +318,7 @@ int traktauth_trocar_perfil(int p) {
   // (vinculo local) ou pelo proximo ciclo de sync (credencial da conta dele).
   trakt_esquecer();
   traktauth_carregar_perfil(p);
-  printf("[trakt] perfil %d: %s\n", perfil,
+  printf("[trakt] profile %d: %s\n", perfil,
          token[0] ? "vinculo deste perfil carregado" : "sem vinculo neste perfil");
   fflush(stdout);
   return antes || trakt_ativo() || token[0];
@@ -383,7 +383,7 @@ static void *fioPedir(void *u) {
     pthread_mutex_lock(&trava);
     if (fioAtual() && mesmaConta(usuarioFio)) {
       snprintf(erro, sizeof erro, "pacote sem as chaves do Trakt");
-      printf("[trakt] erro: pacote sem chaves\n"); fflush(stdout);
+      printf("[trakt] error: package without keys\n"); fflush(stdout);
       estado = TRA_ERRO;
     }
     pthread_mutex_unlock(&trava);
@@ -409,7 +409,7 @@ static void *fioPedir(void *u) {
     if (intervalo >= 1.0 && intervalo <= 60.0) novoPoll = (unsigned)(intervalo * 1000.0);
     if (expira > 30.0 && expira < 3600.0) novoLimite = (unsigned)(expira * 1000.0);
   }
-  printf("[trakt] pedido de codigo HTTP %d; intervalo %u ms; validade %u ms\n",
+  printf("[trakt] request of code HTTP %d; interval %u ms; validade %u ms\n",
          st, novoPoll ? novoPoll : TRA_POLL_PADRAO, novoLimite);
   fflush(stdout);
   pthread_mutex_lock(&trava);
@@ -431,7 +431,7 @@ static void *fioPedir(void *u) {
     if (st == 429) { esperar429(retry); estado = TRA_PEDINDO; }
     else {
       snprintf(erro, sizeof erro, i18n("nao consegui pedir o codigo ao Trakt (HTTP %d)"), st);
-      printf("[trakt] erro ao pedir codigo HTTP %d\n", st); fflush(stdout);
+      printf("[trakt] error to the pedir code HTTP %d\n", st); fflush(stdout);
       estado = TRA_ERRO;
     }
   } else {
@@ -483,7 +483,7 @@ static void *fioPoll(void *u) {
                   (long)js_num(r, r + strlen(r), "created_at", (double)time(NULL)),
                   (long)js_num(r, r + strlen(r), "expires_in", 86400), 1);
       dados_apagar(arqFluxo(perfilFio).s);
-      printf("[trakt] autorizacao do perfil %d chegou depois da troca; guardada no arquivo dele\n",
+      printf("[trakt] autorizacao of the profile %d arrived late of the swap; kept in the file dele\n",
              perfilFio);
     }
     pthread_mutex_unlock(&trava);
@@ -537,7 +537,7 @@ static void *fioPoll(void *u) {
     estado = TRA_ERRO;
   }
   if (estado == TRA_ERRO) {
-    printf("[trakt] erro no poll HTTP %d: %s\n", st, erro); fflush(stdout);
+    printf("[trakt] error in the poll HTTP %d: %s\n", st, erro); fflush(stdout);
   }
   pthread_mutex_unlock(&trava);
   free(r);
@@ -609,7 +609,7 @@ static void *fioRenovar(void *u) {
       gravarLinha(perfilFio, t, rf,
                   (long)js_num(r, r + strlen(r), "created_at", (double)time(NULL)),
                   (long)js_num(r, r + strlen(r), "expires_in", 86400), 1);
-      printf("[trakt] renovacao do perfil %d chegou depois da troca; guardada no arquivo dele\n",
+      printf("[trakt] renovacao of the profile %d arrived late of the swap; kept in the file dele\n",
              perfilFio);
     }
     pthread_mutex_unlock(&trava);
@@ -629,7 +629,7 @@ static void *fioRenovar(void *u) {
       expiraSeg = (long)js_num(r, fim, "expires_in", 86400);
       tokenNovo = 1;
       estado = TRA_LIGADO;
-      printf("[trakt] credencial renovada pelo refresh token\n");
+      printf("[trakt] credential renovada by the refresh token\n");
     } else {
       snprintf(erro, sizeof erro, "a renovacao veio sem token");
       estado = TRA_INVALIDO; trakt_sessao_morta();
@@ -662,7 +662,7 @@ static void soltar(void *(*rotina)(void *)) {
   if (pthread_create(&fio, NULL, rotina, NULL) == 0) { pthread_detach(fio); fioVivo = 1; }
   else {
     snprintf(erro, sizeof erro, "sem fio para falar com o Trakt");
-    printf("[trakt] erro: sem fio\n"); fflush(stdout);
+    printf("[trakt] error: without thread\n"); fflush(stdout);
     estado = TRA_ERRO;
   }
 }
@@ -693,7 +693,7 @@ void traktauth_passo(unsigned agoraMs) {
   if (fioVivo) return;
   if (estado == TRA_AGUARDANDO && expiraEm && (long)time(NULL) >= expiraEm) {
     snprintf(erro, sizeof erro, "o código expirou");
-    printf("[trakt] erro: codigo expirou\n"); fflush(stdout);
+    printf("[trakt] error: code expirou\n"); fflush(stdout);
     esquecerFluxo();
     esperaMs = 0; esperaArmada = 0;
     estado = TRA_ERRO;
@@ -759,7 +759,7 @@ void traktauth_passo(unsigned agoraMs) {
     // as listas dele nao existem nas fileiras que estao na tela. Sem esta
     // remontagem, vincular so tinha efeito visivel no proximo arranque.
     desc_repetir();
-    printf("[trakt] vinculado nesta TV (perfil %d)\n", perfil);
+    printf("[trakt] vinculado in this TV (profile %d)\n", perfil);
     fflush(stdout);
   }
 

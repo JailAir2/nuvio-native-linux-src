@@ -136,7 +136,7 @@ static void garantir(void) {
   carregado = 1;
   lerArquivo();
   if (nEnt) {
-    printf("[vistoep] desmarcados nesta TV: %d episodios guardados\n", nEnt);
+    printf("[vistoep] desmarcados in this TV: %d episodes guardados\n", nEnt);
     fflush(stdout);
   }
 }
@@ -172,7 +172,7 @@ static int registrar(int perfil, const char *id, int t, int e, long long ms) {
     for (k = 1; k < nEnt; k++) if (ents[k].ms < ents[velho].ms) velho = k;
     if (!avisouTeto) {
       avisouTeto = 1;
-      printf("[vistoep] teto de %d episodios desmarcados; as mais velhas dao lugar\n",
+      printf("[vistoep] ceiling of %d episodes desmarcados; the more velhas dao lugar\n",
              VISTONAO_MAX);
       fflush(stdout);
     }
@@ -218,10 +218,10 @@ void vistonao_gesto(const char *imdb, const VistoPar *pares, int n, int visto) {
   // UMA linha por gesto, e so quando mexeu no arquivo: e a prova, no log da
   // TV, de que a desmarcacao ficou guardada (ou de que marcar de novo a tirou).
   if (mudou && visto)
-    printf("[vistoep] %s: marcar de novo solta %d episodios neste perfil (%d); %d guardados\n",
+    printf("[vistoep] %s: marcar of new solta %d episodes in this profile (%d); %d guardados\n",
            id, mudou, perfil, i);
   else if (mudou)
-    printf("[vistoep] %s: desmarcacao guardada para %d episodios neste perfil (%d); %d guardados\n",
+    printf("[vistoep] %s: desmarcacao kept to %d episodes in this profile (%d); %d guardados\n",
            id, mudou, perfil, i);
   if (mudou) fflush(stdout);
 }

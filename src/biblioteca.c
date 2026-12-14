@@ -64,6 +64,7 @@
 #include "menu.h"
 #include "biblioteca.h"
 #include "posterprov.h"
+#include "postercomum.h"
 #include "contalib.h"
 #include "salvos.h"
 #include "artemetahub.h"
@@ -804,7 +805,7 @@ static void reconstruirFonte(int novaFonte) {
   remapear(0);
   // Uma linha por montagem, nao por quadro: distingue filtro de janela/rolagem.
   // As fontes remotas ja chegam fundidas em naLista; nao somar seus logs.
-  printf("[biblioteca] perfil=%d modo=%d tipo=%d ocultar=%d exibicao=%d "
+  printf("[biblioteca] profile=%d mode=%d type=%d ocultar=%d exibicao=%d "
          "salvos=%d colecao=%d total=%d cat_unicos=%d locais_fora=%d "
          "excl_tipo=%d excl_meta=%d grade=%d colunas=%d linhas=%d teto_linhas=%d\n",
          perfis_ativo(), modo, tipo, ajustes_ocultar_nao_lancados(), exibicao,
@@ -1069,7 +1070,7 @@ static void menuNaCelula(int i) {
       int nc = colunas(), r = i / nc, c = i % nc;
       float x = bibX() + c * passoColuna() + (BIB_CARD_W - w) * 0.5f;
       float y = gradeY() + r * passoLinha() - scrollY + (BIB_POSTER_H - h) * 0.5f;
-      const char *arte = posterprov_card_addon(ci->origem, ci->imdb, ci->tmdb, ci->tipo, ci->poster);
+      const char *arte = postercomum_item(ci);
       ctx_abrir_cartaz(idx, (GfxRect){ x, y, w, h }, arte);
     } else ctx_abrir(idx);
   }
@@ -1816,7 +1817,7 @@ static void desenhaCartaz(const CatItem *ci, GfxRect base, float f, float a,
   float bw = base.w * esc, bh = base.h * esc;
   GfxRect card = { base.x - (bw - base.w) * 0.5f, base.y - (bh - base.h) * 0.5f, bw, bh };
   float raio = raioPx(14.0f * esc, card.w, card.h);
-  const char *arte = ci ? posterprov_card_addon(ci->origem, ci->imdb, ci->tmdb, ci->tipo, ci->poster) : NULL;
+  const char *arte = ci ? postercomum_item(ci) : NULL;
   if (arte && !arte[0]) arte = NULL;
   // O teto de decodificacao sai da largura pedida: a do cartaz EM FOCO (238),
   // para a arte nao amolecer quando ele sobe.
@@ -2075,7 +2076,7 @@ static void desenhaLinhaTitulo(const CatItem *ci, float y, float f, float a) {
   float xProgDir = xNotaIni - BIB_COL_PROG_GAP;
   GfxRect mini = { r.x + BIB_LIN_PAD, y + (BIB_LIN_H - BIB_LIN_MINI_H) * 0.5f,
                    BIB_LIN_MINI_W, BIB_LIN_MINI_H };
-  const char *arte = ci ? posterprov_card_addon(ci->origem, ci->imdb, ci->tmdb, ci->tipo, ci->poster) : NULL;
+  const char *arte = ci ? postercomum_item(ci) : NULL;
   if (arte && !arte[0]) arte = NULL;
   GLuint tex = arte ? tex_obter_larg(arte, BIB_LIN_MINI_W) : 0;
   float raioMini = raioPx(8.0f, mini.w, mini.h);
@@ -2416,7 +2417,7 @@ static void barraHold(GfxRect r, float a) {
     if (ajustes_vidro()) gfx_vidro_chip(trilho, 0.5f, 0.92f, a);
     else gfx_cor(trilho, 0.5f, 0.18f, 0.19f, 0.22f, 0.92f * a);
     gfx_cor((GfxRect){ bx, trilho.y, bw * h, trilho.h }, 0.5f, 0.92f, 0.93f, 0.96f, a);
-    { TxtLinha dica = txt_linha(TXT_MINI, h >= 1.0f ? "Solte para abrir opções"
+    { TxtLinha dica = txt_linha(TXT_MINI, h >= 1.0f ? i18n("Solte para abrir opções")
                                                      : "Segure para opções",
                                 225, 228, 235, 255);
       txt_desenhar_alpha(dica, bx, trilho.y - 8.0f - (float)dica.h, 0.92f * a); } }

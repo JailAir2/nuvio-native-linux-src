@@ -462,7 +462,7 @@ static void responder(const char *imdb, int v, int nota) {
   // se a pessoa permitiu) e o Trakt nao fica sabendo — e e o certo.
   if (nota && trakt_ativo()) trakt_avaliar(r->imdb, r->midia, nota);
   if (nota && simkl_ativo()) simkl_avaliar(r->imdb, r->midia, nota);
-  printf("[reacao] %s -> %d nota %d%s\n", r->imdb, v, nota, trakt_ativo() ? " (Trakt)" : "");
+  printf("[reacao] %s -> %d note %d%s\n", r->imdb, v, nota, trakt_ativo() ? " (Trakt)" : "");
   fflush(stdout);
 }
 
@@ -514,7 +514,7 @@ void reacao_player_atualizar(float dt, Uint32 agora, const CatItem *ci, int ehSe
   // PENDENTE DESDE JA: se a pessoa sair do player com o cartao no ar, a
   // pergunta continua de pe na pagina do titulo.
   marcarPendente(id, c.midia, c.titulo, c.rec, c.nome);
-  printf("[reacao] pergunta de %s em %.0fs de %.0fs%s\n", id, pos, dur,
+  printf("[reacao] pergunta of %s in %.0fs of %.0fs%s\n", id, pos, dur,
          c.rec ? " (veio de recomendacao)" : "");
   fflush(stdout);
 }
@@ -1004,7 +1004,7 @@ static void reacao_desenharCorpo_(Uint32 agora, float baseY) {
 #endif
   for (i = 0; i < 3; i++) pw += (float)txt_largura(TXT_ILHA_ITEM, i18n(rot[i])) + 56 + (ico[i] ? 34 : 0) + (i ? 12 : 0);
   if (pw + 72.0f > w) w = pw + 72.0f;
-  lead = (float)txt_linha(TXT_ILHA_PERGUNTA, "Ág", 245, 246, 248, 255).h + 6.0f;
+  lead = (float)txt_linha(TXT_ILHA_PERGUNTA, i18n("Ág"), 245, 246, 248, 255).h + 6.0f;
   hp = txt_bloco_corta(TXT_ILHA_PERGUNTA, perg, 0, 0, 0, -4000.0f, -4000.0f, w - 72.0f, lead, 0.0f, 2);
   h = 66.0f + (orig[0] ? 30.0f + 12.0f : 0.0f) + hp + 28.0f + 56.0f + 28.0f + 22.0f + 30.0f + (c.passo == 0 ? ESTRELA_LINHA : 0.0f);
   x = NV_TELA_W - RX_MARGEM - w;
@@ -1022,7 +1022,7 @@ static void reacao_desenharCorpo_(Uint32 agora, float baseY) {
   // camada — com os controles no ar as teclas sao do player.
   if (c.aberto && (c.modoDetalhe || c.modoPainel)) ponteiro_camada();
   painelNota((GfxRect){ x, y, w, h }, a);
-  plrui_kicker("Sua nota", x + 36, y + 28, 174, 179, 186, a);
+  plrui_kicker(i18n("Sua nota"), x + 36, y + 28, 174, 179, 186, a);
   { float ty = y + 66.0f, tx = x + 36.0f;
     if (orig[0]) {
       TxtLinha lo = txt_linha_corta(TXT_CAPTION, orig, 243, 242, 239, 158, w - 72.0f - 42.0f);

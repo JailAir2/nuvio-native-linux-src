@@ -142,7 +142,7 @@ static void carregarFundo(void) {
   tentouFundo = 1;
   if (!fundoCam[0]) return;
   s = IMG_Load(fundoCam);
-  if (!s) { printf("[login] sem o fundo (%s)\n", fundoCam); return; }
+  if (!s) { printf("[login] without the background (%s)\n", fundoCam); return; }
   c = SDL_ConvertSurfaceFormat(s, SDL_PIXELFORMAT_ABGR8888, 0);   // RGBA em bytes
   SDL_FreeSurface(s);
   if (!c) return;

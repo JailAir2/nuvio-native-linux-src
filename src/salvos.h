@@ -56,6 +56,11 @@ typedef struct {
   char meta[96];      // "2002" ou "2022 · 3 temporadas", como vem do catalogo
   int  nota;          // imdb_rating em porcentagem; 0 = desconhecida
   long long quandoS;  // time(NULL) do salvamento, para "Salvo há 2 horas"
+  // O ID DE ARTE (v2.32): "<tipo>:<valor>", tipo imdb, tmdb, tvdb ou addon.
+  // E o ULTIMO campo da linha, depois do titulo. Linha antiga nao tem, e fica
+  // vazia: o cartaz do painel cai no `poster` guardado. O tipo diz de quem e o
+  // numero, para o addon de arte receber o id do jeito que ele entende.
+  char idArte[96];
 } SalvoItem;
 
 // Qual perfil a lista em memoria representa (padrao 1). Trocar de perfil
@@ -122,6 +127,11 @@ void salvos_reconciliar(void);
 int  salvos_mesmo_titulo(const char *a, const char *b);
 // `id` sem o sufixo ":<t>:<e>" em `out`. Id sem esse sufixo sai igual.
 void salvos_id_titulo(const char *id, char *out, size_t tam);
+
+// O ID PARA O CAMINHO UNICO DO CARTAZ (postercomum.h): `id` recebe o id do
+// titulo ("tt0111161", "tmdb:278", "kitsu:12") e `tmdb` o numero quando o id
+// guardado e do TMDB. Linha antiga, sem id de arte, usa o proprio `id`.
+void salvos_arte_campos(const SalvoItem *s, char *id, size_t tam, long *tmdb);
 
 // Saved rows follow the effective Library source: local insertion order for
 // Nuvio, then catalog titles marked for that source, once per title.

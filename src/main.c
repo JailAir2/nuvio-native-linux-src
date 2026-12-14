@@ -431,7 +431,7 @@ static int consomeOuBloqueia(const char *caminho, time_t *bloqueado) {
   consome(caminho);
   if (stat(caminho, &st) == 0 && st.st_size > 0) {
     *bloqueado = st.st_mtime;
-    printf("[main] %s nao pode ser consumido (dono diferente); ignorando\n",
+    printf("[main] %s cannot be consumed (different owner); ignored\n",
            caminho);
     fflush(stdout);
     return 0;
@@ -500,7 +500,7 @@ static void teclasInjetadas(void (*entregar)(const SDL_Event *)) {
     if (dp && !strncmp(linha, "ime:", 4)) {
       if (!strcmp(dp + 1, "fechar")) texto_sistema_fechar();
       else texto_sistema_abrir("", !strcmp(dp + 1, "voz"));
-      printf("[texto] porta de teste: %s (disponivel=%d)\n", dp + 1, texto_sistema_disponivel());
+      printf("[texto] porta of teste: %s (available=%d)\n", dp + 1, texto_sistema_disponivel());
       fflush(stdout);
       continue;
     }
@@ -652,7 +652,7 @@ static void interfaceViewport(SDL_Window *win, int *width, int *height, int *mod
   gfx_snap_encerrar();
   gfx_snap_iniciar((int)NV_TELA_W, (int)NV_TELA_H);
   capW = novoW; capH = novoH;
-  printf("[interface] modo=%s drawable=%dx%d canvas=%.0fx%.0f\n",
+  printf("[interface] mode=%s drawable=%dx%d canvas=%.0fx%.0f\n",
          novoModo ? "mobile" : "tv", novoW, novoH, NV_TELA_W, NV_TELA_H);
 }
 #endif
@@ -670,7 +670,7 @@ static void *p2pTesteFio(void *x) {
   int e;
   (void)x;
   e = p2pmotor_resolver(p2pTesteHash, -1, "", 0, 0, p2pTesteUrl, sizeof p2pTesteUrl);
-  if (e) printf("[p2p-teste] erro %d\n", e);
+  if (e) printf("[p2p-teste] error %d\n", e);
   atomic_store(&p2pTesteEstado, 2);
   return NULL;
 }
@@ -679,7 +679,7 @@ static void p2pTesteBombear(void) {
   if (atomic_load(&p2pTesteEstado) != 2) return;
   atomic_store(&p2pTesteEstado, 0);
   clock_gettime(CLOCK_MONOTONIC, &a);
-  printf("[p2p-teste] url em %.1f s\n", (double)(a.tv_sec - p2pTesteT0.tv_sec) +
+  printf("[p2p-teste] url in %.1f s\n", (double)(a.tv_sec - p2pTesteT0.tv_sec) +
          (double)(a.tv_nsec - p2pTesteT0.tv_nsec) / 1e9);
   fflush(stdout);
   if (p2pTesteUrl[0]) { video_tocar(p2pTesteUrl); video_janela(0, 0, 1920, 1080); }
@@ -726,7 +726,7 @@ static void *pedVidFio(void *x) {
     clock_gettime(CLOCK_MONOTONIC, &b);
     ms = (double)(b.tv_sec - a.tv_sec) * 1000.0 + (double)(b.tv_nsec - a.tv_nsec) / 1e6;
     if (ms > 100.0) {
-      printf("[aux] stat do pedido de video levou %.0f ms (disco parado; fora do fio principal)\n", ms);
+      printf("[aux] stat of the request of video levou %.0f ms (disk stopped; outside of the thread main)\n", ms);
       fflush(stdout);
     }
     atomic_store(&pedVidMtime, ok ? (long)st.st_mtime : 0L);
@@ -837,7 +837,7 @@ static void videoSeSolicitado(void) {
   if (fgets(url, sizeof url, f)) {
     char *fim = url + strlen(url);
     while (fim > url && (fim[-1] == '\n' || fim[-1] == '\r')) *--fim = 0;
-    { char pub[120]; printf("[video] pedido: %s\n", rede_url_publica(url, pub, sizeof pub)); }
+    { char pub[120]; printf("[video] request: %s\n", rede_url_publica(url, pub, sizeof pub)); }
     fflush(stdout);
     if (url[0] == '-') { video_parar(); p2pmotor_segurar(0); }
     else if (!strncmp(url, "p2p:", 4) && p2pmotor_disponivel() && atomic_load(&p2pTesteEstado) == 0) {
@@ -967,23 +967,23 @@ static const char *const nv_nomes_simples[] = { "RGBA8888 sem depth/stencil/MSAA
 // Janela NULL -> tenta de novo com configs simples. Devolve a janela (ou NULL).
 static SDL_Window *nv_janela_simples(SDL_Window *w, const char *t, int pw, int ph, Uint32 fl) {
   for (int i = 0; !w && i < 2; i++) {
-    printf("[arranque] janela: tentando %s\n", nv_nomes_simples[i]); fflush(stdout);
+    printf("[arranque] window: trying %s\n", nv_nomes_simples[i]); fflush(stdout);
     nv_attrs_simples(i);
     w = SDL_CreateWindow(t, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, pw, ph, fl);
-    if (!w) { printf("[arranque] janela falhou: %s\n", SDL_GetError()); fflush(stdout); }
+    if (!w) { printf("[arranque] window failed: %s\n", SDL_GetError()); fflush(stdout); }
   }
   return w;
 }
 // Contexto falhou: recria janela+contexto com configs simples.
 static SDL_GLContext nv_contexto_simples(SDL_Window **w, const char *t, int pw, int ph, Uint32 fl) {
   for (int i = 0; i < 2; i++) {
-    printf("[arranque] contexto: tentando %s\n", nv_nomes_simples[i]); fflush(stdout);
+    printf("[arranque] context: trying %s\n", nv_nomes_simples[i]); fflush(stdout);
     if (*w) { SDL_DestroyWindow(*w); *w = NULL; }
     nv_attrs_simples(i);
     *w = SDL_CreateWindow(t, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, pw, ph, fl);
     SDL_GLContext c = *w ? SDL_GL_CreateContext(*w) : NULL;
-    if (c) { printf("[arranque] contexto GL ok com %s\n", nv_nomes_simples[i]); fflush(stdout); return c; }
-    printf("[arranque] tentativa falhou: %s\n", SDL_GetError()); fflush(stdout);
+    if (c) { printf("[arranque] context GL ok with %s\n", nv_nomes_simples[i]); fflush(stdout); return c; }
+    printf("[arranque] attempt failed: %s\n", SDL_GetError()); fflush(stdout);
   }
   return NULL;
 }
@@ -1048,15 +1048,18 @@ static void nvInibirOcioso(void) {
 static void nvTelaCheiaAlternar(void) {
   if (!nvJanelaTelaCheia) return;
   if (nvTelaCheiaLigada()) {
-    if (SDL_SetWindowFullscreen(nvJanelaTelaCheia, 0) == 0) printf("[janela] tela cheia: saiu\n");
-    else printf("[janela] sair da tela cheia falhou: %s\n", SDL_GetError());
+    if (SDL_SetWindowFullscreen(nvJanelaTelaCheia, 0) == 0) printf("[janela] screen full: left\n");
+    else printf("[janela] exit of the screen full failed: %s\n", SDL_GetError());
   } else {
     if (SDL_SetWindowFullscreen(nvJanelaTelaCheia, SDL_WINDOW_FULLSCREEN_DESKTOP) == 0)
-      printf("[janela] tela cheia: entrou\n");
-    else printf("[janela] entrar em tela cheia falhou: %s\n", SDL_GetError());
+      printf("[janela] screen full: entered\n");
+    else printf("[janela] enter in screen full failed: %s\n", SDL_GetError());
   }
   fflush(stdout);
 }
+
+// v2.23: o botao do player chama esta mesma acao (nvjanela.h).
+void nv_tela_cheia_alternar(void) { nvTelaCheiaAlternar(); }
 
 #endif
 
@@ -1093,6 +1096,10 @@ int main(int argc, char **argv) {
   // exatamente o que o antigo #ifndef NV_SEM_WEBOS ja fazia.
 #ifdef NV_SINAL_TERMINAR
   signal(SIGTERM, aoSinalTerminar);
+  // v2.21: o X da janela do gerenciador e um logout de sessao mandam SIGINT e
+  // SIGHUP. Os tres passam pela MESMA saida limpa do botao de desligar.
+  signal(SIGINT, aoSinalTerminar);
+  signal(SIGHUP, aoSinalTerminar);
   signal(SIGALRM, aoAlarmeTerminar);
 #endif
   { const char *log = registro_arquivo();
@@ -1308,7 +1315,7 @@ int main(int argc, char **argv) {
   dados_espaco_iniciar(dirArte);
   negcache_disco(dados_ler, dados_gravar_leve);   // 404 de API de metadados lembrado entre arranques
   #ifdef NV_LEVE
-  printf("[leve] build de diagnostico: pool de fios 12, sem canal de avisos, sem recomendacoes, sem sync periodico, sem GIF de foco\n");
+  printf("[leve] build of diagnostico: pool of fios 12, without channel of notices, without recomendacoes, without sync periodico, without GIF of foco\n");
 #endif
   avisos_iniciar();   // le a marca da sessao anterior e grava a desta
   // E OS AJUSTES LOGO ATRAS, pelo mesmo motivo: ajustes_4k() le `valor[]`, que
@@ -1361,7 +1368,7 @@ int main(int argc, char **argv) {
       char *recuo = dados_ler(RES_ARQ_RECUO);
       if (recuo) {
         free(recuo); quer4k = 0;
-        printf("[4k] esta TV nao aguentou 4K numa sessao anterior: comeca em 1080p "
+        printf("[4k] this TV not aguentou 4K numa session previous: starts in 1080p "
                "(escolher 4K de novo em Ajustes tenta outra vez)\n");
       }
     }
@@ -1376,16 +1383,16 @@ int main(int argc, char **argv) {
       autoEst = est;
       if (est != RES_AUTO_1080 && tela4k) {
         quer4k = 1; autoPediu = 1;
-        printf("[4k] automatico: %s\n", est == RES_AUTO_4K ? "4K aprovado nesta TV, pedindo 3840x2160"
+        printf("[4k] automatic: %s\n", est == RES_AUTO_4K ? "4K aprovado nesta TV, pedindo 3840x2160"
                                                           : "tela 4K: sondando a GPU em 4K");
       } else {
-        printf("[4k] automatico: 1080p (%s)\n", est == RES_AUTO_1080 ? "decidido antes nesta TV" : "tela nao e 4K");
+        printf("[4k] automatic: 1080p (%s)\n", est == RES_AUTO_1080 ? "decidido antes nesta TV" : "tela nao e 4K");
       }
     }
 #ifdef NV_PEDIR_4K
     if (resolucaoDaTv()) {
       quer4k = 1;
-      printf("[4k] build de medicao: pedindo 3840x2160\n");
+      printf("[4k] build of medicao: asking 3840x2160\n");
     }
 #endif
     pedeW = quer4k || uiMenor4k ? 3840 : uiMenor720 ? 1280 : (int)NV_TELA_W;
@@ -1396,7 +1403,7 @@ int main(int argc, char **argv) {
       pedeH = 720;
     }
 #endif
-    if (quer4k) { printf("[4k] pedindo %dx%d — a linha `janela=` abaixo diz o "
+    if (quer4k) { printf("[4k] asking %dx%d — the line `window=` below diz the "
                          "que a TV concedeu\n", pedeW, pedeH); fflush(stdout); } }
   SDL_Window *win;
 #ifdef NV_TPK
@@ -1438,7 +1445,36 @@ int main(int argc, char **argv) {
   // #317: sem janela nao seguimos as cegas. Registra o erro do SDL e tenta
   // atributos GL cada vez mais simples (sem profundidade/stencil/MSAA, depois
   // RGB565 sem alfa), como o Android faz abaixo.
-  if (!win) { printf("[arranque] SDL_CreateWindow falhou: %s\n", SDL_GetError()); fflush(stdout); }
+  if (!win) { printf("[arranque] SDL_CreateWindow failed: %s\n", SDL_GetError()); fflush(stdout); }
+#if defined(NV_LINUX_DESKTOP) && !defined(_WIN32)
+  // v2.21: O PERFIL E DO APARELHO DE VERDADE, LIDO A CADA ARRANQUE. MemTotal do
+  // /proc/meminfo, tamanho da janela, area de desenho e DPI. Nada de perfil
+  // guardado de uma execucao antiga: o que vale e esta leitura, e ela vai para
+  // /tmp/nuvio.log toda vez.
+  if (win) {
+    long memMb = 0;
+    FILE *mf = fopen("/proc/meminfo", "r");
+    if (mf) {
+      char l[96]; unsigned long kb;
+      while (fgets(l, sizeof l, mf))
+        if (sscanf(l, "MemTotal: %lu", &kb) == 1) { memMb = (long)(kb / 1024); break; }
+      fclose(mf);
+    }
+    {
+      int ww = 0, hh = 0, dwv = 0, dhv = 0, dpi = 0;
+      float dd = 0.0f;
+      PtvPerfil pf;
+      SDL_GetWindowSize(win, &ww, &hh);
+      SDL_GL_GetDrawableSize(win, &dwv, &dhv);
+      if (SDL_GetDisplayDPI(0, &dd, &dd, &dd) == 0) dpi = (int)(dd + 0.5f);
+      ptv_padrao(PTV_DESKTOP, memMb, &pf);
+      printf("[aparelho] MemTotal=%ldMB window=%dx%d desenho=%dx%d dpi=%d platform=%s profile=tex%d/fios%d/heroi%d\n",
+             memMb, ww, hh, dwv, dhv, dpi, ptv_plataforma_nome(ptv_plataforma()),
+             pf.texMb, pf.fiosRede, pf.heroiLarg);
+      fflush(stdout);
+    }
+  }
+#endif
   win = nv_janela_simples(win, windowTitle, pedeW, pedeH, flags);
 #endif
 #ifdef NV_ANDROID
@@ -1470,7 +1506,7 @@ int main(int argc, char **argv) {
       }
     }
     for (i = 0; !win && i < sizeof reserva / sizeof reserva[0]; i++) {
-      printf("[android] janela falhou (%s); tentando EGL %s\n", SDL_GetError(), reserva[i].nome);
+      printf("[android] window failed (%s); trying EGL %s\n", SDL_GetError(), reserva[i].nome);
       fflush(stdout);
       SDL_GL_SetAttribute(SDL_GL_RED_SIZE, reserva[i].r);
       SDL_GL_SetAttribute(SDL_GL_GREEN_SIZE, reserva[i].g);
@@ -1481,7 +1517,7 @@ int main(int argc, char **argv) {
       win = SDL_CreateWindow(windowTitle, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
                              pedeW, pedeH, flags);
     }
-    if (win && i) { printf("[android] janela com EGL de reserva: %s\n", reserva[i - 1].nome); fflush(stdout); }
+    if (win && i) { printf("[android] window with EGL of reserve: %s\n", reserva[i - 1].nome); fflush(stdout); }
   }
 #endif
   if (!win && pedeW == 3840 && ajustes_ampliar_app()) {
@@ -1494,7 +1530,7 @@ int main(int argc, char **argv) {
                            (int)NV_TELA_W, (int)NV_TELA_H, flags);
   }
   if (!win) {
-    printf("janela: %s\n", SDL_GetError()); fflush(stdout);
+    printf("window: %s\n", SDL_GetError()); fflush(stdout);
     arranque_etapa("FALHA: sem janela SDL");
     SDL_Quit();
     return 1;
@@ -1551,12 +1587,12 @@ int main(int argc, char **argv) {
       // Opcode 4 de wl_surface e set_opaque_region; NULL = "nada e opaco".
       // Sem commit de proposito: o commit vem do proximo SwapWindow.
       if (sub != (int)SDL_SYSWM_WAYLAND || !verOk) {
-        printf("[arranque] syswm nao e wayland confiavel (sub=%d, SDL %d.%d.%d): pulando set_opaque_region\n",
+        printf("[arranque] syswm not and wayland confiavel (sub=%d, SDL %d.%d.%d): pulando set_opaque_region\n",
                sub, info->version.major, info->version.minor, info->version.patch);
       } else {
         arranque_etapa("wayland set_opaque_region");
-      if (marshal && sup) { marshal(sup, 4, NULL); printf("superficie nao-opaca\n"); }
-      else printf("sem wayland: video nao vai aparecer\n");
+      if (marshal && sup) { marshal(sup, 4, NULL); printf("superficie not-opaca\n"); }
+      else printf("without wayland: video not vai aparecer\n");
       }
     }
   }
@@ -1566,12 +1602,12 @@ int main(int argc, char **argv) {
   SDL_GLContext ctx = SDL_GL_CreateContext(win);
 #if NV_ARRANQUE_REDE
   if (!ctx) {
-    printf("[arranque] SDL_GL_CreateContext falhou: %s\n", SDL_GetError()); fflush(stdout);
+    printf("[arranque] SDL_GL_CreateContext failed: %s\n", SDL_GetError()); fflush(stdout);
     ctx = nv_contexto_simples(&win, windowTitle, pedeW, pedeH, flags);
     if (!ctx && pedeW == 3840 && ajustes_ampliar_app())
       ctx = nv_contexto_simples(&win, windowTitle, (int)NV_TELA_W, (int)NV_TELA_H, flags);
     if (!ctx) {
-      printf("[arranque] sem contexto GL em nenhuma config: %s\n", SDL_GetError()); fflush(stdout);
+      printf("[arranque] without context GL in in the config: %s\n", SDL_GetError()); fflush(stdout);
       arranque_etapa("FALHA: sem contexto GL");
       if (win) SDL_DestroyWindow(win);
       SDL_Quit();
@@ -1582,20 +1618,20 @@ int main(int argc, char **argv) {
 #endif
 #ifdef NV_LINUX_DESKTOP
   if (!ctx) {
-    printf("[linux] sem contexto GLES2: %s\n", SDL_GetError());
+    printf("[linux] without context GLES2: %s\n", SDL_GetError());
     SDL_DestroyWindow(win); SDL_Quit(); return 2;
   }
 #endif
 #ifdef NV_TPK
   // Sem GL (Tizen 4/5 sem superficie) nao ha o que desenhar; sai e o host
   // mostra o motivo (nv_tpk_erro).
-  if (!ctx) { printf("[tpk] sem contexto GL, saindo\n"); SDL_Quit(); return 2; }
+  if (!ctx) { printf("[tpk] without context GL, saindo\n"); SDL_Quit(); return 2; }
 #endif
 #ifdef NV_ANDROID
   if (!ctx) {
     // A janela ja existe com a config escolhida; recriar janela e contexto
     // numa config mais simples (o contexto ES2 e o mesmo pedido em todas).
-    printf("[android] sem contexto GL: %s; tentando RGBA8888 sem profundidade\n", SDL_GetError());
+    printf("[android] without context GL: %s; trying RGBA8888 without profundidade\n", SDL_GetError());
     fflush(stdout);
     SDL_DestroyWindow(win);
     SDL_SetHint("NUVIO_HDR_UI", "0");
@@ -1610,7 +1646,7 @@ int main(int argc, char **argv) {
                            pedeW, pedeH, flags);
     ctx = win ? SDL_GL_CreateContext(win) : NULL;
   }
-  if (!ctx) { printf("[android] sem contexto GL: %s\n", SDL_GetError()); SDL_Quit(); return 2; }
+  if (!ctx) { printf("[android] without context GL: %s\n", SDL_GetError()); SDL_Quit(); return 2; }
 #endif
 #ifdef NV_ANDROID
   { const char *space = SDL_GetHint("NUVIO_HDR_EGL");
@@ -1635,7 +1671,7 @@ int main(int argc, char **argv) {
     }
     if (hdrPedido) {
       if (!gfx_hdr_output) android_hdr_interface(0);
-      printf("[hdr-ui] pedido=on colormode=%s egl=%s config=%s resultado=%s dataspace=%s gl=%d/%d/%d/%d blit=%d white=203\n",
+      printf("[hdr-ui] request=on colormode=%s egl=%s config=%s result=%s dataspace=%s GL=%d/%d/%d/%d blit=%d white=203\n",
              hdrColor ? "ok" : "unsupported",
              !gfx_hdr_output ? "none" : gfx_hdr_output == 3 ? "hlg" : fp16 ? "scrgb" : "pq",
              gfx_hdr_output ? config : "8888", gfx_hdr_output ? "hdr" : "sdr",
@@ -1666,9 +1702,9 @@ int main(int argc, char **argv) {
   // titulo). Se o compositor recusar, o app segue na janela e o log diz.
   if (ajustes_tela_cheia()) {
     if (SDL_SetWindowFullscreen(win, SDL_WINDOW_FULLSCREEN_DESKTOP) == 0)
-      printf("[janela] tela cheia ao abrir\n");
+      printf("[janela] screen full to the open\n");
     else
-      printf("[janela] tela cheia ao abrir recusada: %s\n", SDL_GetError());
+      printf("[janela] screen full to the open refused: %s\n", SDL_GetError());
     fflush(stdout);
   }
 #endif
@@ -1704,7 +1740,7 @@ int main(int argc, char **argv) {
   layout_tela_definir(dw, dh);
 #endif
   printf("GPU: %s | %s\n", glGetString(GL_RENDERER), glGetString(GL_VERSION));
-  printf("janela=%dx%d drawable=%dx%d\n", jw, jh, dw, dh);
+  printf("window=%dx%d drawable=%dx%d\n", jw, jh, dw, dh);
   // O plano de video e posicionado em pixels da superficie, o layout em 1920x1080
   // (#176: com drawable 3840x2160 o video ocupava um quarto da tela).
   video_escala_definir(dw, dh);
@@ -1740,7 +1776,7 @@ int main(int argc, char **argv) {
   SDL_GL_GetDrawableSize(win, &dw, &dh);
 #ifdef NV_TOUCH_UI
   layout_tela_definir(dw, dh);
-  printf("[interface] modo=%s drawable=%dx%d canvas=%.0fx%.0f\n",
+  printf("[interface] mode=%s drawable=%dx%d canvas=%.0fx%.0f\n",
          layout_modo_mobile() ? "mobile" : "tv", dw, dh, NV_TELA_W, NV_TELA_H);
 #endif
   glViewport(0, 0, dw, dh);
@@ -1763,7 +1799,7 @@ int main(int argc, char **argv) {
   { char f[600];
     snprintf(f, sizeof f, "%s/teste-travar-arranque", dados_dir());
     if (dados_dir()[0] && access(f, F_OK) == 0) {
-      printf("[android] teste: arranque preso de proposito (%s)\n", f); fflush(stdout);
+      printf("[android] teste: startup preso of proposito (%s)\n", f); fflush(stdout);
       android_etapa("teste-travar-arranque");
       for (;;) SDL_Delay(1000);
     } }
@@ -1773,7 +1809,7 @@ int main(int argc, char **argv) {
   // parse de argumento e SDL_Init, que nao dependem de nada nosso.
   printf("[arranque] marco_iniciar\n"); fflush(stdout);
   marco_iniciar();
-  printf("[arranque] rede_preparar\n"); fflush(stdout);
+  printf("[arranque] network_preparar\n"); fflush(stdout);
   NV_ETAPA("rede_preparar");
   // ANTES de tex_iniciar e de app_iniciar, que sao quem cria os fios de rede.
   // Discord alone uses the bundled Mozilla roots on native TV builds.
@@ -1805,7 +1841,7 @@ int main(int argc, char **argv) {
   // API antes de tocar: -1 = desconhecido, nao penaliza. Android informa a
   // tela pelo NvPlayer (nativeTela); webOS nao tem consulta antes do pipeline.
   stream_definir_tela(-1, 0);
-  printf("[video] samsung tela hdr=-1 dv=0\n");
+  printf("[video] samsung screen HDR=-1 DV=0\n");
 #endif
   // NIVEL DE GPU (gpunivel.h): le GL_*, marca a GPU fraca no perfil e decide
   // o nivel de partida ANTES de tex_iniciar, que tira o perfil do aparelho.
@@ -1830,11 +1866,11 @@ int main(int argc, char **argv) {
   video_tpk_zoom_roi_definir(ajustes_trailer_zoom_tpk());
 #endif
   texto_sistema_mic_modo(ajustes_mic_busca());   // .tpk/.wgt; nas outras nao faz nada
-  printf("[arranque] gfx_iniciar (compila os shaders)\n"); fflush(stdout);
+  printf("[arranque] gfx_iniciar (compila the shaders)\n"); fflush(stdout);
   marco("gfx_iniciar");
   NV_ETAPA("gfx_iniciar (shaders)");
   arranque_etapa("gfx_iniciar");
-  if (!gfx_iniciar()) { printf("[arranque] gfx_iniciar FALHOU\n"); fflush(stdout); return 1; }
+  if (!gfx_iniciar()) { printf("[arranque] gfx_iniciar failed\n"); fflush(stdout); return 1; }
   printf("[arranque] gfx_iniciar ok\n"); fflush(stdout);
   // A marca da abertura (#213), ANTES do primeiro quadro: ele ja nasce com ela,
   // no lugar em que o splash do sistema a deixou.
@@ -2107,7 +2143,7 @@ int main(int argc, char **argv) {
             (e.key.keysym.sym == SDLK_RETURN || e.key.keysym.sym == SDLK_KP_ENTER))
           descanso_pedir_abrir();
         if (esmaecer_apagado()) {
-          printf("[descanso] entrada t=%u tipo=0x%x sc=%d sym=%d estagio=%d estilo=%d item=%d player=%d trailer=%d/%d video=%d/%d\n",
+          printf("[descanso] entrada t=%u type=0x%x sc=%d sym=%d estagio=%d estilo=%d item=%d player=%d trailer=%d/%d video=%d/%d\n",
                  SDL_GetTicks(), e.type,
                  e.type == SDL_KEYDOWN || e.type == SDL_KEYUP ? (int)e.key.keysym.scancode : -1,
                  e.type == SDL_KEYDOWN || e.type == SDL_KEYUP ? (int)e.key.keysym.sym : -1,
@@ -2165,7 +2201,7 @@ int main(int argc, char **argv) {
           default: break;
         }
         if (ev) {
-          printf("[ciclo] janela=%s t=%u descanso=%d estagio=%d player=%d trailer=%d/%d video=%d/%d rss=%.1fMB\n",
+          printf("[ciclo] window=%s t=%u descanso=%d estagio=%d player=%d trailer=%d/%d video=%d/%d rss=%.1fMB\n",
                  ev, SDL_GetTicks(), esmaecer_descanso(), esmaecer_estagio(), player_aberto(),
                  trailer_aberto(), trailer_pausado(), video_ativo(), video_tocando(), rssMB());
           fflush(stdout);
@@ -2479,7 +2515,7 @@ int main(int argc, char **argv) {
     gfx_novo_quadro();
     // Amostra: os desenhos grandes de UM quadro a cada 30 (meio segundo).
     gfx_rastro_grandes = rastroQuadros && (quadros % 30) == 0;
-    if (gfx_rastro_grandes) printf("[qd-rect] --- quadro\n");
+    if (gfx_rastro_grandes) printf("[qd-rect] --- frame\n");
     tex_novo_quadro();
     gfx_sem_recorte();
     fPrep = NV_DT(t0);
@@ -2641,13 +2677,13 @@ int main(int argc, char **argv) {
       // o numerico depois, o JSON com decimal voltaria a sair com virgula.
       { struct lconv *lc = localeconv();
         if (lc && lc->decimal_point && strcmp(lc->decimal_point, ".")) {
-          printf("[locale] numerico trocado por fora (\"%s\"): de volta ao C\n", lc->decimal_point);
+          printf("[locale] numerico trocado by outside (\"%s\"): back to the C\n", lc->decimal_point);
           setlocale(LC_NUMERIC, "C");
         } }
       { double sMed, sPior; int sN = swapint_colher(&swapInt, &sMed, &sPior);
-        if (sN > 0) printf("[swap] periodo=%.2fms med=%.2fms pior=%.1fms n=%d limite-jank=%.1fms\n",
+        if (sN > 0) printf("[swap] periodo=%.2fms med=%.2fms worst=%.1fms n=%d limite-jank=%.1fms\n",
                            swapint_periodo(&swapInt), sMed, sPior, sN, swapint_limite_jank(&swapInt)); }
-      printf("FPS=%.1f pior=%.1fms janks=%d | pior-quadro: texto %.1fms em %d linhas"
+      printf("FPS=%.1f worst=%.1fms janks=%d | pior-quadro: text %.1fms in %d lines"
              " | gpu-cache=%d %.1fMB tela=%d/%.1fMB fila-tex=%d tex-despejos=%d(q=%d) disco-direto=%d neg-arte=%d"
              " | despejos=%d | cache-arte=%ld/%ldB hit=%ld miss=%ld grav=%ld err=%ld essenciais=%ld/%ld"
              " | fs-backend=%s idbfs=%s sync=%s ok=%d err=%d pend=%d custo=%d/%.1fms recovery=%d"
@@ -2686,7 +2722,7 @@ int main(int argc, char **argv) {
       // Heap linear, nao RAM total do processo: GPU e memoria JS ficam fora.
       // uordblks inclui pilhas dos pthreads e dados alocados pelo malloc.
       { struct mallinfo mi = mallinfo();
-        printf("[mem] WASM=%.1f MiB malloc=%.1f MiB livre-no-heap=%.1f MiB\n",
+        printf("[mem] WASM=%.1f MiB malloc=%.1f MiB free in heap=%.1f MiB\n",
                emscripten_get_heap_size() / 1048576.0,
                mi.uordblks / 1048576.0, mi.fordblks / 1048576.0); }
       // O NAVEGADOR, visto de fora do WASM (20/09/2026, #72, registros 10 e
@@ -2735,7 +2771,7 @@ int main(int argc, char **argv) {
       // one when both show as "33" to the CPU.
       { double gMed = 0, gPior, gUlt, gP90 = gputempo_p90(); int gN = gputempo_colher(&gMed, &gPior, &gUlt);
         int janelaTv = resolucaoTvJanela(agora, ultRelato, dw, dh, pedeW, pedeH);
-        if (gN > 0) printf("[gpu-tempo] med=%.1fms pior=%.1fms ult=%.1fms n=%d\n", gMed, gPior, gUlt, gN);
+        if (gN > 0) printf("[gpu-tempo] med=%.1fms worst=%.1fms ult=%.1fms n=%d\n", gMed, gPior, gUlt, gN);
         // AUTOMATIC 4K (resolucao.h): probe, then watch. Same validity rule as below.
         if (autoPediu && janelaTv) {
           static ResAuto ra; static int iniciou, avisouSem;
@@ -2743,7 +2779,7 @@ int main(int argc, char **argv) {
           if (dw <= (int)NV_TELA_W) {
             if (!avisouSem) {
               avisouSem = 1;
-              printf("[4k] automatico: 1080p (a TV nao concedeu 4K)\n");
+              printf("[4k] automatic: 1080p (the TV not concedeu 4K)\n");
               dados_gravar(RES_ARQ_AUTO, "1080 " NV_VERSAO "\n");
             }
           } else if (!gpun_alvo_1080_ativo() && ra.estado != RES_AUTO_1080) {
@@ -2753,10 +2789,10 @@ int main(int argc, char **argv) {
             double p90 = gN > 0 ? gP90 : 0.0;
             int r = res_auto_amostra(&ra, fpsJan, p90, valida);
             if (r == RES_AUTO_APROVOU) {
-              printf("[4k] automatico: 4K (gpu p90=%.1f ms) fps=%.1f\n", ra.pior, fpsJan);
+              printf("[4k] automatic: 4K (GPU p90=%.1f ms) fps=%.1f\n", ra.pior, fpsJan);
               dados_gravar(RES_ARQ_AUTO, "4k " NV_VERSAO "\n");
             } else if (r == RES_AUTO_REBAIXOU) {
-              printf("[4k] automatico: 1080p (gpu p90=%.1f ms) fps=%.1f\n", p90, fpsJan);
+              printf("[4k] automatic: 1080p (GPU p90=%.1f ms) fps=%.1f\n", p90, fpsJan);
               gpun_alvo_1080();
               dados_gravar(RES_ARQ_AUTO, "1080 " NV_VERSAO "\n");
               if (autoEst == RES_AUTO_4K)
@@ -2773,7 +2809,7 @@ int main(int argc, char **argv) {
           int valida = SDL_GetTicks() > 10000u && !abertura_ativa() &&
                        !player_aberto() && !player_mini_ativo();
           if (res_vigia_amostra(&vigia4k, fpsJan, gN > 0 ? gMed : 0.0, valida)) {
-            printf("[4k] recuo: gpu=%.1fms fps=%.1f em %d relatorios seguidos -> 1080p nesta "
+            printf("[4k] recuo: GPU=%.1fms fps=%.1f in %d relatorios in the row -> 1080p in this "
                    "sessao e nas proximas\n", gN > 0 ? gMed : 0.0, fpsJan, RES_4K_SEGUIDAS);
             gpun_alvo_1080();
             dados_gravar(RES_ARQ_RECUO, "1\n");
@@ -2782,7 +2818,7 @@ int main(int argc, char **argv) {
           }
         } }
       if (pior > 33.0) {
-        printf("[quadro] pior=%.1fms | ev=%.1f bomb=%.1f(%d tex, %.1fMB)"
+        printf("[quadro] worst=%.1fms | ev=%.1f bomb=%.1f(%d tex, %.1fMB)"
                " upd=%.1f clr=%.1f des=%.1f aux=%.1f swap=%.1f tela=%s trans=%s\n",
                pior, pEv, pBomb, pUplN, pUplB / 1048576.0,
                pUpd, pClr, pDes, pAux, pSwap, pTela, pTrans);
@@ -2791,7 +2827,7 @@ int main(int argc, char **argv) {
         // prep = luz ambiente + vidro fosco, gl = o glClear (primeira chamada
         // GL depois do swap: e onde o driver espera o buffer da janela).
         if (pClr > 100.0)
-          printf("[quadro-clr] clr=%.1f prep=%.1f gl=%.1f resto=%.1f\n",
+          printf("[quadro-clr] clr=%.1f prep=%.1f GL=%.1f rest=%.1f\n",
                  pClr, pPrep, pGlClr, pClr - pPrep - pGlClr);
         // O `des` DO PIOR QUADRO REPARTIDO, NO LOG. Ate aqui so ia para
         // /tmp/nuvio-fps.txt, que no Android nao existe: a TCL do dono
@@ -2800,7 +2836,7 @@ int main(int argc, char **argv) {
         // ou preenchimento. Mesma condicao do [quadro]: so com jank.
         // (os relogios de gfx_rect e da busca de textura so existem com
         // -DNV_PERF_FINO; as contagens e o `out` existem sempre)
-        printf("[quadro-des] rects=%d(p%d,b%d) out=%.1fms/%d fill=%.2fx cheias=%d texto=%.1fms/%d tela=%s trans=%s\n",
+        printf("[quadro-des] rects=%d(p%d,b%d) out=%.1fms/%d fill=%.2fx cheias=%d text=%.1fms/%d screen=%s trans=%s\n",
                pNRect, pNProg, pNBind, pOutMs, pNOut, pFill, pNCheio, piorTxtMs, piorTxtN, pTela, pTrans);
       }
       // Instrumento de campo (gfx.h, gfx_modos_desligados): a lista em
@@ -2820,7 +2856,7 @@ int main(int argc, char **argv) {
                          if (v >= 0 && v < GFX_NMODOS) m |= 1ull << v; q = fim; }
           } }
 #endif
-        if (m != gfx_modos_desligados) { printf("[gpu-modos] desligados=%llx\n", m); gfx_modos_desligados = m; }
+        if (m != gfx_modos_desligados) { printf("[gpu-modos] off=%llx\n", m); gfx_modos_desligados = m; }
         // Field instruments on Android, where there is no /tmp (all read once per
         // 3 s report, all no-ops when the property is unset or "0"):
         //   debug.nuvio.quadros 1  -> per-frame trace, same as /tmp/nuvio-quadros
@@ -2861,17 +2897,17 @@ int main(int argc, char **argv) {
           int lay = ajustes_home_layout(), cor = ajustes_cor_viva(), vid = ajustes_vidro();
           if (lay != sLay || cor != sCor || vid != sVid) {
             sLay = lay; sCor = cor; sVid = vid;
-            printf("[gpu-modos] sessao: layout=%d cor-viva=%d vidro=%d\n", lay, cor, vid);
+            printf("[gpu-modos] session: layout=%d cor-viva=%d glass=%d\n", lay, cor, vid);
           } }
         if (lenta) { ultModos = agora;
-          printf("[gpu-modos] lento: fps=%.1f layout=%d cor-viva=%d vidro=%d tela=%s\n",
+          printf("[gpu-modos] slow: fps=%.1f layout=%d cor-viva=%d glass=%d screen=%s\n",
                  fpsAgora, ajustes_home_layout(), ajustes_cor_viva(), ajustes_vidro(),
                  app_tela_nome()); }
         if (fo || lenta || forcaFill || getenv("NUVIO_FILL_MODOS")) {
           int k; printf("[gpu-modos] fill: forca=%.2f |", nv_ambiente_forca);
           for (k = 0; k < GFX_NMODOS; k++) if (gfx_fill_modo_ult[k] > 0.02) printf(" %d=%.2f", k, gfx_fill_modo_ult[k]);
           // gpu = o que a GPU pinta de fato (gfx.h, gfx_fill_gpu); mist = a parte com mistura
-          printf(" | gpu=%.2f mist=%.2f med=%.2f pico=%.2f\n", gfx_fill_gpu_ult, gfx_fill_gpu_mist_ult,
+          printf(" | GPU=%.2f mist=%.2f med=%.2f pico=%.2f\n", gfx_fill_gpu_ult, gfx_fill_gpu_mist_ult,
                  gpuFillN ? gpuFillSoma / gpuFillN : 0.0, gpuFillPico);
         }
         gpuFillSoma = 0.0; gpuFillPico = 0.0; gpuFillN = 0; }
@@ -2879,7 +2915,7 @@ int main(int argc, char **argv) {
       // Quanto de tela o pior quadro pintou (gfx_fill, em telas 1920x1080) e
       // em que nivel de GPU (gpunivel.h): e o que separa "a GPU nao da conta
       // deste quadro" de "este quadro pinta mais que o normal".
-      printf("[gpu] nivel=%d fill-pior=%.2fx cheias=%d rects=%d\n",
+      printf("[gpu] level=%d fill-pior=%.2fx cheias=%d rects=%d\n",
              gpun_nivel(), pFill, pNCheio, pNRect);
 #endif
       fflush(stdout);
@@ -2920,17 +2956,32 @@ int main(int argc, char **argv) {
     char line[320];
     if (perftv_flush(&perfTv, line, sizeof line)) { puts(line); fflush(stdout); }
   }
+  // v2.21: SAIDA LIMPA COM PRAZO. Se um fio nao parar em 3 s, o SIGALRM encerra
+  // o processo em silencio (o tratador nao abre dialogo nem relata queda).
+  printf("[saida] start\n");
+  fflush(stdout);
+#ifdef NV_SINAL_TERMINAR
+  alarm(3);
+#endif
   gfx_borrao_encerrar();
   gfx_snap_encerrar();
   app_encerrar();
+  printf("[saida] app stopped\n");
+  fflush(stdout);
   // Motor P2P embutido: cancela e espera o destroy por ate P2PM_SAIDA_MS; o
   // cache so e apagado depois do destroy (ou no proximo inicio). No-op sem motor.
   p2pmotor_saida();
+  printf("[saida] engine p2p stopped\n");
+  fflush(stdout);
   ajustes_log_vazar_tudo();
   corviva_gravar_se_preciso(1);
+  printf("[saida] settings gravados\n");
+  fflush(stdout);
   tex_encerrar();
   txt_encerrar();
   gfx_encerrar();
+  printf("[saida] texturas and video encerrados\n");
+  fflush(stdout);
   SDL_GL_DeleteContext(ctx);
   SDL_DestroyWindow(win);
   IMG_Quit();
@@ -2946,7 +2997,7 @@ int main(int argc, char **argv) {
   // "fim" em todo log de saida da Samsung 1.5.0. Repor o hint aqui fecha isso.
   SDL_SetHint(SDL_HINT_EMSCRIPTEN_ASYNCIFY, "0");
 #endif
-  printf("fim\n");
+  printf("end\n");
 #ifdef __EMSCRIPTEN__
   // SAIR DE VERDADE NO TIZEN. Aqui o laco de quadro acabou e o main devolve,
   // mas com EXIT_RUNTIME=0 a pagina CONTINUA no ar — com o canvas parado no

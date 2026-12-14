@@ -564,7 +564,7 @@ int fonteregra_do_blob(const char *json) {
   if (mudou) { versao++; gravarSemTrava(ARQ); }
   pthread_mutex_unlock(&trava);
   free(b);
-  if (mudou) { printf("[fonteregra] conta: %d campo(s) do auto-play mudaram\n", mudou); fflush(stdout); }
+  if (mudou) { printf("[fonteregra] account: %d campo(s) of the auto-play mudaram\n", mudou); fflush(stdout); }
   return mudou;
 }
 

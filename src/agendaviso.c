@@ -8,6 +8,7 @@
 #include "anim.h"
 #include "layout.h"
 #include "ajustes.h"
+#include "postercomum.h"
 #include "idioma.h"
 #define NV_ESCALA_TELA_ATIVA   // mede pela tela do fator ativo (escala.h)
 #include "escala.h"
@@ -196,7 +197,8 @@ static void agendaviso_desenharCorpo_(Uint32 agora) {
       const AgItem *it = &itens[i];
       GfxRect cz = { tx, ty + (AV_LINHA - AV_CARTAZ * 1.5f) * 0.5f,
                      AV_CARTAZ, AV_CARTAZ * 1.5f };
-      GLuint tex = it->poster[0] ? tex_obter_larg(it->poster, AV_CARTAZ) : 0;
+      const char *po = postercomum_campos(NULL, it->imdb, 0, "series", it->poster, NULL, NULL);
+      GLuint tex = po[0] ? tex_obter_larg(po, AV_CARTAZ) : 0;
       float px = tx + AV_CARTAZ + 24.0f;
       char linha[220];
       if (tex) {

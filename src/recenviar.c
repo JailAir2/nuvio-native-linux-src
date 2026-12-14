@@ -958,10 +958,10 @@ static void desenhaEnvio(float x, float y, float w, float h, float a, Uint32 ago
     else gfx_rect(d, 0, GFX_DISCO, 0, 0, 0, 0, .141f, .149f, .173f, a);
     gfx_icone((GfxRect){ d.x + 20.0f, d.y + 20.0f, 32.0f, 32.0f }, "aj_triangle-alert",
               .94f, .745f, .51f, a);
-    txt_desenhar_alpha(txt_linha_corta(TXT_ILHA_NOME, "Não foi possível enviar agora.",
+    txt_desenhar_alpha(txt_linha_corta(TXT_ILHA_NOME, i18n("Não foi possível enviar agora."),
                                        243, 242, 239, 255, w - 96.0f),
                        x + 96.0f, y + 8.0f, a);
-    txt_bloco_corta(TXT_ILHA_TEXTO, "Confira a internet e tente de novo.", 243, 242, 239,
+    txt_bloco_corta(TXT_ILHA_TEXTO, i18n("Confira a internet e tente de novo."), 243, 242, 239,
                     x + 96.0f, y + 44.0f, w - 96.0f, 30.0f, .62f * a, 2);
     desenhaLinha(0, x, y + 120.0f, w, a); }
 }
@@ -1004,7 +1004,7 @@ static void recenviar_desenharCorpo_(Uint32 agora) {
                          243, 242, 239, 255, RE_IW_AMIGOS),
                        lx, ly + 26.0f, ac);
     cyy = ly + RE_CAB;
-    plrui_kicker("Seu código", lx, cyy, 243, 242, 239, .45f * ac);
+    plrui_kicker(i18n("Seu código"), lx, cyy, 243, 242, 239, .45f * ac);
     cyy += 30.0f;
     cyy += desenhaCodigo(lx, cyy, RE_IW_AMIGOS, ac) + 16.0f;
     // EM BLOCO: em ingles a frase e mais longa que em portugues, e uma linha
@@ -1036,7 +1036,7 @@ static void recenviar_desenharCorpo_(Uint32 agora) {
     if (pagina == RE_PAG_ENVIO) titulo = NULL;
     if (pagina == RE_PAG_CONTATOS && semServico()) titulo = "Sem conexão com o serviço";
     else if (pagina == RE_PAG_CONTATOS && nCtts == 0) titulo = "Nenhum amigo ainda";
-    plrui_kicker("Recomendar a um amigo", rx, ly + 2.0f, 243, 242, 239, .45f * ac);
+    plrui_kicker(i18n("Recomendar a um amigo"), rx, ly + 2.0f, 243, 242, 239, .45f * ac);
     if (pagina != RE_PAG_ENVIO) desenhaPassos(rx + RE_RW, ly + 8.0f, ac);
     if (titulo)
       txt_desenhar_alpha(txt_linha_corta(TXT_ILHA_TITULO, titulo, 243, 242, 239, 255, RE_RW),

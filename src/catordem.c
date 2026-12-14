@@ -243,7 +243,7 @@ int catordem_ler(const char *resposta) {
   alvo = vivo;                    // so este fio troca `vivo`: ler sem trava
   antes = assinaturaLida();
   nAntesOrdem = nOrdem; nAntesOcultos = nOcultos;
-  if (!resposta || !*resposta) { printf("[catordem] resposta vazia\n"); return 0; }
+  if (!resposta || !*resposta) { printf("[catordem] answer empty\n"); return 0; }
   blob = blobDe(resposta, &fim);
   // DIZ QUAL DOS CASOS E. Este ponto ja devolveu 0 em silencio uma vez, e do
   // lado de fora "a home nao obedeceu" ficava indistinguivel de "o servidor
@@ -259,9 +259,9 @@ int catordem_ler(const char *resposta) {
     const char *q = resposta;
     while (*q && (unsigned char)*q <= ' ') q++;
     if (q[0] == '[' && q[1] == ']')
-      printf("[catordem] a conta nao gravou ordem de catalogos neste perfil\n");
+      printf("[catordem] the account not wrote order of catalogs in this profile\n");
     else
-      printf("[catordem] sem settings_json reconhecivel em: %.80s\n", resposta);
+      printf("[catordem] without settings_json reconhecivel in: %.80s\n", resposta);
     return 0;
   }
 
@@ -277,7 +277,7 @@ int catordem_ler(const char *resposta) {
     // Nenhum dos dois formatos respondeu: a conta nao tem ordem gravada. Nao e
     // ordem VAZIA — devolver a lista local para o comeco aqui apagaria a home.
     if (!a && !d) {
-      printf("[catordem] a conta nao gravou ordem nem catalogos ocultos\n");
+      printf("[catordem] the account not wrote order nem catalogs ocultos\n");
       alvo = vivo;
       return 0;
     }
@@ -304,14 +304,14 @@ int catordem_ler(const char *resposta) {
   // conta sem ordem configurada e uma leitura que falhou davam a mesma linha
   // (nenhuma), e "a home nao obedeceu" nao tem como ser respondido assim.
   if (mudou)
-    printf("[catordem] %d na ordem da conta, %d desligadas\n", nOrdem, nOcultos);
+    printf("[catordem] %d in the order of the account, %d desligadas\n", nOrdem, nOcultos);
   // O TETO NAO E MAIS MUDO (#255): o que passou dele perde posicao e o
   // "desligado" — um catalogo desligado no web pode voltar como fileira.
   if (nAlem)
-    printf("[catordem] %d item(ns) da conta alem do teto de %d: ficam sem posicao e sem desligar\n",
+    printf("[catordem] %d item(ns) of the account alem of the ceiling of %d: stay without position and without desligar\n",
            nAlem, CATORD_MAX);
   else if (!temOrdem)
-    printf("[catordem] a conta nao tem ordem de catalogos gravada\n");
+    printf("[catordem] the account not has order of catalogs written\n");
   return mudou;
 }
 

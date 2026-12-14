@@ -292,6 +292,18 @@ NUVIO_ENGINE_API nuvio_engine_status nuvio_engine_stop_stream(
     const char* stream_id,
     uint64_t* request_id
 );
+/* v2.23 window follow: moves the window of pieces that get priority with the
+ * play position. The pieces that hold the bytes [offset_bytes, offset_bytes +
+ * window_bytes) of this stream are scheduled ahead of the rest of the file,
+ * the same way the engine already prioritises the window of the reader. Call
+ * it as playback advances (about once a second). Values are clamped to the
+ * file; window_bytes = 0 keeps the pieces of one piece size. */
+NUVIO_ENGINE_API nuvio_engine_status nuvio_engine_set_stream_window(
+    nuvio_engine* engine,
+    const char* stream_id,
+    uint64_t offset_bytes,
+    uint64_t window_bytes
+);
 NUVIO_ENGINE_API nuvio_engine_status nuvio_engine_get_stats(
     nuvio_engine* engine,
     nuvio_engine_stats* stats

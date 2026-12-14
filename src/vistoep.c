@@ -68,7 +68,7 @@ static int definir(const char *imdb, int temporada, int episodio, int visto) {
   if (n >= VE_MAX) {
     if (!avisouTeto) {
       avisouTeto = 1;
-      printf("[vistoep] teto de %d episodios; o mapa para de crescer\n", VE_MAX);
+      printf("[vistoep] ceiling of %d episodes; the map to of crescer\n", VE_MAX);
       fflush(stdout);
     }
     return 0;
@@ -187,9 +187,9 @@ void vistoep_fonte_log(const char *imdb, const char *fonte, const VistoFonte *c)
                           c->par[i].temporada, c->par[i].episodio);
   if (c->bloqueados > k && u + 5 < sizeof quais) snprintf(quais + u, sizeof quais - u, " ...");
   if (c->vistos)
-    printf("[visto] marcado por %s-importacao pos=0 dur=0 assistido=0s id=%s n=%d (sem reproducao local)\n",
+    printf("[visto] marked by %s-importacao after=0 dur=0 watched=0s id=%s n=%d (without playback local)\n",
            fonte, imdb, c->vistos);
-  printf("[vistoep] %s: %s +%d (bloqueados %d%s; remoto mais novo %d)\n", imdb, fonte,
+  printf("[vistoep] %s: %s +%d (bloqueados %d%s; remote more new %d)\n", imdb, fonte,
          c->vistos, c->bloqueados, quais, c->venceu);
   fflush(stdout);
 }
@@ -453,7 +453,7 @@ int vistoep_ler_progresso(const char *imdb, const char *json) {
   memset(&conta, 0, sizeof conta);
   fim = json + strlen(json);
   temps = js_array(json, fim, "seasons");
-  if (!temps) { printf("[vistoep] %s: resposta sem \"seasons\"\n", imdb); fflush(stdout); return -1; }
+  if (!temps) { printf("[vistoep] %s: answer without \"seasons\"\n", imdb); fflush(stdout); return -1; }
   for (; temps && *temps == '{'; temps = js_prox(js_fim(temps))) {
     const char *ft = js_fim(temps), *eps;
     double temporada;
@@ -489,7 +489,7 @@ int vistoep_ler_progresso(const char *imdb, const char *json) {
     }
     if (ft >= fim) break;
   }
-  printf("[vistoep] %s: %d episodios no mapa (%d vistos)\n",
+  printf("[vistoep] %s: %d episodes in the map (%d seen)\n",
          imdb, total, vistoep_contar(imdb));
   vistoep_fonte_log(imdb, "trakt", &conta);
   return total;

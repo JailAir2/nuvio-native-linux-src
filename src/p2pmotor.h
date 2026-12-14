@@ -51,7 +51,7 @@
 #endif
 #ifndef P2PM_DURO_MAX_MB   // teto DURO absoluto da pasta; nunca > 1/2 do livre ao subir
 #ifdef NV_ANDROID
-#define P2PM_DURO_MAX_MB 192 // 160 MiB streaming window plus 32 MiB headroom
+#define P2PM_DURO_MAX_MB 640 // v2.22: 600 MiB cache ahead plus 40 MiB headroom
 #else
 #define P2PM_DURO_MAX_MB 1536
 #endif
@@ -149,6 +149,16 @@ void p2pmotor_parar(void);
 // Saida do app (ver acima).
 void p2pmotor_saida(void);
 
+// #334/v2.23: SEGUE A POSICAO. O motor da prioridade as pecas do trecho
+// [offset, offset + janela) do arquivo deste stream, do mesmo jeito que ele ja
+// priorizava a janela do leitor. Chamar enquanto toca, cerca de uma vez por
+// segundo, com a posicao de reproducao. Sem motor de pe (ou .so antiga sem a
+// funcao) nao faz nada.
+void p2pmotor_seguir(uint64_t offset, uint64_t janela);
+
+// Nome do arquivo que esta tocando (o escolhido no torrent); "" sem motor.
+void p2pmotor_nome_arquivo(char *out, unsigned n);
+
 // Motivo da ultima parada pela vigia (P2P_ERR_SEM_ESPACO/DISCO/RAM) e zera;
 // 0 sem nada. Fio da tela, a cada quadro: um atomico.
 int p2pmotor_motivo_parada(void);
@@ -160,6 +170,7 @@ typedef struct {
   uint64_t disco_teto, disco_duro, disco_usado, livre;
   uint64_t ram_teto, ram_duro, ram_usada;
   uint64_t baixando_bps;
+  uint64_t enviando_bps;     // v2.23: upload do motor (painel de informacoes)
   unsigned pares;
 } P2pmEstado;
 void p2pmotor_estado(P2pmEstado *e);
@@ -188,6 +199,7 @@ typedef struct {
 } P2pmConfig;
 typedef struct {
   uint64_t ram_usada, disco_motor, baixando_bps;
+  uint64_t enviando_bps;     // v2.23: upload do motor (painel de informacoes)
   uint64_t baixado;          // bytes do torrent recebidos desde que o motor subiu
   unsigned pares;
   // v2.1: os numeros que explicam uma espera longa ("sem pares" precisa dizer
@@ -212,6 +224,7 @@ typedef struct {
   int  (*preparar)(void *motor, const char *tid, uint32_t idx, uint64_t *rid);
   void (*parar_stream)(void *motor, const char *sid);
   void (*remover)(void *motor, const char *tid);
+  void (*seguir)(void *motor, const char *sid, uint64_t offset, uint64_t janela);
   int  (*stats)(void *motor, P2pmStats *s);
 } P2pmOps;
 // NULL sem -DNV_P2P_MOTOR (ou, no .tpk, sem a libnuvio_engine.so no pacote).

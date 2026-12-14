@@ -1228,7 +1228,7 @@ static void desenharDuelo(Uint32 agora, float a) {
   if (!am) return;
   // QUEM: eu a esquerda, o amigo a direita (a ordem dos numeros embaixo).
   { float a1 = a * surge(0);
-    TxtLinha voce = txt_linha(TXT_ROW_TITULO, "Você", 245, 245, 243, 255);
+    TxtLinha voce = txt_linha(TXT_ROW_TITULO, i18n("Você"), 245, 245, 243, 255);
     TxtLinha ele = txt_linha_corta(TXT_ROW_TITULO, am->nome, 245, 245, 243, 255, (PF_W * 0.3f) / PF_ESC_QUEM);
     float we = (float)ele.w * PF_ESC_QUEM;
     avatarEu((GfxRect){ PF_X, y, PF_QUEM, PF_QUEM }, 0, a1);

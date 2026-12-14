@@ -795,7 +795,7 @@ static int pedir(const PxConta *c, const char *url, const char *token, const cha
     p.tls_pessoal = 1;
     if (!strncmp(url, "https://", 8)) {
       static int avisado;
-      if (!avisado) { avisado = 1; printf("[plex] TLS: certificado nao verificado (servidor pessoal)\n"); }
+      if (!avisado) { avisado = 1; printf("[plex] TLS: certificado not verificado (server pessoal)\n"); }
     }
   }
   rede_pedir(&p, r);

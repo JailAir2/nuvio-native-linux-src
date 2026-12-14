@@ -127,7 +127,7 @@ static void proxima(void) {
   while (S.cena < NCENAS && !quer(S.cena)) S.cena++;
   S.passo = 0; S.q = 0; fps_zerar(&S.a);
   if (S.cena >= NCENAS) {
-    printf("[fps-cena] fim falhas=%d\n", S.falhas);
+    printf("[fps-cena] end failures=%d\n", S.falhas);
     S.ativo = 0;
   }
 }
@@ -156,7 +156,7 @@ int fpscena_quadro(double ms, int upl) {
   p = &c->passos[S.passo];
   if (p->medir && (S.q == 0 || S.q + 1 >= p->quadros) && S.estado && !S.estado(c->nome)) {
     // wrong screen/focus: the numbers would belong to another scene
-    printf("[fps-gate] %s FALHA tela inesperada\n", c->nome);
+    printf("[fps-gate] %s Fails screen inesperada\n", c->nome);
     S.falhas++; S.cena++; proxima();
     return 0;
   }

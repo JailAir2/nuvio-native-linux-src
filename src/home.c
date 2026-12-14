@@ -1300,7 +1300,7 @@ static void desenhaArteAusente(GfxRect r, float raio, const CatItem *item,
                                float alpha) {
   gfx_cor(r, raio, NV_COR_ESQUELETO_R, NV_COR_ESQUELETO_G,
           NV_COR_ESQUELETO_B, alpha);
-  TxtLinha estado = txt_linha_corta(TXT_CAPTION, "Arte indisponível",
+  TxtLinha estado = txt_linha_corta(TXT_CAPTION, i18n("Arte indisponível"),
                                     184, 188, 198, 255, r.w - 32.0f);
   float centro = r.y + r.h * 0.5f;
   txt_desenhar_alpha(estado, r.x + (r.w - estado.w) * 0.5f,
@@ -1355,7 +1355,9 @@ static const char *arte_por_formato(const CatItem *item, int deitado) {
   }
   // POSTER PERSONALIZADO (posterprov.h): so o cartaz retrato de card. Desligado
   // (padrao) ou sem id que o provedor entenda, devolve item->poster como veio.
-  { const char *p = posterprov_card_addon(item->origem, item->imdb, item->tmdb, item->tipo, item->poster);
+  // v2.30: o caminho unico (postercomum.h): addon de arte, cartaz do item,
+  // fundo, arte de canal/pasta. So sem as quatro o card fica com o titulo.
+  { const char *p = postercomum_item(item);
     if (p && p[0]) return p; }
   return item->backdrop[0] ? item->backdrop : NULL;
 }
@@ -2472,7 +2474,7 @@ static void homeAtualizarReferenciasArte(void) {
       int idx = fileiraItemIndice(&fileiras[r], i);
       const CatItem *it = cat_item(idx);
       if (!it) continue;
-      homeMarcarURL(posterprov_card_addon(it->origem, it->imdb, it->tmdb, it->tipo, it->poster), largura);
+      homeMarcarURL(postercomum_item(it), largura);
       homeMarcarURL(it->logo, largura * 0.65f);
       homeMarcarURL(it->backdrop, largura);
     }
@@ -2502,8 +2504,8 @@ int home_iniciar(const char *dirArte) {
   }
   carregaDir(dirArte, bd, &nBd, NULL);
   carregaDir(dirArte, pst, &nPst, "poster");
-  if (!nBd) { printf("home: nenhum backdrop em %s\n", dirArte); return 0; }
-  if (!nPst) { printf("home: sem posters retrato, Top 10 usara backdrop\n"); }
+  if (!nBd) { printf("home: in the backdrop in %s\n", dirArte); return 0; }
+  if (!nPst) { printf("home: without posters retrato, Top 10 usara backdrop\n"); }
 
   // A HOME ABRE NO DESTAQUE. Era aqui que morava a nota dizendo que o hero e
   // informativo e que a navegacao comeca na primeira fileira — deixou de ser
@@ -2519,7 +2521,7 @@ int home_iniciar(const char *dirArte) {
   // abre no primeiro cartaz; o que a sessao lembra nasce em posCapturar, na
   // primeira remontagem.
   heroTrocaEm = SDL_GetTicks() + NV_HERO_INTERVALO_MS;
-  printf("home: %d backdrops, %d posters, %d fileiras\n", nBd, nPst, nFileiras);
+  printf("home: %d backdrops, %d posters, %d rows\n", nBd, nPst, nFileiras);
   return 1;
 }
 
@@ -3437,7 +3439,7 @@ static void sincronizarFileiras(void) {
       // veio se voltar a acontecer.
       for (j = 0; j < w && !repetida; j++) repetida = !strcmp(arranjo[j].chave, f->chave);
       if (repetida) {
-        printf("[home] fileira repetida descartada: %s\n", f->chave);
+        printf("[home] row repetida dropped: %s\n", f->chave);
         continue;
       }
       arranjo[w++] = *f;
@@ -3517,7 +3519,7 @@ static void sincronizarFileiras(void) {
       memcpy(streamBarra, fileiras[q].folders, sizeof(int) * (size_t)nStreamBarra);
       memmove(fileiras + q, fileiras + q + 1, sizeof(Fileira) * (size_t)(destino - q - 1));
       destino--;
-      printf("[home] Streaming na barra (Dinamica): %d pastas\n", nStreamBarra);
+      printf("[home] Streaming in the barra (Dinamica): %d folders\n", nStreamBarra);
       break;
     }
   }
@@ -3602,8 +3604,8 @@ static void sincronizarFileiras(void) {
   // Diz TAMBEM o limite e quantas vinham do catalogo. Com um numero so, uma
   // home de 5 fileiras nao distinguia "o limite e 5" de "so 5 catalogos
   // responderam" — as duas perguntas que o dono faz quando a home vem curta.
-  printf("[home] %d fileiras na tela (limite %d, %d fileira(s) no catalogo; fora da tela: %s)\n",
-         nFileiras, fil_limite(), nCat, motivoCorte);
+  printf("[home] %d rows in the screen (limit %d, items by row %d, %d row(s) in the catalog; outside of the screen: %s)\n",
+         nFileiras, fil_limite(), ajustes_itens_fileira(), nCat, motivoCorte);
 }
 
 int home_tem_fileiras(void) { return nFileiras > 0; }
@@ -3694,7 +3696,7 @@ static void heroAquecerVizinhos(Uint32 agora) {
     if (!arte) continue;
     heroVizFeito |= bit;
     (void)tex_obter_hero_quente(arte);
-    printf("[hero] pre-busca vizinho %s hash=%08lx\n", d < 0 ? "anterior" : "proximo",
+    printf("[hero] pre-search vizinho %s hash=%08lx\n", d < 0 ? "anterior" : "proximo",
            tex_hash_public(arte));
     fflush(stdout);
   }
@@ -3950,7 +3952,7 @@ static void home_atualizar_(float dt, Uint32 agora) {
         const Uint32 desde = agora - heroPreDiagEm;
         if (heroPreDiagEm == 0 || (sig != heroPreDiagSig && desde >= 5000) || desde >= 60000) {
           heroPreDiagSig = sig; heroPreDiagEm = agora ? agora : 1;
-          printf("[hero] pre-busca nao saiu: alvo=%d desejado=%d autoDesligado=%d "
+          printf("[hero] pre-search not left: target=%d desejado=%d autoDesligado=%d "
                  "segurando=%d tocando=%d focoHero=%d ocio=%d lista=%d\n",
                  alvo, heroDesejado, heroAutoDesligado, seg, tocando, focoHero,
                  (int)(agora - heroUltTecla), heroNLista());
@@ -5177,11 +5179,11 @@ static void desenhaHero(Uint32 agora, float saida) {
       }
     } else {
       // Sem a marca do Trakt: a fonte nao aparece na home (amigosfil.h).
-      txt_desenhar_alpha(txt_linha(TXT_HERO_META,"SUA COMUNIDADE",210,191,199,255),x,154,a);
+      txt_desenhar_alpha(txt_linha(TXT_HERO_META,i18n("SUA COMUNIDADE"),210,191,199,255),x,154,a);
       txt_desenhar_alpha(homeRetratoTelefone()
-        ? txt_linha_corta(TXT_TITULO1,"Boas histórias conectam.",244,243,247,255,homeTextoLargura(900))
-        : txt_linha(TXT_TITULO1,"Boas histórias conectam.",244,243,247,255),x,226,a);
-      txt_bloco(TXT_HERO_SIN,"Descubra o que seus amigos estão vendo.\nUma nova recomendação pode começar aqui.",187,190,202,x,330,homeTextoLargura(740),36,a,2);
+        ? txt_linha_corta(TXT_TITULO1,i18n("Boas histórias conectam."),244,243,247,255,homeTextoLargura(900))
+        : txt_linha(TXT_TITULO1,i18n("Boas histórias conectam."),244,243,247,255),x,226,a);
+      txt_bloco(TXT_HERO_SIN,i18n("Descubra o que seus amigos estão vendo.\nUma nova recomendação pode começar aqui."),187,190,202,x,330,homeTextoLargura(740),36,a,2);
     }
     heroArteRect=r;
     return;
@@ -5212,7 +5214,7 @@ static void desenhaHero(Uint32 agora, float saida) {
           char caption[160];
           snprintf(caption,sizeof caption,"%s  ·  %d %s",i18n(director?"Filmografia":"Seleção de cinema e séries"),folder->nSources,i18n(folder->nSources==1?"lista":"listas"));
           txt_desenhar_alpha(txt_linha_corta(TXT_HERO_META,caption,190,193,200,255,homeTextoLargura(860)),x,358,a);
-          txt_desenhar_alpha(txt_linha(TXT_HERO_META,"OK para explorar",224,225,230,255),x,406,a);
+          txt_desenhar_alpha(txt_linha(TXT_HERO_META,i18n("OK para explorar"),224,225,230,255),x,406,a);
         }
         return;
       }
@@ -5338,7 +5340,7 @@ static void desenhaHero(Uint32 agora, float saida) {
     heroPedirLogo(cat_item_exato(heroPreItem), lay, cheio);
     if (heroPreLogado != heroPreItem) {
       heroPreLogado = heroPreItem;
-      printf("[hero] pre-busca do proximo hash=%08lx (%d ms antes da troca)\n",
+      printf("[hero] pre-search of the next hash=%08lx (%d ms before of the swap)\n",
              tex_hash_public(arteP), NV_HERO_PRE_MS);
       fflush(stdout);
     }
@@ -5353,7 +5355,7 @@ static void desenhaHero(Uint32 agora, float saida) {
         SDL_GetTicks() - heroDesejadoEm >= NV_HERO_ESPERA_MS)) {
       const CatItem *cD = cat_item_exato(heroDesejado);
       const char *uL = cD ? artehero_logo_sessao(cD) : NULL;
-      printf("[hero] pre-busca %s hash=%08lx logo=%s\n",
+      printf("[hero] pre-search %s hash=%08lx logo=%s\n",
              artePronta ? "acertou" : "nao chegou a tempo", tex_hash_public(arteD),
              !uL ? "sem" : tex_obter_logo_larg_qualquer(uL, heroLogoMaxW(lay, cheio)) ? "pronto" : "a caminho");
       fflush(stdout);
@@ -5384,7 +5386,7 @@ static void desenhaHero(Uint32 agora, float saida) {
       // para produzir. O teto de descarte e generoso de proposito: uma espera
       // real de 10 s ja seria um defeito gritante e continua sendo contada.
       if (esperou > 10000u) {
-        printf("[hero] amostra de %u ms descartada (app parado, nao espera)\n",
+        printf("[hero] amostra of %u ms dropped (app stopped, not waits)\n",
                esperou);
         fflush(stdout);
       } else {
@@ -5392,7 +5394,7 @@ static void desenhaHero(Uint32 agora, float saida) {
         heroEsperaSoma += esperou;
         if (esperou > heroEsperaPior) heroEsperaPior = esperou;
         if (heroEstourou) heroEsperaEstouros++;
-        printf("[hero] espera %u ms%s hash=%08lx | n=%d media=%u pior=%u estouros=%d\n",
+        printf("[hero] waits %u ms%s hash=%08lx | n=%d media=%u worst=%u estouros=%d\n",
                esperou, heroEstourou ? " (ESTOUROU, sem arte)" : "",
                tex_hash_public(arteD),
                heroEsperaN, (unsigned)(heroEsperaSoma / (unsigned)heroEsperaN),
@@ -5483,7 +5485,7 @@ static void desenhaHero(Uint32 agora, float saida) {
       // mediria a paciencia de quem esta com o controle, nao o decode.
       heroTardeItem = -1;
     } else if (tAtu) {
-      printf("[hero] arte atrasada chegou em %u ms (prazo e %d) hash=%08lx\n",
+      printf("[hero] art atrasada arrived in %u ms (deadline and %d) hash=%08lx\n",
              (unsigned)(SDL_GetTicks() - heroTardeEm), NV_HERO_ESPERA_MS,
              tex_hash_public(arteA));
       fflush(stdout);
@@ -6218,7 +6220,7 @@ static void home_trailer_passo_(int topo, float dt, Uint32 agora) {
     // trailer continua la, e nao e mais desta tela fechar.
     if (heroTrailerItem >= 0 && trailer_aberto() && !trailer_cheia() &&
         trailer_dono() != TRAILER_DONO_DETALHE) {
-      printf("[trailer] hero: saiu de cena, fecha o trailer %s (estado %d, +%u ms)\n",
+      printf("[trailer] hero: moved from cena, closes the trailer %s (state %d, +%u ms)\n",
              trailer_tocando() ? "tocando" : "sem playing", trailer_estado(),
              heroTrailerDesde ? (unsigned)(agora - heroTrailerDesde) : 0u);
       fflush(stdout);
@@ -6240,7 +6242,7 @@ static void home_trailer_passo_(int topo, float dt, Uint32 agora) {
     // prazo abaixo. Sem esta linha o registro so mostrava o elemento sumir
     // (emulador, 22/09/2026: "estado -1 -> -2 +5157ms" e nada mais).
     if (trailer_aberto() && !trailer_cheia() && trailer_dono() != TRAILER_DONO_DETALHE) {
-      printf("[trailer] hero: troca de titulo fecha o trailer %s (estado %d, +%u ms)\n",
+      printf("[trailer] hero: swap of title closes the trailer %s (state %d, +%u ms)\n",
              trailer_tocando() ? "tocando" : "sem playing", trailer_estado(),
              heroTrailerDesde ? (unsigned)(agora - heroTrailerDesde) : 0u);
       fflush(stdout);
@@ -6282,7 +6284,7 @@ static void home_trailer_passo_(int topo, float dt, Uint32 agora) {
     // aqui tambem invalida a fonte antiga antes de a proxima arte entrar.
     if (trailer_aberto() && !trailer_tocando() && heroTrailerPreparandoAte &&
         (Sint32)(agora - heroTrailerPreparandoAte) >= 0) {
-      printf("[trailer] hero: sem playing em %d ms (%s, estado %d), %s\n",
+      printf("[trailer] hero: without playing in %d ms (%s, state %d), %s\n",
              NV_TRAILER_HERO_PREPARA_MS, trailerfonte_nome(heroTrailerQual),
              trailer_estado(),
              heroTrailerDepois(heroTrailerQual)
@@ -6383,7 +6385,7 @@ static void home_trailer_passo_(int topo, float dt, Uint32 agora) {
       }
     } else {
       // Sem fonte depois do orçamento, deixa a arte e o carrossel seguirem.
-      printf("[trailer] hero: sem fonte em %u ms (ajuste %d, apple %s), fica a arte\n", decorrido,
+      printf("[trailer] hero: without source in %u ms (setting %d, apple %s), stays the art\n", decorrido,
              trailerfonte_ajuste(),
              heroTrailerAppleFalhou ? "falhou" : trailerapple_respondeu(ci->imdb) ? "sem trailer" : "sem resposta");
       fflush(stdout);
@@ -8233,9 +8235,9 @@ static void home_desenhar_(Uint32 agora) {
             int t1=ajustes_tinta_foco(), t2=ajustes_tinta_foco2();
             gfx_cor(b,.055f,ar,ag,ab,1);
             if(f>.01f)gfx_rect(b,0,GFX_ANEL,0,.008f,0,.055f,t1/255.0f,t1/255.0f,t1/255.0f,f);
-            txt_desenhar(txt_linha_corta(TXT_CALLOUT,"Nenhuma atividade disponível agora.",t1,t1,t1,255,w-48),px+24,py+24);
+            txt_desenhar(txt_linha_corta(TXT_CALLOUT,i18n("Nenhuma atividade disponível agora."),t1,t1,t1,255,w-48),px+24,py+24);
             txt_bloco(TXT_CAPTION,i18n("Siga pessoas no Trakt ou adicione amigos do Nuvio."),t2,t2,t2,px+24,py+91,w-48,30.0f,1.0f,2);
-            txt_desenhar(txt_linha_corta(TXT_CAPTION,"OK · Conferir conexão",t1,t1,t1,255,w-48),px+24,py+h-50);
+            txt_desenhar(txt_linha_corta(TXT_CAPTION,i18n("OK · Conferir conexão"),t1,t1,t1,255,w-48),px+24,py+h-50);
             if(foco.fileira==r)temItemFoco=0;
             continue;
           }
@@ -8625,7 +8627,7 @@ void home_retomar_dispensar(void) {
   retomarId[0] = 0;
   retomarIndice = -1;
   retomarRev++;
-  printf("[home] cartao Retomar agora dispensado\n");
+  printf("[home] cartao Resume now dispensado\n");
   fflush(stdout);
 }
 // Troca de conta/perfil: o cartao era da pessoa anterior. Solta o hold em

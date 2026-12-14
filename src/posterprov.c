@@ -565,11 +565,11 @@ const char *posterprov_card_formato(const char *origem, const char *imdb, long t
       char l[80];
       falhou_poe(k);
       seguidas++;
-      printf("[poster] falhou, usando o cartaz normal: %s\n", posterprov_redigir(s->url, l, sizeof l));
+      printf("[poster] %ld (artwork add-on): fetch failed; using the item poster\n", tmdb);
       fflush(stdout);
       if (seguidas >= PP_SEGUIDAS_MAX) {
         disjuntorAte = agora() + PP_DISJUNTOR_S;
-        printf("[poster] %d falhas seguidas: provedor em pausa por %d s\n", seguidas, PP_DISJUNTOR_S);
+        printf("[poster] %d failures in the row: provider paused for %d s\n", seguidas, PP_DISJUNTOR_S);
         fflush(stdout);
       }
       pthread_mutex_unlock(&trava);

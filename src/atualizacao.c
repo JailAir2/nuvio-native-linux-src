@@ -569,7 +569,7 @@ static int fioConsulta(void *arg) {
   return 0;  // hosted app e sempre current
 #endif
   corpo = rede_baixar(AT_URL, 12);
-  if (!corpo) { printf("[atualizacao] sem resposta do GitHub\n"); fflush(stdout); }
+  if (!corpo) { printf("[atualizacao] no answer of the GitHub\n"); fflush(stdout); }
   else {
     textoJson(corpo, "tag_name", tag, sizeof tag);
     textoJson(corpo, "body", body, sizeof body);
@@ -607,7 +607,7 @@ static int fioConsulta(void *arg) {
       snprintf(apkVer, sizeof apkVer, "%s", v);
 #endif
     }
-    printf("[atualizacao] instalada %s, no GitHub %s%s (consulta %d)\n", NV_VERSAO, v,
+    printf("[atualizacao] instalada %s, in the GitHub %s%s (consulta %d)\n", NV_VERSAO, v,
            tagNova[0] ? " -- NOVA" : "", consultas + 1);
     fflush(stdout);
   }
@@ -662,7 +662,7 @@ static int fioInstalar(void *arg) {
   fflush(stdout);
   if (system(cmd) != 0) {
     SDL_LockMutex(mtx); estado = AT_FALHOU; SDL_UnlockMutex(mtx);
-    printf("[atualizacao] o instalador nao aceitou o pedido\n"); fflush(stdout);
+    printf("[atualizacao] the instalador not aceitou the request\n"); fflush(stdout);
     return 0;
   }
   // ACOMPANHA O LOG. O servico responde por subscribe e o luna-send vai
@@ -706,12 +706,12 @@ static int fioInstalar(void *arg) {
         else if (erro) estado = AT_FALHOU;
         SDL_UnlockMutex(mtx);
         if (fim || erro) {
-          printf("[atualizacao] instalador terminou: %s\n", fim ? "ok" : "falhou");
+          printf("[atualizacao] instalador finished: %s\n", fim ? "ok" : "falhou");
           fflush(stdout);
           return 0;
         } } } }
   SDL_LockMutex(mtx); estado = AT_FALHOU; SDL_UnlockMutex(mtx);
-  printf("[atualizacao] instalador nao respondeu no prazo\n"); fflush(stdout);
+  printf("[atualizacao] instalador did not answer in the deadline\n"); fflush(stdout);
   return 0;
 }
 
@@ -761,14 +761,14 @@ static int fioBaixarSo(void *arg) {
       !dados_caminho(so, sizeof so, "libnuvio.staged.so") ||
       !dados_caminho(sh, sizeof sh, "libnuvio.staged.sha256") ||
       !dados_caminho(vr, sizeof vr, "libnuvio.staged.ver")) {
-    printf("[atualizacao] sem pasta de dados para encenar a .so\n"); fflush(stdout);
+    printf("[atualizacao] without folder of data to encenar the .only\n"); fflush(stdout);
     SDL_LockMutex(mtx); estado = AT_FALHOU; SDL_UnlockMutex(mtx);
     return 0;
   }
-  printf("[atualizacao] baixando libnuvio.so nova (%s)\n", soUrl); fflush(stdout);
+  printf("[atualizacao] downloading libnuvio.only new (%s)\n", soUrl); fflush(stdout);
   buf = rede_baixar_bin(soUrl, 120, &n);
   if (!buf || n <= 0) {
-    printf("[atualizacao] download da .so falhou\n"); fflush(stdout);
+    printf("[atualizacao] download of the .only failed\n"); fflush(stdout);
     free(buf);
     SDL_LockMutex(mtx); estado = AT_FALHOU; SDL_UnlockMutex(mtx);
     return 0;
@@ -776,7 +776,7 @@ static int fioBaixarSo(void *arg) {
   SDL_LockMutex(mtx); snprintf(instPasso, sizeof instPasso, "Verificando"); SDL_UnlockMutex(mtx);
   at_sha256_hex((const unsigned char *)buf, (size_t)n, hex);
   if (strcasecmp(hex, soHash) != 0) {
-    printf("[atualizacao] sha256 NAO confere: baixado %.12s... esperado %.12s...\n", hex, soHash);
+    printf("[atualizacao] sha256 not checks: downloaded %.12s... expected %.12s...\n", hex, soHash);
     fflush(stdout);
     free(buf);
     SDL_LockMutex(mtx); estado = AT_FALHOU; SDL_UnlockMutex(mtx);
@@ -793,20 +793,20 @@ static int fioBaixarSo(void *arg) {
   }
   free(buf);
   if (!ok) {
-    printf("[atualizacao] nao consegui gravar %s\n", dl); fflush(stdout);
+    printf("[atualizacao] not consegui gravar %s\n", dl); fflush(stdout);
     unlink(dl);
     SDL_LockMutex(mtx); estado = AT_FALHOU; SDL_UnlockMutex(mtx);
     return 0;
   }
   if (rename(dl, so) != 0) {
-    printf("[atualizacao] rename para staged falhou\n"); fflush(stdout);
+    printf("[atualizacao] rename to staged failed\n"); fflush(stdout);
     unlink(dl);
     SDL_LockMutex(mtx); estado = AT_FALHOU; SDL_UnlockMutex(mtx);
     return 0;
   }
   { char linha[80]; snprintf(linha, sizeof linha, "%s\n", hex); dados_gravar("libnuvio.staged.sha256", linha); (void)sh; }
   { char linha[48]; snprintf(linha, sizeof linha, "%s\n", verLocal); dados_gravar("libnuvio.staged.ver", linha); (void)vr; }
-  printf("[atualizacao] libnuvio.so %s encenada; aplica no proximo arranque\n", verLocal);
+  printf("[atualizacao] libnuvio.only %s encenada; aplica in the next startup\n", verLocal);
   fflush(stdout);
   SDL_LockMutex(mtx); estado = AT_PRONTO; soEncenada = 1; SDL_UnlockMutex(mtx);
   return 0;
@@ -846,7 +846,7 @@ static int fioInstalarApk(void *arg) {
   snprintf(nome, sizeof nome, "Nuvio-%s.apk", ver);
   snprintf(rel, sizeof rel, "atualizacao/%s", nome);
   if (!dados_caminho(dir, sizeof dir, "atualizacao") || !dados_caminho(arq, sizeof arq, rel)) {
-    printf("[atualizacao] sem pasta de dados para o APK\n"); fflush(stdout);
+    printf("[atualizacao] without folder of data to the APK\n"); fflush(stdout);
     apkFalhou(); return 0;
   }
   mkdir(dir, 0755);
@@ -867,26 +867,26 @@ static int fioInstalarApk(void *arg) {
     if (!ok) unlink(arq);
   }
   if (!ok) {
-    printf("[atualizacao] baixando o APK (%s)\n", apkUrl); fflush(stdout);
+    printf("[atualizacao] downloading the APK (%s)\n", apkUrl); fflush(stdout);
     // TRES TENTATIVAS. Logo depois de um anexo novo o GitHub respondeu 504 por
     // uns minutos (medido em 01/10/2026 com a 1.6.5: o .ipk antigo baixava, o
     // .apk recem-enviado dava 504, e a mesma URL serviu 30 s depois).
     { int tent;
       for (tent = 0; tent < 3; tent++) {
-        if (tent) { printf("[atualizacao] tentando de novo em %d s\n", 10 * tent); fflush(stdout); SDL_Delay(10000u * (unsigned)tent); }
+        if (tent) { printf("[atualizacao] trying of new in %d s\n", 10 * tent); fflush(stdout); SDL_Delay(10000u * (unsigned)tent); }
         n = 0;
         buf = rede_baixar_bin(apkUrl, 600, &n);
         if (buf && n > 0) break;
         free(buf); buf = NULL;
       } }
     if (!buf || n <= 0) {
-      printf("[atualizacao] download do APK falhou\n"); fflush(stdout);
+      printf("[atualizacao] download of the APK failed\n"); fflush(stdout);
       free(buf); apkFalhou(); return 0;
     }
     SDL_LockMutex(mtx); snprintf(instPasso, sizeof instPasso, "Verificando"); SDL_UnlockMutex(mtx);
     at_sha256_hex((const unsigned char *)buf, (size_t)n, hex);
     if (strcasecmp(hex, hash) != 0) {
-      printf("[atualizacao] sha256 do APK NAO confere: baixado %.12s... esperado %.12s...\n", hex, hash);
+      printf("[atualizacao] sha256 of the APK not checks: downloaded %.12s... expected %.12s...\n", hex, hash);
       fflush(stdout);
       free(buf); apkFalhou(); return 0;
     }
@@ -899,7 +899,7 @@ static int fioInstalarApk(void *arg) {
     }
     free(buf);
     if (!ok) {
-      printf("[atualizacao] nao consegui gravar %s\n", arq); fflush(stdout);
+      printf("[atualizacao] not consegui gravar %s\n", arq); fflush(stdout);
       unlink(arq); apkFalhou(); return 0;
     }
   }
@@ -1138,7 +1138,7 @@ void atualizacao_evento(const SDL_Event *e) {
   if (estado == AT_PRONTO && soEncenada &&
       (k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_SPACE)) {
     SDL_Event q;
-    printf("[atualizacao] reiniciar agora: encerrando para o host carregar a lib nova\n");
+    printf("[atualizacao] reiniciar now: encerrando to the host load the lib new\n");
     fflush(stdout);
     memset(&q, 0, sizeof q);
     q.type = SDL_QUIT;

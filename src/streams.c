@@ -678,7 +678,7 @@ static void contarDescartada(const Stream *s) {
         ? (debrid_ativo() ? "hash sem P2P e debrid nao respondeu" : "torrent sem peers")
         : p2p ? "pede P2P (notWebReady) e o P2P desligado"
         : (!s->url[0] ? "sem url e sem hash" : "link nao jogavel");
-    printf("[p2p-motor] descartada: addon=%s nome=%.60s motivo=%s esquema=%s hash=%s\n",
+    printf("[p2p-motor] dropped: add-on=%s name=%.60s reason=%s scheme=%s hash=%s\n",
            s->provedor[0] ? s->provedor : "?", s->rotulo[0] ? s->rotulo : s->arquivo,
            motivo, esquema, s->infoHash[0] ? s->infoHash : "-");
   }
@@ -730,11 +730,11 @@ void stream_definir_lista_idade(const Stream *l, int qtd, Uint32 idade) {
     if (!l[i].url[0] && l[i].infoHash[0]) soTorrent++;
     if (fonteOferecida(&l[i])) nova[k++] = l[i];
   }
-  if (nova && qtd - k) printf("[fonte] %d fontes indisponiveis descartadas\n", qtd - k);
+  if (nova && qtd - k) printf("[fonte] %d sources unavailable dropped\n", qtd - k);
   // [p2p-motor] POR QUE A LISTA FICOU VAZIA (pedido do dono): separa "o addon
   // respondeu zero" de "respondeu torrent e o P2P esta desligado/sem motor".
   if ((qtd - k) > 0 || (soTorrent && !k)) {
-    printf("[p2p-motor] lista: %d fontes recebidas, %d oferecidas, %d descartadas; torrent-sem-url=%d p2p=%d motor=%d endereco=%d\n",
+    printf("[p2p-motor] list: %d sources received, %d offered, %d dropped; torrent-without-url=%d p2p=%d engine=%d address=%d\n",
            qtd, k, qtd - k, soTorrent, p2p_ativo(), p2pmotor_disponivel(),
            ajustes_p2p_url()[0] ? 1 : 0);
     fflush(stdout);
@@ -783,7 +783,7 @@ void stream_definir_lista_idade(const Stream *l, int qtd, Uint32 idade) {
 
 void stream_invalidar(const char *porque) {
   if (n > 0) {
-    printf("[fonte] %d fontes de %s descartadas: %s\n", n,
+    printf("[fonte] %d sources of %s dropped: %s\n", n,
            alvoLista[0] ? alvoLista : "(sem alvo)", porque ? porque : "");
     fflush(stdout);
   }
@@ -814,10 +814,10 @@ void stream_lista_acrescentar(const Stream *l, int qtd, int ordemAddon) {
     if (!l[i].url[0] && l[i].infoHash[0]) soTorrent++;
     if (fonteOferecida(&l[i])) nova[k++] = l[i];
   }
-  if (qtd - k) printf("[fonte] %d fontes indisponiveis descartadas\n", qtd - k);
+  if (qtd - k) printf("[fonte] %d sources unavailable dropped\n", qtd - k);
   // [p2p-motor]: o mesmo resumo da lista, por addon que acabou de responder.
   if ((qtd - k) > 0 || (soTorrent && !k)) {
-    printf("[p2p-motor] addon %s: %d fontes recebidas, %d oferecidas, %d descartadas; torrent-sem-url=%d p2p=%d motor=%d\n",
+    printf("[p2p-motor] add-on %s: %d sources received, %d offered, %d dropped; torrent-without-url=%d p2p=%d engine=%d\n",
            l[0].provedor, qtd, k, qtd - k, soTorrent, p2p_ativo(), p2pmotor_disponivel());
     fflush(stdout);
   }
@@ -843,7 +843,7 @@ void stream_lista_acrescentar(const Stream *l, int qtd, int ordemAddon) {
   if (!tmp || !c2 || !e2) {
     pthread_mutex_unlock(&verTrava);
     free(nova);
-    printf("[fonte] memoria insuficiente para %d fontes\n", k);
+    printf("[fonte] memory insuficiente to %d sources\n", k);
     return;
   }
   memcpy(lista + n, nova, sizeof(Stream) * (size_t)k);
@@ -862,7 +862,7 @@ void stream_lista_acrescentar(const Stream *l, int qtd, int ordemAddon) {
   pthread_mutex_unlock(&verTrava);
   selosAgendar(total - k, k);
   free(nova);
-  printf("[fonte] +%d de %s (lista com %d)\n", k, l[0].provedor, n);
+  printf("[fonte] +%d of %s (list with %d)\n", k, l[0].provedor, n);
   fflush(stdout);
   if (aberta) atualizarProvedores();
   // A linha em foco muda de lugar quando entra fonte acima dela (os grupos tem
@@ -1095,7 +1095,7 @@ void stream_automatico_erro_decoder(int indice, int codigo, int renderer) {
   // aqui o parametro explicito e a defesa em profundidade para futuros
   // chamadores (e o teste C, que nao liga o video_android.c).
   if (renderer != 0) {
-    printf("[fonte] decoder: erro %d no renderer %d ignorado para codec de video (fonte %d)\n",
+    printf("[fonte] decoder: error %d in the renderer %d ignored to codec of video (source %d)\n",
            codigo, renderer, indice);
     return;
   }
@@ -1106,7 +1106,7 @@ void stream_automatico_erro_decoder(int indice, int codigo, int renderer) {
     pthread_mutex_lock(&autoExclTrava);
     if (!decoderFalhaAltura[c] || h < decoderFalhaAltura[c]) decoderFalhaAltura[c] = h;
     pthread_mutex_unlock(&autoExclTrava);
-    printf("[fonte] decoder: erro %d, automatico evita codec=%d a partir de %dp nesta lista\n", codigo, c, h);
+    printf("[fonte] decoder: error %d, automatic evita codec=%d the partir of %dp in this list\n", codigo, c, h);
   }
   pthread_mutex_unlock(&verTrava);
 }
@@ -1658,7 +1658,7 @@ static int playlistVazia(const char *url, const char *cabecalhos) {
   // Deixar passar e o certo: esta funcao existe para descartar canal
   // comprovadamente morto, e 403 nao prova isso.
   if (status && (status < 200 || status >= 300)) {
-    printf("[fonte] playlist respondeu HTTP %d, nao julgo (pode ser cabecalho que o player manda)\n",
+    printf("[fonte] playlist answered HTTP %d, no verdict (may be a header the player sends)\n",
            status);
     free(corpo);
     return 0;
@@ -1667,7 +1667,7 @@ static int playlistVazia(const char *url, const char *cabecalhos) {
   // mestre so tem variantes; a de midia so tem segmentos.
   vazia = !strstr(corpo, "#EXTINF") && !strstr(corpo, "#EXT-X-STREAM-INF");
   if (vazia)
-    printf("[fonte] playlist sem segmento (%ld B)\n", n);
+    printf("[fonte] playlist without segment (%ld B)\n", n);
   free(corpo);
   return vazia;
 }
@@ -1749,7 +1749,7 @@ static int resolverUrl(const char *url, const char *cabecalhos, int segundos,
   // fonte morreu (mesmo contrato de playlistVazia). 5xx nao entram aqui.
   if ((http == 401 || http == 403) && restrito && strlen(url) < tam) {
     memcpy(fim, url, strlen(url) + 1);
-    printf("[fonte] sonda HTTP %d com cabecalho controlado pelo navegador: quem decide e o player\n", http);
+    printf("[fonte] probe HTTP %d with header controlado by the navegador: quem decide and the player\n", http);
     return 1;
   }
 #endif
@@ -1809,7 +1809,7 @@ static int verificarUma(int i, Conferencia *c) {
         atomic_store(&foraCacheFoco, i);
       }
       pthread_mutex_unlock(&verTrava);
-      printf("[fonte] %d torrent nao resolveu no debrid\n", i);
+      printf("[fonte] %d torrent not resolved in the debrid\n", i);
     }
   } else if (!url[0]) {
     ok = 0;
@@ -1824,15 +1824,15 @@ static int verificarUma(int i, Conferencia *c) {
     int r = resolverUrl(url, cab, 10, fim, sizeof fim, mime, sizeof mime, &corpo);
 #endif
     if (r < 0) {
-      printf("[fonte] %d sem confirmacao (bloqueio de rede na vidaa); presumindo viva\n", i);
+      printf("[fonte] %d without confirmacao (bloqueio of network in the vidaa); presumindo viva\n", i);
       ok = 1;
     } else if (!r) {
-      printf("[fonte] %d nao resolveu\n", i);
+      printf("[fonte] %d not resolved\n", i);
     } else if (naovideo_mime(mime, fim, corpo)) {
       // Linha de aviso do addon (doacao, Discord, "indisponivel"): a URL leva a
       // uma pagina, nao a um video. Fica marcada na folha e o automatico passa
       // para a proxima da ordem da pessoa sem abrir o player.
-      printf("[fonte] nao e video: %s %s\n", addon[0] ? addon : "?",
+      printf("[fonte] not and video: %s %s\n", addon[0] ? addon : "?",
              mime[0] ? mime : (corpo >= 0 ? "corpo-minusculo" : "sem-tipo"));
       fflush(stdout);
       pthread_mutex_lock(&verTrava);
@@ -1841,10 +1841,10 @@ static int verificarUma(int i, Conferencia *c) {
       }
       pthread_mutex_unlock(&verTrava);
     } else if (enderecoDeAviso(fim)) {
-      printf("[fonte] %d e aviso (%.60s)\n", i, fim);
+      printf("[fonte] %d and notice (%.60s)\n", i, fim);
     } else if (!nv_perfil_sessao_atual(c->sessao)) { c->abortou = 1;
     } else if (playlistVazia(fim, cab)) {
-      printf("[fonte] %d tem playlist vazia (canal fora do ar)\n", i);
+      printf("[fonte] %d has playlist empty (channel outside of the ar)\n", i);
     } else {
       ok = 1;
       if (stream_cdn_lembrar) stream_cdn_lembrar(url, fim, cab, c->sessao);
@@ -1887,7 +1887,7 @@ static int verificarOuParar(int i, void *u) {
   if (i == c->antecipada) {
     if (ok && fa_player_falhou_foi(c->rodada, i)) {
       ok = 0;
-      printf("[fonte] %d ja tinha falhado no player; descartada\n", i);
+      printf("[fonte] %d already had falhado in the player; dropped\n", i);
     }
     if (nv_perfil_sessao_travar(c->sessao)) {
       fa_concluir(c->rodada, i, ok); nv_perfil_sessao_destravar();
@@ -2054,7 +2054,7 @@ int stream_resolver_escolhida(int i, unsigned geracao, char *url, unsigned nu,
     // v2.0: o torrent escolhido nao tem quem o toque. Diz no log POR QUE — sem
     // esta linha, "a fonte escolhida nao abriu" nao distingue motor ausente de
     // debrid sem cache.
-    printf("[p2p-motor] torrent escolhido sem P2P: hash=%.40s motor=%s\n",
+    printf("[p2p-motor] torrent chosen without P2P: hash=%.40s engine=%s\n",
            infoHash, p2pmotor_disponivel() ? "pronto" : p2pmotor_motivo_indisponivel());
     fflush(stdout);
   }
@@ -2074,7 +2074,7 @@ int stream_resolver_escolhida(int i, unsigned geracao, char *url, unsigned nu,
     pthread_mutex_unlock(&verTrava);
     if (r < 0) url[0] = 0;
   } else if (r == STREAM_P2P_FALHOU) {
-    printf("[fonte] %d torrent escolhido nao abriu no servidor P2P (erro %d)\n", i,
+    printf("[fonte] %d torrent chosen did not open in the server P2P (error %d)\n", i,
            p2p_ultimo_erro());
   } else if (r == DEBRID_BAIXANDO) {
     pthread_mutex_lock(&verTrava);
@@ -2087,10 +2087,10 @@ int stream_resolver_escolhida(int i, unsigned geracao, char *url, unsigned nu,
       atomic_store(&foraCacheFoco, i);
     }
     pthread_mutex_unlock(&verTrava);
-    printf("[fonte] %d torrent escolhido esta baixando no %s (%d%%)\n", i,
+    printf("[fonte] %d torrent chosen this downloading in the %s (%d%%)\n", i,
            servico && servico[0] ? servico : "debrid", pct ? *pct : -1);
   } else {
-    printf("[fonte] %d torrent escolhido nao resolveu no debrid\n", i);
+    printf("[fonte] %d torrent chosen not resolved in the debrid\n", i);
   }
   return r;
 }
@@ -2140,7 +2140,7 @@ static void logarEscolha(int escolhida, int pref, int modoPrimeira) {
     snprintf(fit, sizeof fit, "unknown (%s, quality not downgraded)",
              r.razao == SF_SEM_REDE ? "no network epoch" : r.razao == SF_SEM_TAMANHO ? "no exact size" :
              r.razao == SF_SEM_DURACAO ? "no runtime" : r.razao == SF_SEM_HOST ? "no host" : "no measurement");
-  printf("[fonte] auto pick: \"%s\" [%s] points=%ld reason=%s | prefs: priority=%s hdr=%s dv=%s | size=%s | fit=%s | runner-up=",
+  printf("[fonte] auto pick: \"%s\" [%s] points=%ld reason=%s | prefs: priority=%s HDR=%s DV=%s | size=%s | fit=%s | runner-up=",
          w->rotulo, a, pe, escolhida == pref ? "remembered for this title" : modoPrimeira ? "first in addon order"
          : "best score (resolution > HDR > release/bitrate/audio > cached > addon over plugin)",
          ordemDoAddon() ? "addon-order" : ajustes_fonte_prioridade() == 1 ? "max-quality" : ajustes_fonte_prioridade() == 2 ? "smoothness" : "balanced",
@@ -2758,7 +2758,7 @@ int stream_primeira_boa_sessao(int tentativas, uint64_t sessao) {
   if (nf < 1) {
     // Nenhuma candidata: dizer por que (so contagens, sem URL) para o log da TV.
     if (livres == 0 && total > 0)
-      printf("[fonte] auto-play: 0 de %d candidata(s); fora do automatico: excluida=%d filtro=%d fora-de-cache=%d informativa=%d decoder=%d morta=%d\n",
+      printf("[fonte] auto-play: 0 of %d candidate(s); outside of the automatic: excluida=%d filtro=%d out-of-cache=%d informativa=%d decoder=%d morta=%d\n",
              total, motivos[MOT_EXCLUIDA], motivos[MOT_FILTRO], motivos[MOT_FORA_CACHE], motivos[MOT_INFORMATIVA],
              motivos[MOT_DECODER], motivos[MOT_MORTA]);
     // Havia fonte, mas as regras de Ajustes nao deixam nenhuma (#202).
@@ -2766,7 +2766,7 @@ int stream_primeira_boa_sessao(int tentativas, uint64_t sessao) {
       pthread_mutex_lock(&verTrava);
       if (nv_perfil_sessao_atual(c.sessao) && listaGeracao == c.geracao) regraBloqueou = 1;
       pthread_mutex_unlock(&verTrava);
-      printf("[fonte] auto-play: %d fonte(s), nenhuma passa nas regras (permitidos/regex); abrindo a lista\n", livres);
+      printf("[fonte] auto-play: %d source(s), in the passes in the regras (permitidos/regex); opening the list\n", livres);
     }
     return -1;
   }
@@ -2802,7 +2802,7 @@ int stream_primeira_boa_sessao(int tentativas, uint64_t sessao) {
   }
   if (kk >= 2) {
     int t1 = 0, t2 = 0;
-    printf("[fonte] conferencia paralela %d\n", kk);
+    printf("[fonte] checksncia paralela %d\n", kk);
     fflush(stdout);
     ConfDona *d = malloc(sizeof *d);
     if (d) {
@@ -2831,9 +2831,9 @@ int stream_primeira_boa_sessao(int tentativas, uint64_t sessao) {
   // QUANTO CUSTOU A VERIFICACAO, DEBRID INCLUIDO (#202): o log so tinha a conta
   // das candidatas. Entre a decisao e o primeiro quadro e a maior fatia do
   // inicio (3,8 a 7,4 s de mediana no D1) e nao se separava.
-  printf("[fonte] verificacao/debrid em %u ms (%d candidata(s))\n",
+  printf("[fonte] verificacao/debrid in %u ms (%d candidate(s))\n",
          (unsigned)(SDL_GetTicks() - tVerif), tocadas);
-  printf("[fonte] verificacao (%s): %d de %d candidata(s) conferida(s)%s\n",
+  printf("[fonte] verificacao (%s): %d of %d candidate(s) conferida(s)%s\n",
          modo == FONTEAUTO_PRIMEIRA ? "primeira da lista" : "melhor fonte",
          tocadas, nf, c.abortou ? ", lista trocada no meio" : "");
   if (escolhida >= 0) { printf("[fonte] %d ok\n", escolhida); logarEscolha(escolhida, pref, modo == FONTEAUTO_PRIMEIRA); }
@@ -2854,7 +2854,7 @@ int stream_primeira_boa_sessao(int tentativas, uint64_t sessao) {
       if (esc < 0 || (size_t)esc >= sizeof motivos - u) break;
       u += (size_t)esc;
     }
-    printf("[fonte] vidaa: regras em %d: %s\n", escolhida, motivos[0] ? motivos : "nenhuma");
+    printf("[fonte] vidaa: regras in %d: %s\n", escolhida, motivos[0] ? motivos : "nenhuma");
   }
 #endif
   { FonteRegraCfg c = regraCfg();
@@ -2865,7 +2865,7 @@ int stream_primeira_boa_sessao(int tentativas, uint64_t sessao) {
       static const char *const GR[4] = { "allowed+match", "allowed", "other+match", "other" };
       int g = grupoDe(escolhida), gi = g < 0 ? -1 : (g >= FR_GRUPO_OUTROS ? 2 : 0) + (g % FR_GRUPO_OUTROS ? 1 : 0);
       static const char *const OU[3] = { "off", "tie-break", "strict" };
-      printf("[fonte] auto-play rules: order=%s(%d) scope=%s addons=%d plugins=%d regex=%s(%s) others=%s -> winner %s\n",
+      printf("[fonte] auto-play rules: order=%s(%d) scope=%s add-ons=%d plugins=%d regex=%s(%s) others=%s -> winner %s\n",
              OU[ordemUso], fonteregra_ordem_n(), ESC_[c.escopo], fonteregra_n(0), fonteregra_n(1), RX[c.regexModo],
              fonteregra_regex_estado() > 0 ? "ok" : fonteregra_regex_estado() < 0 ? "invalid, ignored" : "empty",
              c.usarOutros ? "on" : "off", gi >= 0 ? GR[gi] : "remembered");
@@ -3067,17 +3067,17 @@ static void *fioCanal(void *u) {
     // Header refusals are uncertain on WGT: AVPlay can send headers XHR cannot.
     if (corpo && medida.status >= 400 && a->cabecalhos[0]) {
       c->classes[meu] = 1;
-      printf("[fonte] %d respondeu HTTP %d, mas o addon exige cabecalho: quem decide e o player\n", meu, medida.status);
+      printf("[fonte] %d answered HTTP %d, but the add-on exige header: quem decide and the player\n", meu, medida.status);
     } else if (!corpo) {
       c->classes[meu] = 3;
-      printf("[fonte] %d muda: playlist nao respondeu em %ds\n", meu, CANAL_PRAZO_S);
+      printf("[fonte] %d changes: playlist did not answer in %ds\n", meu, CANAL_PRAZO_S);
     } else if (a->tsContinuo || strstr(corpo, "#EXTINF") || strstr(corpo, "#EXT-X-STREAM-INF")) c->classes[meu] = 1;
     else if (tamanho > CANAL_MORTA_MAX_B) {
       c->classes[meu] = 4;
-      printf("[fonte] %d incerta: %ld B sem segmento (%s); quem decide e o player\n", meu, tamanho, tipoCorpo(corpo));
+      printf("[fonte] %d incerta: %ld B without segment (%s); quem decide and the player\n", meu, tamanho, tipoCorpo(corpo));
     } else {
       c->classes[meu] = 2;
-      printf("[fonte] %d morta: playlist com %ld B e nenhum segmento (%s)\n", meu, tamanho, tipoCorpo(corpo));
+      printf("[fonte] %d morta: playlist with %ld B and in the segment (%s)\n", meu, tamanho, tipoCorpo(corpo));
     }
     free(corpo);
   }
@@ -3226,7 +3226,7 @@ static int automaticoCom(int regras) {
       }
     if (melhor != antes && (lgMp4LogGer != listaGeracao || lgMp4LogIdx != melhor)) {
       lgMp4LogGer = listaGeracao; lgMp4LogIdx = melhor;
-      printf("[fonte] LG: mp4 primeiro na faixa %s (autoplay+hdr+dv): \"%s\" no lugar de \"%s\"\n",
+      printf("[fonte] LG: mp4 first in the track %s (autoplay+HDR+DV): \"%s\" in the lugar of \"%s\"\n",
              nomeFaixa(&lista[melhor]), lista[melhor].rotulo, lista[antes].rotulo);
       fflush(stdout);
     }
@@ -3389,7 +3389,10 @@ static int grupo, filtro, soMp4, soCache, soDub;
 // picotaria a lista em grupos de 1 ou 2 fontes. Em cache = o debrid ja tem o
 // arquivo (Stream.foraCache e 0), toca agora; Audio = idioma escolhido, ou o
 // idioma da interface (que em Automatico acompanha conta/aparelho).
-enum { BT_RECARREGAR, BT_SEM_HDR, BT_SO_MP4, BT_CACHE, BT_DUB, BT_FECHAR,
+// v2.25: "Mais seeds" — a ordem da lista por semeadores, so para torrents.
+// Desligada por padrao: a lista continua na ordem de resolucao x tamanho.
+static int ordemSeed;
+enum { BT_RECARREGAR, BT_SEM_HDR, BT_SO_MP4, BT_CACHE, BT_DUB, BT_SEEDS, BT_FECHAR,
        BT_RECARREGAR_FONTE, BT_N };
 // Mixed source lists keep VOD chips; live rows always pass through them.
 static int filtrosVisiveisCalcular(void) {
@@ -3411,13 +3414,14 @@ static int botaoDe(int i) {
   if (i == 1) return BT_SO_MP4;
   if (i == 2) return BT_CACHE;
   if (i == 3) return BT_DUB;
-  if (i == 4) return BT_RECARREGAR;
-  if (i == 5 && recarregarFonteContexto) return BT_RECARREGAR_FONTE;
+  if (i == 4) return BT_SEEDS;
+  if (i == 5) return BT_RECARREGAR;
+  if (i == 6 && recarregarFonteContexto) return BT_RECARREGAR_FONTE;
   return BT_FECHAR;
 }
 static int nBotoes(void) {
   if (!filtrosVisiveis()) return video_pode_forcar_sdr() ? 3 : 2;
-  return (video_pode_forcar_sdr() ? 6 : 5) + (recarregarFonteContexto != 0);
+  return (video_pode_forcar_sdr() ? 7 : 6) + (recarregarFonteContexto != 0);
 }
 static const char *idiomaFiltroAudio(void) {
   return ling_audio_fonte(idioma_iso(ajustes_idioma()));
@@ -3432,10 +3436,12 @@ static const char *rotuloBotao(int b) {
     snprintf(rotulo, sizeof rotulo, i18n("Áudio: %s"), pref[0] ? ling_selo(pref) : i18n("Todos"));
     return rotulo;
   }
+  if (b == BT_SEEDS) return i18n("Mais seeds");
   return NULL;
 }
 static int botaoLigado(int b) {
-  return (b == BT_SO_MP4 && soMp4) || (b == BT_CACHE && soCache) || (b == BT_DUB && soDub);
+  return (b == BT_SO_MP4 && soMp4) || (b == BT_CACHE && soCache) || (b == BT_DUB && soDub) ||
+         (b == BT_SEEDS && ordemSeed);
 }
 static const char *iconeBotao(int b) {
   return b == BT_RECARREGAR ? "aj_rotate-cw" : b == BT_RECARREGAR_FONTE
@@ -4318,6 +4324,15 @@ static void porLinha(int i, float *y, int automatica) {
 }
 // Tamanho para ordenar: desconhecido (0) vai para o fim do grupo.
 static long tamanhoOrdem(int i) { return lista[i].tamanhoMB > 0 ? lista[i].tamanhoMB : -1; }
+// v2.25: chave do "Mais seeds". Torrent com contagem vem antes (1 + seeds), o
+// torrent sem contagem vem depois deles (0) e o que nao e torrent fica no fim
+// (-1): a ordem por semeadores so faz sentido entre torrents.
+static long sementeOrdem(int i) {
+  const Stream *s = &lista[i];
+  if (!s->infoHash[0]) return -1;
+  if (!s->temSemeadores) return 0;
+  return 1 + (s->semeadores > 0 ? s->semeadores : 0);
+}
 
 // POR QUALIDADE (dono, 02/10): a fonte "Melhor para esta TV" e a PRIMEIRA linha,
 // sozinha e sem cabecalho — o selo dela ja diz o que ela e —, e cada grupo
@@ -4411,15 +4426,23 @@ static void montarBase(int automatica) {
       i = ORD(k);
       if (i != m && !lista[i].foraCache && passaFiltro(i) && grupoRes(&lista[i]) == g) grupoTmp[nt++] = i;
     }
-    // Insercao estavel: em tamanho igual vale a ordem do addon.
-    for (k = 1; k < nt; k++) {
-      int v = grupoTmp[k], j = k - 1;
-      while (j >= 0 && tamanhoOrdem(grupoTmp[j]) < tamanhoOrdem(v)) { grupoTmp[j + 1] = grupoTmp[j]; j--; }
-      grupoTmp[j + 1] = v;
+    // Insercao estavel: no empate vale a ordem do addon.
+    { int seeds = ordemSeed;
+      for (k = 1; k < nt; k++) {
+        int v = grupoTmp[k], j = k - 1;
+        // v2.25: com "Mais seeds" a chave e o numero de semeadores; sem ele, o
+        // tamanho. O streamfit nao roda na ordem por seeds: medir a conexao e
+        // devolver a fonte pesada para o fim desfaria a ordem pedida.
+        while (j >= 0 && (seeds ? sementeOrdem(grupoTmp[j]) < sementeOrdem(v)
+                                : tamanhoOrdem(grupoTmp[j]) < tamanhoOrdem(v))) {
+          grupoTmp[j + 1] = grupoTmp[j]; j--;
+        }
+        grupoTmp[j + 1] = v;
+      }
+      // Preserve the approved quality groups and descending-size base order.
+      // Only measured-heavy sources move back within their own group.
+      if (!seeds) streamfit_particionar(grupoTmp, nt, fitClasses, fitN, grupoFitTmp);
     }
-    // Preserve the approved quality groups and descending-size base order.
-    // Only measured-heavy sources move back within their own group.
-    streamfit_particionar(grupoTmp, nt, fitClasses, fitN, grupoFitTmp);
     // #205 (sobre o #402): "fora do cache" no fim DO PROPRIO grupo, em vez de
     // despejadas depois de todos os grupos sem cabecalho nenhum em cima — a
     // secao do grupo as abriga, na ordem do addon.
@@ -4442,7 +4465,7 @@ static void folhaDados(void) {
   static int busy, valid;
   static struct FolhaChave {
     unsigned revisao, regras, mortas, abas;
-    int valores[29];
+    int valores[30];
     char audio[96], qualidade[32];
     FonteFalhaConfig falhas;
     int decoder[8];
@@ -4464,7 +4487,7 @@ static void folhaDados(void) {
     ajustes_fonte_regex_modo(), ajustes_fonte_usar_outros(), ajustes_fonte_ordem_uso(),
     ajustes_dolby_vision(), ajustes_dv_mkv(), ajustes_dolby_atmos(),
     ajustes_tamanho_min_gb(), ajustes_tamanho_max_gb(), ajustes_idioma(),
-    ondever_n(alvoPedido), fitN};
+    ondever_n(alvoPedido), fitN, ordemSeed};
   memcpy(key.valores, v, sizeof v);
   snprintf(key.audio, sizeof key.audio, "%s", idiomaFiltroAudio());
   snprintf(key.qualidade, sizeof key.qualidade, "%s", ajustes_qualidade());
@@ -4488,7 +4511,7 @@ static void folhaDados(void) {
           (filtro <= 0 || filtro >= nProvedores || doProvedor(&lista[i], filtro))) folhaOcultos++;
     }
     // EVIDENCIA: o que a folha esta mostrando, e por que o resto nao aparece.
-    if (nv_log_ativo()) printf("[fontes] folha: %d fontes na lista, %d torrents, %d abas, "
+    if (nv_log_ativo()) printf("[fontes] folha: %d sources in the list, %d torrents, %d abas, "
       "chips(mp4=%d cache=%d dub=%d) escondem %d, filtro de regras bloqueou=%d\n",
       n, torrents, nProvedores, soMp4, soCache, soDub, folhaOcultos,
       stream_filtro_bloqueou() ? 1 : 0);
@@ -4659,7 +4682,7 @@ void stream_folha_abrir(void) {
   pthread_mutex_lock(&autoExclTrava);
   excl = nAutomaticasExcluidas;
   pthread_mutex_unlock(&autoExclTrava);
-  printf("[fonte] folha: %d de %d na lista (%d addon(s); %d torrent(s) sem peers "
+  printf("[fonte] folha: %d of %d in the list (%d add-on(s); %d torrent(s) without peers "
          "descartado(s); %d ja recusada(s) pelo automatico, continuam na folha)\n",
          nFiltrados(), n, nProvedores - 1, descartadosSemDebrid, excl);
   int conhecidos = 0, pesados = 0, diag = 0, pass = 0;
@@ -5108,6 +5131,7 @@ void stream_folha_evento(const SDL_Event *e) {
         case BT_SO_MP4:     soMp4 = !soMp4; rolagem=0;velRol=0; break;
         case BT_CACHE:      soCache = !soCache; rolagem=0;velRol=0; break;
         case BT_DUB:        soDub = !soDub; rolagem=0;velRol=0; break;
+        case BT_SEEDS:      ordemSeed = !ordemSeed; foco=0; rolagem=0;velRol=0; break;
         default:            aberta=0; break;
       }
     }
@@ -5286,7 +5310,7 @@ static void desenharOnde(GfxRect r, float tx, float tr, const OndeVer *o, int se
                      a * (selected ? 1.0f : .85f));
   txt_desenhar_alpha(la, tr - la.w, cy + side + 6.0f, a);
   txt_desenhar_alpha(txt_linha_corta(TXT_CALLOUT, o->nome, c, c, c - 2, 255, tr - tx - colW - 28.0f), tx, cy + 4.0f, a);
-  txt_desenhar_alpha(txt_linha_corta(TXT_HERO_META, o->gratis ? "Grátis / com anúncios" : "Na assinatura",
+  txt_desenhar_alpha(txt_linha_corta(TXT_HERO_META, o->gratis ? i18n("Grátis / com anúncios") : "Na assinatura",
                                      cd, cd, cd, 255, tr - tx - colW - 28.0f),
                      tx, cy + 44.0f + (FOLHA_SELO_H - 26.0f) * .5f, a);
 }
@@ -5496,7 +5520,8 @@ static const char *rotCab[BT_N], *icoCab[BT_N];
 static int nivelCab;
 static const char *iconeFiltro(int b) {
   return b == BT_SEM_HDR ? "aj_sun-dim" : b == BT_SO_MP4 ? "aj_film"
-       : b == BT_CACHE ? "aj_zap" : b == BT_DUB ? "aj_languages" : NULL;
+       : b == BT_CACHE ? "aj_zap" : b == BT_DUB ? "aj_languages"
+       : b == BT_SEEDS ? "aj_list-ordered" : NULL;
 }
 static void medirCabecalho(void) {
   float rw = FOLHA_W - FOLHA_PAD_E - FOLHA_PAD_D;
@@ -5575,7 +5600,7 @@ static void desenhaDetalhe(float x, float w, int ptr) {
     ponteiro_alvo(cx,cy,cw,ch,NULL,NULL,0,0);
   }
   float y=cy+34.0f;
-  plrui_kicker("Detalhes da fonte",ix,y,243,242,239,a*.45f);
+  plrui_kicker(i18n("Detalhes da fonte"),ix,y,243,242,239,a*.45f);
   gfx_icone((GfxRect){ix+iw-24,y-3,24,24},"aj_info",.7f,.7f,.7f,a*.8f);
   y+=34.0f;
   if(detProv[0]) txt_desenhar_alpha(txt_linha_corta(TXT_PAINEL_ITEM,detProv,(int)(ar*255),(int)(ag*255),(int)(ab*255),255,iw),ix,y,a);
@@ -5590,7 +5615,7 @@ static void desenhaDetalhe(float x, float w, int ptr) {
   for(int legendas=0;legendas<2;legendas++) {
     const char *idiomas=legendas?detLegendas:detAudio;
     if(!idiomas[0]) continue;
-    plrui_kicker(legendas?"Legendas":"Áudio",ix,by,243,242,239,a*.45f); by+=30.0f;
+    plrui_kicker(legendas?"Legendas":i18n("Áudio"),ix,by,243,242,239,a*.45f); by+=30.0f;
     by+=txt_bloco(TXT_PG_FIM,idiomas,200,200,198,ix,by,iw,DET_LD,a,0)+22.0f;
   }
   if(detArq[0]) {
@@ -5598,7 +5623,7 @@ static void desenhaDetalhe(float x, float w, int ptr) {
     by+=txt_bloco(TXT_PG_FIM,detArq,150,150,148,ix,by,iw,DET_LD,a,0)+22.0f;
   }
   if(detDesc[0]) {
-    plrui_kicker("Descrição",ix,by,243,242,239,a*.45f); by+=30.0f;
+    plrui_kicker(i18n("Descrição"),ix,by,243,242,239,a*.45f); by+=30.0f;
     by+=txt_bloco(TXT_PG_FIM,detDesc,200,200,198,ix,by,iw,DET_LD,a,0);
   }
   { float total=by-(jy-detRol); detAlt=total>jh?total-jh:0; }
@@ -5663,7 +5688,7 @@ static void desenhaPartes(float x, float w, int ptr, Uint32 agora) {
   copias = ptCopiasVisiveis();
   msg = ptMensagem();
   float y = cy + 34.0f;
-  plrui_kicker(copias ? "Escolha uma cópia" : "Arquivos desta fonte", ix, y, 243, 242, 239, a * .45f);
+  plrui_kicker(copias ? i18n("Escolha uma cópia") : "Arquivos desta fonte", ix, y, 243, 242, 239, a * .45f);
   y += 34.0f;
   // A linha de baixo do titulo: o addon; com abas, as abas (← → troca).
   if (!msg && !copias && ptNAbas >= 2) {
@@ -5679,7 +5704,7 @@ static void desenhaPartes(float x, float w, int ptr, Uint32 agora) {
       tx += tl.w + 36;
     }
   } else if (copias && ptL.estado == PARTES_ESCOLHER) {
-    txt_desenhar_alpha(txt_linha_corta(TXT_PG_FIM, "Esta fonte não está no seu TorBox. Escolha uma das suas cópias:", 200, 200, 198, 255, iw), ix, y + 6, a);
+    txt_desenhar_alpha(txt_linha_corta(TXT_PG_FIM, i18n("Esta fonte não está no seu TorBox. Escolha uma das suas cópias:"), 200, 200, 198, 255, iw), ix, y + 6, a);
   } else if (ptProv[0])
     txt_desenhar_alpha(txt_linha_corta(TXT_PAINEL_ITEM, ptProv, ai, agi, abi, 255, iw), ix, y, a);
   y += 48.0f;
@@ -5731,7 +5756,7 @@ static void desenhaPartes(float x, float w, int ptr, Uint32 agora) {
       }
       if (ln->tipo == PR_ESCOLHER) {
         char cc[64];
-        txt_desenhar_alpha(txt_linha_corta(TXT_PAINEL_ITEM, "Escolher outra cópia", sel ? 250 : 220, sel ? 250 : 220, sel ? 248 : 218, 255, iw - 200),
+        txt_desenhar_alpha(txt_linha_corta(TXT_PAINEL_ITEM, i18n("Escolher outra cópia"), sel ? 250 : 220, sel ? 250 : 220, sel ? 248 : 218, 255, iw - 200),
                            ix, ry + 16, a);
         if (ptL.nCopias > 0) {
           TxtLinha cl;
@@ -5747,7 +5772,7 @@ static void desenhaPartes(float x, float w, int ptr, Uint32 agora) {
         float mx = ix;
         ptTamanho(c->epBytes, sel, ix, iw, ry, a);
         if (c->item == ptL.item && ptL.estado == PARTES_PRONTO)
-          mx += caixaAlta("Cópia atual", ai, agi, abi, mx, ry + 12, a) + 18;
+          mx += caixaAlta(i18n("Cópia atual"), ai, agi, abi, mx, ry + 12, a) + 18;
         if (c->tamanho == 2) mx += caixaAlta("Mesmo tamanho", ai, agi, abi, mx, ry + 12, a) + 18;
         if (c->grupo) mx += caixaAlta("Mesmo grupo", ai, agi, abi, mx, ry + 12, a) + 18;
         if (c->temporada > 0) { snprintf(tg, sizeof tg, i18n("Temporada %d"), c->temporada); mx += caixaAlta(tg, 150, 150, 148, mx, ry + 12, a) + 18; }
@@ -5770,7 +5795,7 @@ static void desenhaPartes(float x, float w, int ptr, Uint32 agora) {
           desenharAudioBars(mx + w2 + 12, ry + 13, 14, a, agora);
         } else if (ln->idx == ptL.atual) {
           gfx_cor((GfxRect){mx, ry + 17, 7, 7}, .5f, ar, ag, ab, a);
-          caixaAlta("Arquivo do addon", 150, 150, 148, mx + 16, ry + 12, a);
+          caixaAlta(i18n("Arquivo do addon"), 150, 150, 148, mx + 16, ry + 12, a);
         }
         txt_desenhar_alpha(txt_linha_corta(TXT_PG_FIM, f->nome, sel ? 250 : 205, sel ? 250 : 205, sel ? 248 : 203, 255,
                                            iw - 140), ix, ry + (tag[0] || ln->idx == tocando || ln->idx == ptL.atual ? 44 : 30), a); }
@@ -5890,6 +5915,10 @@ static void corpoFolha(float x, float w, float anim, Uint32 agora, int ilha) {
         : "Filtra para fontes que o debrid já tem (tocam na hora, sem baixar antes). OK liga o filtro.";
     else if(botaoDe(foco)==BT_DUB)
       ajuda=ajudaFiltroAudio();
+    else if(botaoDe(foco)==BT_SEEDS)
+      ajuda=ordemSeed
+        ? "Fontes de torrent com mais semeadores no topo de cada grupo, com o número em cada linha. OK volta à ordem normal."
+        : "Ordena os torrents por semeadores, os com mais no topo, e mostra o número em cada linha. OK liga a ordem.";
     else if(botaoDe(foco)==BT_SO_MP4)
       ajuda=soMp4
         ? "Mostrando só containers MP4 (útil para achar Dolby Vision em MP4). OK tira o filtro."
@@ -5906,11 +5935,11 @@ static void corpoFolha(float x, float w, float anim, Uint32 agora, int ilha) {
     // contexto, no acento, para nao disputar com o titulo nem com a ajuda.
     if (n > 0 && addons_ocupado() && rw-360-cw > 80) {
       if (cw > 0) gfx_cor((GfxRect){tx+cw-13.5f,oy+74+ch*.5f-2.5f,5,5},.5f,.5f,.5f,.49f,anim);
-      txt_desenhar_alpha(txt_linha_corta(TXT_HERO_META,"Buscando mais fontes…",ai,(int)(ag*255),(int)(ab*255),255,rw-360-cw),tx+cw,oy+72,anim);
+      txt_desenhar_alpha(txt_linha_corta(TXT_HERO_META,i18n("Buscando mais fontes…"),ai,(int)(ag*255),(int)(ab*255),255,rw-360-cw),tx+cw,oy+72,anim);
     } else if (grupo == 1 && linhaAceitaPartes(filtrado(foco)) && rw-360-cw > 80) {
       // O GESTO NAO SE ADIVINHA: a dica fica no lugar do "Buscando mais fontes".
       if (cw > 0) gfx_cor((GfxRect){tx+cw-13.5f,oy+74+ch*.5f-2.5f,5,5},.5f,.5f,.5f,.49f,anim);
-      txt_desenhar_alpha(txt_linha_corta(TXT_HERO_META,"Segure OK: todos os arquivos",130,130,128,255,rw-360-cw),tx+cw,oy+72,anim);
+      txt_desenhar_alpha(txt_linha_corta(TXT_HERO_META,i18n("Segure OK: todos os arquivos"),130,130,128,255,rw-360-cw),tx+cw,oy+72,anim);
     } }
   medirCabecalho();
   txt_desenhar_alpha(txt_linha_corta(TXT_ILHA_TITULO,"Fontes",243,242,239,255,titMaxCab),tx,oy+94,anim);
@@ -5941,7 +5970,7 @@ static void corpoFolha(float x, float w, float anim, Uint32 agora, int ilha) {
       const char *cont = contagemProvedorAba(i);
       if (cont) snprintf(q, sizeof q, "%s", cont);
       else snprintf(q, sizeof q, "%d", i < 0 ? ondever_n(alvoPedido) : cnt[i]);
-      nome[qidx]=txt_linha_corta(TXT_HERO_META,i<0?"Onde ver":i?provedores[i]:"Todos",c,c,c,255,260);
+      nome[qidx]=txt_linha_corta(TXT_HERO_META,i<0?"Onde ver":i?provedores[i]:i18n("Todos"),c,c,c,255,260);
       num[qidx]=txt_linha(TXT_PG_FIM,q,foc?c:sel?170:100,foc?c:sel?170:100,foc?c:sel?170:100,255);
       iw[qidx]=nome[qidx].w+10.0f+num[qidx].w+44.0f; }
     int ini=-1; float soma;
@@ -6135,7 +6164,7 @@ static void corpoFolha(float x, float w, float anim, Uint32 agora, int ilha) {
         // StreamFit (F03): the automatic pick is NOT changed by the measurement.
         // When its host was measured too slow for it, the mark keeps naming the
         // real choice but stops calling it the best for this TV.
-        mx+=16+caixaAlta(fitPesada(i) ? "Escolha automática" : "Melhor para esta TV",
+        mx+=16+caixaAlta(fitPesada(i) ? i18n("Escolha automática") : i18n("Melhor para esta TV"),
                          ai,(int)(ag*255),(int)(ab*255),mx+16,cy,anim)+18;
         // #284: no modo "do addon" a fileira de selos nao existe e a linha
         // nao dizia a resolucao; ela vai junto da marca ("4K · HDR10").
@@ -6154,10 +6183,10 @@ static void corpoFolha(float x, float w, float anim, Uint32 agora, int ilha) {
         snprintf(dica, sizeof dica, i18n("falhou há %d min"), (int)(stream_vod_falhou_ha(i) / 60));
         mx += caixaAlta(dica,135,130,125,mx,cy,anim)+18;
       }
-      if(s->foraCache && !cacheConfirmado(s)) mx += caixaAlta("Fora do cache",185,179,171,mx,cy,anim)+18;
+      if(s->foraCache && !cacheConfirmado(s)) mx += caixaAlta(i18n("Fora do cache"),185,179,171,mx,cy,anim)+18;
       if(fitPesada(i)){
         gfx_cor((GfxRect){mx,cy+5,7,7},.5f,.80f,.70f,.52f,anim);
-        caixaAlta("Acima da conexão",204,178,132,mx+16,cy,anim);
+        caixaAlta(i18n("Acima da conexão"),204,178,132,mx+16,cy,anim);
       }
       cy+=FOLHA_MARCA_H;
     }
@@ -6287,7 +6316,7 @@ static void corpoFolha(float x, float w, float anim, Uint32 agora, int ilha) {
           TxtLinha li=txt_linha(TXT_HERO_META,id,c,c,c,255);
           if(lw+18+li.w<=txtW0){ txt_desenhar_alpha(li,tx0+(lw>0?lw+18:0),cy+(FOLHA_SELO_H-li.h)*.5f,anim); lw+=(lw>0?18:0)+li.w; } } }
       if(s->naoVideo){ int c=sel?185:140;
-        TxtLinha ln=txt_linha(TXT_HERO_META,"Não é vídeo",c,c-6,c-14,255);
+        TxtLinha ln=txt_linha(TXT_HERO_META,i18n("Não é vídeo"),c,c-6,c-14,255);
         if(lw+18+ln.w<=txtW0) { txt_desenhar_alpha(ln,tx0+(lw>0?lw+18:0),cy+(FOLHA_SELO_H-ln.h)*.5f,anim); lw+=(lw>0?18:0)+ln.w; } }
       }
     cy+=FOLHA_SELO_H+12;
@@ -6315,7 +6344,7 @@ static void corpoFolha(float x, float w, float anim, Uint32 agora, int ilha) {
   // A FONTE DOS DADOS, como rodape da lista (era uma linha solta entre o
   // cabecalho e as abas, na borda do cartao e nao na coluna do texto).
   if (nf && filtro == -1)
-    txt_desenhar_alpha(txt_linha_corta(TXT_PG_FIM,"Disponibilidade: TMDB / JustWatch. Abre o app, não o título.",110,110,108,255,tr-tx),
+    txt_desenhar_alpha(txt_linha_corta(TXT_PG_FIM,i18n("Disponibilidade: TMDB / JustWatch. Abre o app, não o título."),110,110,108,255,tr-tx),
                        tx,FOLHA_TOPO+alturaTotal-rolagem+12.0f,anim);
   if(!nf && filtro == -1) {
     const int state=ondever_status(alvoPedido);

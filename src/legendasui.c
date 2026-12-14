@@ -722,7 +722,7 @@ static void rosto(GfxRect r, const char *idioma, const char *icone, int sel, flo
 
 // Slot marker pill at the right edge; returns its width.
 static float pilulaSlot(int slot, float xDir, float yc, int sel, float a) {
-  TxtLinha t = txt_linha(TXT_ILHA_APOIO, slot ? "Secundária" : "Principal", 243, 242, 239, sel ? 230 : 150);
+  TxtLinha t = txt_linha(TXT_ILHA_APOIO, slot ? i18n("Secundária") : "Principal", 243, 242, 239, sel ? 230 : 150);
   float w = (float)t.w + 24.0f, h = (float)t.h + 10.0f;
   GfxRect r = { xDir - w, yc - h * 0.5f, w, h };
   gfx_cor(r, 0.5f, 1, 1, 1, (slot ? 0.06f : 0.10f) * a);
@@ -1043,7 +1043,7 @@ void legendasui_corpo(GfxRect c, float a) {
   int vis = luVis(), fim, i;
   montarLinhas();
   pont = !menu && a > 0.99f && ponteiro_ativo();
-  { TxtLinha t = txt_linha(TXT_ILHA_PERGUNTA, ver ? nomeIdioma(verIdioma) : mais ? "Todas as legendas" : "Recomendadas", 243, 242, 239, 255);
+  { TxtLinha t = txt_linha(TXT_ILHA_PERGUNTA, ver ? nomeIdioma(verIdioma) : mais ? i18n("Todas as legendas") : "Recomendadas", 243, 242, 239, 255);
     float ty = y;
     const char *rot[2] = { "Faixas", "Estilo" };
     int cont[2] = { nCand, -1 };

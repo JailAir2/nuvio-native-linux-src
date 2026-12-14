@@ -305,6 +305,9 @@ int         player_aspecto(void);              // modo atual (PlrAspecto)
 const char *player_aspecto_rotulo(int modo);   // "Cinema Zoom", "Encaixar"...
 void        player_aspecto_definir(int modo);  // aplica e grava
 void        player_aspecto_ciclar(void);       // proximo modo + aviso na tela
+// v2.25: a pilula do volume (icone + "Volume 65") sobre o video. Quem chama ja
+// aplicou o valor; isto so mostra, e some sozinha em 1,2 s. Nao pausa nada.
+void        player_volume_aviso(int v);
 
 // ESTILO DA LEGENDA, guardado em art/player.txt junto com o aspecto: e
 // preferencia do APARELHO e nao do titulo. A folha de faixas edita a struct e

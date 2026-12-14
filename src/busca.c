@@ -29,6 +29,7 @@
 #include "menu.h"
 #include "busca.h"
 #include "posterprov.h"
+#include "postercomum.h"
 #include "idioma.h"
 #include "gfx.h"
 #include "text.h"
@@ -1087,7 +1088,7 @@ static int menuNoResultado(void) {
   if (!ci) return 0;
   // "Melhor resultado" mostra o backdrop deitado; o cartaz em pe usa o poster.
   arte = itemFoco.rect.w > itemFoco.rect.h ? itemFoco.arte
-       : posterprov_card_addon(ci->origem, ci->imdb, ci->tmdb, ci->tipo, ci->poster);
+       : postercomum_item(ci);
   if (!arte || !arte[0]) arte = itemFoco.arte;
   registrarConsulta();
   return ctxlista_abrir(itemFoco.indice, itemFoco.rect, arte);
@@ -1285,14 +1286,10 @@ static void busca_evento_(const SDL_Event *e) {
       else focus_mover(&focoRes, -1, 0);
       break;
     case SDLK_RIGHT:
-      // `fastHorizontalNavigationEnabled`: o web pula de 3 em 3 dentro da
-      // fileira quando a preferencia esta ligada. Numa fileira de 12 cards, 4
-      // toques em vez de 12 para chegar ao fim.
+      // v2.25: um toque, um card. O salto de 3 em 3 sumia quando a preferencia
+      // de navegacao rapida estava ligada — a DIREITA andava tres e a ESQUERDA
+      // andava um, que e o "pula dois" que o dono viu.
       focus_mover(&focoRes, 1, 0);
-      if (ajustes_navegacao_horizontal_rapida()) {
-        focus_mover(&focoRes, 1, 0);
-        focus_mover(&focoRes, 1, 0);
-      }
       break;
     case SDLK_UP: {
       int moveu = focus_mover(&focoRes, 0, -1);
@@ -2032,7 +2029,7 @@ static void desenhaResultados(Uint32 agora) {
           if (f > 0.01f)
             gfx_rect((GfxRect){ p.x - 16, p.y - 4, p.w + 32, p.h + 40 }, 0, GFX_SOMBRA, 1.0f, 0, 0, 0.5f,
                      0, 0, 0, 0.50f * f);
-          { const char *arte = posterprov_card_addon(ci->origem, ci->imdb, ci->tmdb, ci->tipo, ci->poster);
+          { const char *arte = postercomum_item(ci);
             if (!arte[0]) arte = ci->backdrop[0] ? ci->backdrop : NULL;
             GLuint tex = arte ? tex_obter_larg(arte, p.w) : 0;
             float aArte = revela_arte(&revRes[r][c], tex != 0, agora);

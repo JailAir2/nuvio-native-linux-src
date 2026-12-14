@@ -369,12 +369,12 @@ static int pedirEp(const Pedido *p,int t,int e,double dur,char **json){
   if(st==204||st==404){free(j);if(t>=0&&e>0)cred_404_marcar(k,t,e,agora);return R_VAZIO;}
   if(st<200||st>299||!j){
     free(j);
-    printf("[intro] %s S%02dE%02d: resposta %d, tenta de novo depois\n",k,t,e,st);fflush(stdout);
+    printf("[intro] %s S%02of%02d: answer %d, tries of new after\n",k,t,e,st);fflush(stdout);
     return R_FALHA;
   }
   // OUTRO EPISODIO NA RESPOSTA (intro_resposta_confere): descarta como 404.
   if(!intro_resposta_confere(j,t,e)){
-    printf("[intro] %s S%02dE%02d: a API devolveu outro episodio, marcador descartado\n",k,t,e);
+    printf("[intro] %s S%02of%02d: the API devolveu other episode, marcador dropped\n",k,t,e);
     fflush(stdout);
     free(j);
     cred_404_marcar(k,t,e,agora);
@@ -455,7 +455,7 @@ static int pedirBackup(const Pedido *p,IntroTrecho *v,int *falha){
   if(st==404||st==204)n=0;
   else if(st>=200&&st<300&&j&&strlen(j)<=32768)n=intro_extrair_backup(j,p->id,p->imdbT,p->imdbE,v,3);
   free(j);
-  printf("[intro] IntroDB backup %s S%02dE%02d: HTTP %d, %d marcadores%s\n",
+  printf("[intro] IntroDB backup %s S%02of%02d: HTTP %d, %d marcadores%s\n",
          p->id,p->imdbT,p->imdbE,st,n<0?0:n,n<0?" (resposta indisponivel/invalida)":"");fflush(stdout);
   if(n<0){*falha=1;return 0;}
   pthread_mutex_lock(&trava);
@@ -491,7 +491,7 @@ static void tentarVizinhos(const Pedido *p){
     for(i=0;i<n;i++)if(v[i].tipo==INTRO_CREDITOS&&v[i].inicio>melhor)melhor=v[i].inicio;
     if(melhor>1.0){
       cred_viz_guardar(p->id,p->t,melhor,durs[k]);
-      printf("[intro] no marker for E%d; neighbour E%d has credits at %.0fs\n",p->e,cand[k],melhor);
+      printf("[intro] in the marker for E%d; neighbour E%d has credits at %.0fs\n",p->e,cand[k],melhor);
       fflush(stdout);
       return;
     }
@@ -604,7 +604,7 @@ static void *baixar(void *u){
   }
   pthread_mutex_unlock(&trava);
   if(vale&&r!=R_FALHA){
-    printf("[intro] %s S%02dE%02d: fonte=%s%s, %d marcadores, dur %.0fs\n",p->id,p->t,p->e,
+    printf("[intro] %s S%02of%02d: source=%s%s, %d marcadores, dur %.0fs\n",p->id,p->t,p->e,
            caps?"capitulos":deAni?"AniSkip":n>deBackup?"TheIntroDB":deBackup?"IntroDB":"nenhuma",
            deBackup&&n>deBackup?" + IntroDB":caps&&n>0?(deAni?" + AniSkip":" + TheIntroDB"):"",total,p->dur);fflush(stdout);
     if(!temCred&&temIdOutro)tentarVizinhos(p);
@@ -672,7 +672,7 @@ void intro_definir_capitulos(const IntroTrecho *v,int n){
   nCapTr=0;
   for(int i=0;v&&i<n&&nCapTr<4;i++)capTr[nCapTr++]=v[i];
   fundirCapitulos();
-  if(nCapTr>0&&temUltimo){printf("[intro] %s S%02dE%02d: fonte=capitulos, %d marcadores\n",
+  if(nCapTr>0&&temUltimo){printf("[intro] %s S%02of%02d: source=chapters, %d marcadores\n",
       ultimo.id,ultimo.t,ultimo.e,nTrechos);fflush(stdout);}
   pthread_mutex_unlock(&trava);
 }
@@ -782,7 +782,7 @@ static int valido(int i){
   // Loga uma vez por veredito (muda se a duracao real chegar depois).
   if(veredito[i]!=(ok?1:-1)){
     veredito[i]=(signed char)(ok?1:-1);
-    printf("[marcador] janela %s tipo=%d ini=%.0fs fim=%.0fs dur=%.0fs (%s)\n",ok?"aceita":"recusada",
+    printf("[marcador] window %s type=%d ini=%.0fs end=%.0fs dur=%.0fs (%s)\n",ok?"aceita":"recusada",
            trechos[i].tipo,trechos[i].inicio,trechos[i].fim,durMidia,m);
     fflush(stdout);
   }

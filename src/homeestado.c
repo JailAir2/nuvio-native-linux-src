@@ -300,7 +300,7 @@ unsigned homeestado_geracao(void) {
   // eram as colecoes chegando e o registro de fileiras.
   if (trocou) {
     char txt[96];
-    printf("[homeestado] contexto mudou (%s): geracao %u\n",
+    printf("[homeestado] context changed (%s): geracao %u\n",
            homeestado_mudancas_texto(mudou, txt, sizeof txt), g);
     fflush(stdout);
   }

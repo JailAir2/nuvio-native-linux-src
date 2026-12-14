@@ -736,9 +736,9 @@ static void desenhaRodape(const MenuGeo *g, float e, float alpha, float foco, fl
     // dele que o piso de leitura do app a 3 m ainda aceita para uma frase.
     int emFoco = foco > 0.5f;
     int c = emFoco ? 255 : 243;
-    TxtLinha nome = txt_linha_corta(TXT_BODY, p ? p->nome : "Sua conta", c, c - (emFoco ? 0 : 1),
+    TxtLinha nome = txt_linha_corta(TXT_BODY, p ? p->nome : i18n("Sua conta"), c, c - (emFoco ? 0 : 1),
                                     c - (emFoco ? 0 : 4), 255, txMax);
-    TxtLinha acao = txt_linha_corta(TXT_CAPTION2, "Trocar de perfil", 243, 242, 239, 255, txMax);
+    TxtLinha acao = txt_linha_corta(TXT_CAPTION2, i18n("Trocar de perfil"), 243, 242, 239, 255, txMax);
     float alto = nome.h + MK(2.0f) + acao.h, y0 = cy - alto * 0.5f;
     txt_desenhar_alpha(nome, tx, y0, aTexto);
     txt_desenhar_alpha(acao, tx, y0 + nome.h + MK(2.0f), aTexto * (emFoco ? .62f : .45f));
@@ -1230,11 +1230,11 @@ static void tvPonteiroPilula(int a, int b) {
 static void tvDica(GfxRect Q, float y, float a) {
   float x = Q.x + TV_PAD_X + TV_ROT_X, larg = Q.w - TV_PAD_X * 2.0f - TV_ROT_X - 16.0f;
   float cy = y + TV_DICA_H * 0.5f, ic = TV_ICONE * 0.8f;
-  float h = txt_bloco_corta(TXT_DET_META2, "Role para baixo para os streamings", 200, 202, 208, 0, 0, larg, 28.0f, 0.0f, 2);
+  float h = txt_bloco_corta(TXT_DET_META2, i18n("Role para baixo para os streamings"), 200, 202, 208, 0, 0, larg, 28.0f, 0.0f, 2);
   if (a <= 0.01f) return;
   gfx_icone((GfxRect){ Q.x + TV_PAD_X + TV_COL_CX - ic * 0.5f, cy - ic * 0.5f, ic, ic }, "aj_chevrons-down",
             .78f, .79f, .82f, a * 0.85f);
-  txt_bloco_corta(TXT_DET_META2, "Role para baixo para os streamings", 200, 202, 208, x, cy - h * 0.5f, larg, 28.0f, a, 2);
+  txt_bloco_corta(TXT_DET_META2, i18n("Role para baixo para os streamings"), 200, 202, 208, x, cy - h * 0.5f, larg, 28.0f, a, 2);
 }
 
 static void tvDesenhar(void) {
@@ -1360,7 +1360,7 @@ static void tvDesenhar(void) {
       tvAvatar(av, ac);
       tvRelogio(hora, sizeof hora);
       rel = txt_linha(TXT_DET_META2, hora, cRel, cRel, cRel, 255);
-      nome = txt_linha_corta(TXT_PG_RELOGIO, p ? p->nome : "Sua conta", c, c, c, 255,
+      nome = txt_linha_corta(TXT_PG_RELOGIO, p ? p->nome : i18n("Sua conta"), c, c, c, 255,
                              Q.x + Q.w - 24.0f - rel.w - 16.0f - (Q.x + TV_PAD_X + TV_ROT_X));
       txt_desenhar_alpha(nome, Q.x + TV_PAD_X + TV_ROT_X, cyCab - nome.h * 0.5f, ac);
       txt_desenhar_alpha(rel, Q.x + Q.w - 24.0f - rel.w, cyCab - rel.h * 0.5f, ac);

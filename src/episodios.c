@@ -421,11 +421,11 @@ static int aplicarVisto(int modo, int visto) {
   }
   if (n < 1) return 0;
   mudou = vistoep_aplicar(ci->imdb, lote, n, visto, envio, &ja);
-  printf("[visto] menu: %s %s %s S%dE%d: %d enviados, %d ja estavam\n",
+  printf("[visto] menu: %s %s %s S%of%d: %d enviados, %d already were\n",
          nomeModo(modo), visto ? "marcar" : "desmarcar", ci->imdb, vmT, vmE, mudou, ja);
   fflush(stdout);
   if (!mudou) return 0;
-  if (visto) { printf("[visto] marcado por episodios-manual pos=0 dur=0 assistido=0s id=%s n=%d\n", ci->imdb, mudou); fflush(stdout); }
+  if (visto) { printf("[visto] marked by episodios-manual after=0 dur=0 watched=0s id=%s n=%d\n", ci->imdb, mudou); fflush(stdout); }
   for (int i = 0; i < mudou; i += SMK_LOTE_MAX) {
     int qtd = mudou - i;
     if (qtd > SMK_LOTE_MAX) qtd = SMK_LOTE_MAX;
@@ -1102,7 +1102,7 @@ static void corpoIlha(GfxRect c, float a, void *u) {
     ponteiro_alvo(ilha.x, ilha.y, ilha.w, ilha.h, NULL, NULL, 0, 0);
   }
   // CABECALHO: kicker com a serie, "Episodios"; o fechar e um disco (grupo -1).
-  txt_desenhar_alpha(txt_linha(TXT_ILHA_PERGUNTA, "Episódios", 243, 242, 239, 255), x0 + 10.0f, y, a);
+  txt_desenhar_alpha(txt_linha(TXT_ILHA_PERGUNTA, i18n("Episódios"), 243, 242, 239, 255), x0 + 10.0f, y, a);
   { GfxRect d = { x0 + w - 10.0f - 56.0f, y - 7.0f, 56.0f, 56.0f };
     int f = grupo == -1;
     float k = f ? plrui_tinta() / 255.0f : 0.85f;

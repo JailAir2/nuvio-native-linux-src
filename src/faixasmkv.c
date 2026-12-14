@@ -250,7 +250,7 @@ int faixasmkv_aplicar(VideoFaixa *aud, int nAud, VideoFaixa *leg, int nLeg,
     int nA = 0, nL = 0, nJog = 0, j;
     for (j = 0; j < n; j++) { if (fx[j].tipo == MKV_AUDIO) nA++; else if (fx[j].tipo == MKV_LEG) nL++; }
     for (j = 0; leg && j < nLeg; j++) nJog += linhaDoPlayer(&leg[j]);
-    printf("[mkv] contagem: arquivo %d audio / %d legenda, player %d / %d; casamento audio=%s legenda=%s\n",
+    printf("[mkv] contagem: file %d audio / %d subtitle, player %d / %d; casamento audio=%s subtitle=%s\n",
            nA, nL, nAud, nJog,
            !nAud ? "-" : comoA == 1 ? "ordinal" : comoA == 3 ? "by language/codec/channels" : "none, labels kept",
            !nLeg ? "-" : comoL == 1 ? "ordinal" : comoL == 2 ? "without image subs" : comoL == 3 ? "unique language" : "none, labels kept");

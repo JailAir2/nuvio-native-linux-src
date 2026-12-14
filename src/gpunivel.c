@@ -169,7 +169,7 @@ static void gravar(void) {
            "avaliacao=1\nbloqueado=%d\nfps0=%.3f\nfps1=%.3f\nfps2=%.3f\nfoscoVetado=%d\n",
            chave, nivel, renderer, versaoGl, modelo, tizen,
            bloqueado, fpsNivel[0], fpsNivel[1], fpsNivel[2], foscoVetado);
-  if (!dados_gravar(GPUN_ARQ, buf)) printf("[gpu-nivel] nao gravou %s\n", GPUN_ARQ);
+  if (!dados_gravar(GPUN_ARQ, buf)) printf("[gpu-nivel] not wrote %s\n", GPUN_ARQ);
 }
 
 #if (defined(NV_TPK) || defined(NV_ANDROID) || defined(NV_WEBOS) || defined(NV_GPUN_TESTE)) && !defined(NV_TPK_NIVEL_FORCADO)
@@ -178,15 +178,15 @@ static void ler(void) {
   unsigned long c = 0;
   int v = 0, n = -1, veto = 0;
   const char *p;
-  if (!t) { printf("[gpu-nivel] sem %s: comeca do 0\n", GPUN_ARQ); return; }
+  if (!t) { printf("[gpu-nivel] without %s: starts of the 0\n", GPUN_ARQ); return; }
   if ((p = strstr(t, "versao=")) != NULL) v = atoi(p + 7);
   if ((p = strstr(t, "chave=")) != NULL) c = strtoul(p + 6, NULL, 16);
   if ((p = strstr(t, "nivel=")) != NULL) n = atoi(p + 6);
   if ((p = strstr(t, "foscoVetado=")) != NULL) veto = atoi(p + 12) == 1;
   free(t);
-  if (v != 1 || n < 0 || n > 3) { printf("[gpu-nivel] %s invalido: comeca do 0\n", GPUN_ARQ); return; }
+  if (v != 1 || n < 0 || n > 3) { printf("[gpu-nivel] %s invalido: starts of the 0\n", GPUN_ARQ); return; }
   if (c != chave) {
-    printf("[gpu-nivel] %s de outra GPU/driver/firmware (chave %lx, agora %lx): mede de novo do 0\n",
+    printf("[gpu-nivel] %s of other GPU/driver/firmware (key %lx, now %lx): mede of new of the 0\n",
            GPUN_ARQ, c, chave);
     return;
   }
@@ -203,7 +203,7 @@ static void aplicar(int n, const char *porque) {
   // No arranque (porque vazio) so fala quando ha o que dizer: na LG e no .wgt
   // o nivel e sempre 0 e o log deles nao ganha linha nova.
   if (n != nivel || (!porque[0] && strcmp(origem, "padrao")))
-    printf("[gpu-nivel] nivel %d -> %d (%s)\n", nivel, n, porque[0] ? porque : origem);
+    printf("[gpu-nivel] level %d -> %d (%s)\n", nivel, n, porque[0] ? porque : origem);
   nivel = n;
   // Minimal's global flat-glass shortcut would override forced frost/outline.
   // Automatic uses only the light budget after its animation step.
@@ -287,7 +287,7 @@ void gpun_iniciar(int w, int h) {
   // #266: marca onde a Shield trava dentro de "rede_preparar" (as consultas GL
   // logo apos o primeiro SwapWindow sao a outra suspeita).
   android_etapa("gpun_iniciar: glGetString");
-  printf("[gl] consultando o driver\n"); fflush(stdout);
+  printf("[gl] consultando the driver\n"); fflush(stdout);
 #endif
   snprintf(renderer, sizeof renderer, "%s", glTxt(GL_RENDERER));
   snprintf(versaoGl, sizeof versaoGl, "%s", glTxt(GL_VERSION));
@@ -303,7 +303,7 @@ void gpun_iniciar(int w, int h) {
   printf("[gl] GL_VERSION=%s\n", versaoGl);
   printf("[gl] GL_RENDERER=%s | GL_VENDOR=%s\n", renderer, glTxt(GL_VENDOR));
   printf("[gl] GL_SHADING_LANGUAGE_VERSION=%s\n", glTxt(GL_SHADING_LANGUAGE_VERSION));
-  printf("[gl] janela: profundidade=%d stencil=%d | TV %s / Tizen %s\n", (int)db, (int)sb, modelo, tizen);
+  printf("[gl] window: profundidade=%d stencil=%d | TV %s / Tizen %s\n", (int)db, (int)sb, modelo, tizen);
   logExtensoes(ext);
   // ES3 so se o contexto SE DIZ 3.x e o ponteiro existe; senao a extensao.
   if (tpkEgl.GetProcAddress) {
@@ -317,14 +317,14 @@ void gpun_iniciar(int w, int h) {
     }
   }
   profStencil = db > 0 || sb > 0;
-  printf("[gl] descarte de alvo: %s%s\n", descarteNome,
+  printf("[gl] descarte of target: %s%s\n", descarteNome,
          descarte && profStencil ? " (+ profundidade/stencil da janela no fim do quadro)" : "");
 #elif defined(NV_ANDROID)
   // Same facts as the .tpk log, for the Android field logs: which GPU, which
   // buffers the window got (a depth/stencil the app never asked for is
   // bandwidth written back every frame unless discarded below).
   printf("[gl] GL_RENDERER=%s | %s\n", renderer, versaoGl);
-  printf("[gl] janela: profundidade=%d stencil=%d\n", (int)db, (int)sb);
+  printf("[gl] window: profundidade=%d stencil=%d\n", (int)db, (int)sb);
   // SEM DESCARTE NO ANDROID (#318). A 2.0.1 carregou o glDiscardFramebufferEXT
   // e, com ele, gpun_descartar_cor passou a valer nos FBOs do desfoque, que
   // rodam justo quando a tela nova traz arte nova. No Xiaomi MiTV-AFKR0
@@ -336,7 +336,7 @@ void gpun_iniciar(int w, int h) {
   // a linha do log, para o relato de campo.
   (void)ext;
   profStencil = 0;
-  printf("[gl] descarte de alvo: nenhum (Android, #318)\n");
+  printf("[gl] descarte of target: in the (Android, #318)\n");
 #else
   (void)ext; (void)db; (void)sb;
 #ifdef __APPLE__
@@ -388,7 +388,7 @@ void gpun_iniciar(int w, int h) {
 // ignora: o canario de teste manda.
 void gpun_forcar_720(void) {
   forca720 = 1;
-  printf("[gpu-nivel] ajuste: interface 720p, efeitos independentes\n");
+  printf("[gpu-nivel] setting: interface 720p, efeitos independentes\n");
 }
 
 void gpun_preferencia(int p) {
@@ -420,7 +420,7 @@ void gpun_preferencia(int p) {
 void gpun_alvo_1080(void) {
   if (alvo1080 || forca720 || telaW <= (int)NV_TELA_W) return;
   alvo1080 = 1;
-  printf("[gpu-nivel] interface 4K -> alvo interno %dx%d ampliado para %dx%d\n",
+  printf("[gpu-nivel] interface 4K -> target interno %dx%d ampliado to %dx%d\n",
          (int)NV_TELA_W, (int)NV_TELA_H, telaW, telaH);
   // The level measured at 4K was paid for 4x the pixels: measure again at
   // 1080p, from what this GPU saved for 1080p (the old key), unless the person
@@ -458,7 +458,7 @@ void gpun_definir_nivel(int n) { aplicar(n, "definido por gpun_definir_nivel"); 
 
 void gpun_log_perfil(long memMB, int texMb, int fios, int heroi) {
 #ifdef NV_TPK
-  printf("[perfil] tpk mem=%ldMB gpu=\"%s\"%s tizen=%s modelo=%s -> tex=%dMB fios=%d heroi=%d"
+  printf("[perfil] tpk mem=%ldMB GPU=\"%s\"%s tizen=%s modelo=%s -> tex=%dMB fios=%d heroi=%d"
          " escala=%s efeitos=%s nivel=%d (%s)\n",
          memMB, renderer, ptv_gpu_fraca_atual() ? " (fraca)" : "", tizen, modelo, texMb, fios, heroi,
          forca720 ? "1280x720->1920x1080" : alvo1080 ? "1920x1080->4K" : "1920x1080",
@@ -538,7 +538,7 @@ static int intPreparar(void) {
   else { intW = 1280; intH = 720; }
   st = alvoCriar(&intFbo, &intTex, intW, intH);
   if (st != GL_FRAMEBUFFER_COMPLETE) {
-    printf("[gpu-nivel] alvo interno %dx%d incompleto (0x%x)%s\n", intW, intH, (unsigned)st,
+    printf("[gpu-nivel] target interno %dx%d incomplete (0x%x)%s\n", intW, intH, (unsigned)st,
            ": segue na superficie inteira");
     intFalhou = 1;
     // Target failure must not override the person's effects choice.
@@ -584,7 +584,7 @@ void gpun_quadro_fim(void) {
     // RCAS reads the upscaled frame back from a drawable-sized target.
     int rcas = !gfx_hdr_output && upRcas();
     if (rcas && !rcasFbo && alvoCriar(&rcasFbo, &rcasTex, telaW, telaH) != GL_FRAMEBUFFER_COMPLETE) {
-      printf("[gpu-nivel] alvo RCAS %dx%d incompleto: sem nitidez\n", telaW, telaH);
+      printf("[gpu-nivel] target RCAS %dx%d incomplete: without nitidez\n", telaW, telaH);
       rcasFalhou = 1; rcas = 0;
     }
     if (rcas) glBindFramebuffer(GL_FRAMEBUFFER, rcasFbo);

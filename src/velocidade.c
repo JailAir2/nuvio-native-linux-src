@@ -37,7 +37,7 @@ void vel_rotulo(char *b, size_t n, int cent) {
 }
 
 void vel_log(int cent, const char *estado) {
-  printf("[player] velocidade %d.%02dx (%s)\n", cent / 100, cent % 100, estado ? estado : "?");
+  printf("[player] speed %d.%02dx (%s)\n", cent / 100, cent % 100, estado ? estado : "?");
   fflush(stdout);
 }
 

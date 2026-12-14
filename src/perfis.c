@@ -144,7 +144,7 @@ static void lerDono(PedidoPerfis *pedido, char destino[64]) {
   if (!destino[0]) {
     // The fallback belongs to the request that failed, never the current login.
     snprintf(destino, 64, "%.63s", pedido->usuario);
-    printf("[perfis] get_sync_owner nao respondeu; usando o sub do token\n");
+    printf("[perfis] get_sync_owner did not answer; using the sub of the token\n");
   }
 }
 
@@ -228,7 +228,7 @@ static void lerCache(void) {
   free(b);
   if (novos > 0) {
     n = novos;
-    printf("[perfis] %d perfil(is) do cache: a tela de escolha ja pode abrir\n", n);
+    printf("[perfis] %d profile(is) of the cache: the screen of choice already can open\n", n);
   }
 }
 
@@ -255,7 +255,7 @@ static void avatarCatalogoCarregar(void) {
   avCatTentado = 1;
   r = nuvem_rpc_com("get_avatar_catalog", "{}", NULL, &st);
   if (!r || st < 200 || st >= 300) {
-    if (st) printf("[perfis] catalogo de avatares: HTTP %d\n", st);
+    if (st) printf("[perfis] catalog of avatares: HTTP %d\n", st);
     free(r);
     return;
   }
@@ -268,7 +268,7 @@ static void avatarCatalogoCarregar(void) {
     if (a->id[0] && a->caminho[0]) nAvCat++;
   }
   free(r);
-  printf("[perfis] %d avatares oficiais no catalogo\n", nAvCat);
+  printf("[perfis] %d avatares oficiais in the catalog\n", nAvCat);
   fflush(stdout);
 }
 
@@ -336,7 +336,7 @@ static int puxarPerfis(PedidoPerfis *pedido) {
           // O perfil PEDE um avatar que o catalogo nao tem. Sem esta linha o
           // circulo cai na inicial e nada diz por que — indistinguivel de um
           // perfil que nunca escolheu avatar nenhum.
-          printf("[perfis] avatar \"%s\" nao esta no catalogo\n", aid);
+          printf("[perfis] avatar \"%s\" not this in the catalog\n", aid);
       }
       js_texto(p, f, "profile_background_url", recebida[recebidos].fundoUrl,
                sizeof recebida[recebidos].fundoUrl);
@@ -396,7 +396,7 @@ publicar:
   memcpy(lista, tmp, sizeof lista); n = novos;
   snprintf(dono, sizeof dono, "%s", novoDono);
   if (publicarCache) gravarCache();
-  printf("[perfis] %d perfil(is), dono=%s, ativo=%d\n", n, dono, ativo);
+  printf("[perfis] %d profile(is), dono=%s, active=%d\n", n, dono, ativo);
   int quantidade = n;
   perfis_sessao_destravar();
   return quantidade;
@@ -528,7 +528,7 @@ void perfis_definir_ativo(int indice) {
   gravado = 1;
   snprintf(linha, sizeof linha, "%d\n", indice);
   dados_gravar(ARQ_ATIVO, linha);
-  printf("[perfis] perfil ativo: %d\n", indice);
+  printf("[perfis] profile active: %d\n", indice);
 }
 
 void perfis_manter_ativo(void) { escolhido = 1; }
@@ -603,5 +603,5 @@ void perfis_esquecer(void) {
   // anterior e as URLs dos avatares delas — deixa-lo no aparelho faria a tela
   // de escolha da proxima conta abrir mostrando a familia da conta passada.
   dados_apagar(ARQ_LISTA);
-  printf("[perfis] perfis esquecidos (saiu da conta)\n");
+  printf("[perfis] profiles esquecidos (left of the account)\n");
 }

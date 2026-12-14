@@ -318,7 +318,7 @@ static void conferirOrdem(void) {
     if (strcmp(TAB[i - 1].pt, TAB[i].pt) >= 0) {
       // Falar alto uma vez. Uma tabela fora de ordem nao quebra o app, ela
       // traduz PELA METADE — o pior defeito possivel, porque parece escolha.
-      printf("[idioma] TABELA FORA DE ORDEM em %d: \"%s\" antes de \"%s\"\n",
+      printf("[idioma] Table Outside of Order in %d: \"%s\" before of \"%s\"\n",
              i, TAB[i - 1].pt, TAB[i].pt);
       fflush(stdout);
       ordemOk = 0;

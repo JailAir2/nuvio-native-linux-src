@@ -218,7 +218,7 @@ static int garantir(void) {
   if (nEnt) {
     int i, p = 0;
     for (i = 0; i < nEnt; i++) if (!ents[i].conf) p++;
-    printf("[sync] jornal da conta: %d entradas, %d pendentes de envio\n", nEnt, p);
+    printf("[sync] journal of the account: %d entradas, %d pending of upload\n", nEnt, p);
     fflush(stdout);
   }
   return 1;
@@ -256,7 +256,7 @@ static int registrar(char sup, int perfil, const char *id, const char *tipo,
       for (k = 0; k < nEnt; k++)
         if (ents[k].conf && (velho < 0 || ents[k].confMs < ents[velho].confMs)) velho = k;
       if (velho < 0) {
-        printf("[sync] jornal da conta cheio (%d pendentes): gesto em %s nao "
+        printf("[sync] journal of the account full (%d pending): gesto in %s not "
                "entrou\n", nEnt, id);
         fflush(stdout);
         return 0;
@@ -530,7 +530,7 @@ static int enviarVistos(const char *usu, int perfil, const Ent *env, int n, char
   jsw_arr_fim(&w);
   jsw_obj_fim(&w);
   if (op == '+') {
-    printf("[visto] marcado por conta-jornal-reenvio pos=0 dur=0 assistido=0s perfil=%d n=%d (gestos ja registrados)\n", perfil, n);
+    printf("[visto] marked by conta-jornal-reenvio after=0 dur=0 watched=0s profile=%d n=%d (gestos already registrados)\n", perfil, n);
     fflush(stdout);
   }
   r = sessao_rpc(op == '+' ? "sync_push_watched_items" : "sync_delete_watched_items",
@@ -538,7 +538,7 @@ static int enviarVistos(const char *usu, int perfil, const Ent *env, int n, char
   jsw_livre(&w);
   ok = ok2xx(r, st);
   free(r);
-  printf("[sync] vistos perfil %d: %s %d na conta -> %s (HTTP %d)\n", perfil,
+  printf("[sync] seen profile %d: %s %d in the account -> %s (HTTP %d)\n", perfil,
          op == '+' ? "marcar" : "desmarcar", n, ok ? "ok" : "falhou", st);
   fflush(stdout);
   if (!ok) return -1;
@@ -576,7 +576,7 @@ static int puxarListaInteira(int perfil, Paginas *out) {
              perfil, CP_PAG, pagina * CP_PAG);
     r = sessao_rpc("sync_pull_library", corpo, &st);
     if (!ok2xx(r, st) || !arrayCru(r)) {
-      printf("[sync] lista perfil %d: pagina %d nao veio (HTTP %d); nada sobe\n",
+      printf("[sync] list profile %d: page %d not came (HTTP %d); nothing rises\n",
              perfil, pagina + 1, st);
       fflush(stdout);
       free(r);
@@ -588,7 +588,7 @@ static int puxarListaInteira(int perfil, Paginas *out) {
     out->nLinhas += c;
     if (c < CP_PAG) return out->nLinhas;
   }
-  printf("[sync] lista perfil %d: mais de %d linhas na conta; nada sobe\n",
+  printf("[sync] list profile %d: more of %d lines in the account; nothing rises\n",
          perfil, CP_PAG * CP_PAGS);
   fflush(stdout);
   paginasLivrar(out);
@@ -699,7 +699,7 @@ static int enviarLista(const char *usu, int perfil, Ent *ops, int n) {
     for (p = c ? js_raiz_array(c) : NULL; p; p = js_prox(js_fim(p))) k++;
     free(c);
     if (k > 0) {
-      printf("[sync] lista perfil %d: conta respondeu vazia e a copia tem %d; "
+      printf("[sync] list profile %d: account answered empty and the copy has %d; "
              "nada sobe\n", perfil, k);
       fflush(stdout);
       paginasLivrar(&pg);
@@ -727,7 +727,7 @@ static int enviarLista(const char *usu, int perfil, Ent *ops, int n) {
       // REGRA 3: linha que nao se sabe representar recusa o push inteiro.
       // Omiti-la seria apaga-la da conta.
       if (!js_texto(p, f, "content_id", cid, sizeof cid) || !cid[0]) {
-        printf("[sync] lista perfil %d: linha da conta sem content_id; nada sobe\n", perfil);
+        printf("[sync] list profile %d: line of the account without content_id; nothing rises\n", perfil);
         fflush(stdout);
         jsw_livre(&w); free(buf); free(usado); paginasLivrar(&pg);
         return -1;
@@ -762,7 +762,7 @@ static int enviarLista(const char *usu, int perfil, Ent *ops, int n) {
     // A conta ja esta como a pessoa quer (ou um '-' de item que nem esta la).
     jsw_livre(&w);
     for (i = 0; i < n; i++) if (usado[i] != 2) confirmar(usu, &ops[i], 1, VISTO_CONTA);
-    printf("[sync] lista perfil %d: conta %d, nada a mudar\n", perfil, remoto);
+    printf("[sync] list profile %d: account %d, nothing the mudar\n", perfil, remoto);
     fflush(stdout);
     free(usado); paginasLivrar(&pg);
     return n;
@@ -777,7 +777,7 @@ static int enviarLista(const char *usu, int perfil, Ent *ops, int n) {
     jsw_livre(&w);
     if (!avisou) {
       avisou = 1;
-      printf("[sync] lista perfil %d: tirar o ultimo titulo pediria push vazio; "
+      printf("[sync] list profile %d: tirar the last title pediria push empty; "
              "fica pendente ate a lista ganhar outro\n", perfil);
       fflush(stdout);
     }
@@ -788,7 +788,7 @@ static int enviarLista(const char *usu, int perfil, Ent *ops, int n) {
   jsw_livre(&w);
   ok = ok2xx(r, st);
   free(r);
-  printf("[sync] lista perfil %d: conta %d, +%d -%d -> %d -> %s (HTTP %d)\n",
+  printf("[sync] list profile %d: account %d, +%d -%d -> %d -> %s (HTTP %d)\n",
          perfil, remoto, novos, tirados, saida, ok ? "ok" : "falhou", st);
   fflush(stdout);
   paginasLivrar(&pg);
@@ -805,7 +805,7 @@ static int enviarLista(const char *usu, int perfil, Ent *ops, int n) {
         if (ops[i].op == '+') presentes += naLista(&v, ops[i].id);
         else ausentes += !naLista(&v, ops[i].id);
       }
-      printf("[sync] lista perfil %d: conferido %d linhas; %d de %d salvos "
+      printf("[sync] list profile %d: conferido %d lines; %d of %d saved "
              "presentes, %d de %d tirados ausentes\n", perfil, v.nLinhas,
              presentes, novos, ausentes, tirados);
       fflush(stdout);
@@ -1056,9 +1056,9 @@ int contapend_aplicar_local(void) {
                      : antes;
       if (antes != depois) {
         if (depois == 1)
-          printf("[visto] marcado por conta-jornal-importacao pos=0 dur=0 assistido=0s id=%s T%dE%d\n",
+          printf("[visto] marked by conta-jornal-importacao after=0 dur=0 watched=0s id=%s T%of%d\n",
                  copia[i].id, copia[i].temp, copia[i].ep);
-        printf("[vistoep] %s T%dE%d: jornal perfil=%d op=%c gesto_ms=%lld confirmado=%d "
+        printf("[vistoep] %s T%of%d: journal profile=%d op=%c gesto_ms=%lld confirmado=%d "
                "conf_ms=%lld mapa=%d->%d\n", copia[i].id, copia[i].temp, copia[i].ep,
                copia[i].perfil, copia[i].op, copia[i].ms, copia[i].conf,
                copia[i].confMs, antes, depois);
@@ -1066,7 +1066,7 @@ int contapend_aplicar_local(void) {
       }
     } else {
       if (copia[i].op == '+') {
-        printf("[visto] marcado por conta-jornal-importacao pos=0 dur=0 assistido=0s id=%s\n", copia[i].id);
+        printf("[visto] marked by conta-jornal-importacao after=0 dur=0 watched=0s id=%s\n", copia[i].id);
         fflush(stdout);
       }
       cat_historico_definir_id(copia[i].id, copia[i].tipo,
@@ -1077,7 +1077,7 @@ int contapend_aplicar_local(void) {
   free(copia);
   // Mudo no caso normal (roda a cada ciclo); fala quando algo foi barrado.
   if (fonte.bloqueados || fonte.venceu)
-    printf("[vistoep] jornal da conta: +%d (bloqueados %d; remoto mais novo %d)\n",
+    printf("[vistoep] journal of the account: +%d (bloqueados %d; remote more new %d)\n",
            fonte.vistos, fonte.bloqueados, fonte.venceu);
   return k;
 }

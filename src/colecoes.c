@@ -40,7 +40,7 @@ static int vagaPasta(int i) {
   int b = i / COL_BLOCO;
   if (i < 0 || i >= COL_MAX) return 0;
   if (!blocos[b] && !(blocos[b] = calloc(COL_BLOCO, sizeof(ColFolder)))) {
-    printf("[colecoes] sem memoria para mais %d pastas (bloco %d)\n", COL_BLOCO, b);
+    printf("[colecoes] without memory to more %d folders (block %d)\n", COL_BLOCO, b);
     return 0;
   }
   if (i >= altaMarca) altaMarca = i + 1;
@@ -61,7 +61,7 @@ static ColSource *vagaFontes(void) {
     int cap = capNovas ? capNovas * 2 : 8 * COL_SOURCE_MAX;
     while (cap < nNovas + 2 * COL_SOURCE_MAX) cap *= 2;
     ColSource *n = realloc(novas, sizeof(ColSource) * (size_t)cap);
-    if (!n) { printf("[colecoes] sem memoria para %d fontes\n", cap); return NULL; }
+    if (!n) { printf("[colecoes] without memory to %d sources\n", cap); return NULL; }
     novas = n; capNovas = cap;
   }
   return novas + nNovas;
@@ -152,7 +152,7 @@ int col_extra_definir(const ColFolder *v, int n) {
   for (i = 0; i < n && v; i++) total += fontesValidas(&v[i]);
   // As fontes da pasta extra sao COPIADAS: quem chama monta a pasta na pilha.
   bloco = calloc((size_t)(total + COL_SOURCE_MAX), sizeof(ColSource));
-  if (!bloco) { printf("[colecoes] pastas extras: sem memoria, ficam as de antes\n"); return nExtras; }
+  if (!bloco) { printf("[colecoes] folders extras: without memory, stay the of before\n"); return nExtras; }
   pthread_mutex_lock(&colTrava);
   velho = extrasFontes;
   extrasFontes = bloco;
@@ -199,7 +199,7 @@ static int lerBase(const char *s, const char *se, const char *chave, ColSource *
   a->base[0] = 0;
   if (!js_texto(s, se, chave, lida, sizeof lida)) return 0;
   if (!baseCabe(a, lida))
-    printf("[col] %s: base de addon com %lu caracteres ou mais nao cabe na fonte (maximo %lu): resolvida pelo id do addon\n",
+    printf("[col] %s: base of add-on with %lu caracteres or more not fits in the source (maximum %lu): resolvida by the id of the add-on\n",
            pasta && *pasta ? pasta : "pasta", (unsigned long)strlen(lida),
            (unsigned long)sizeof a->base - 1);
   return 1;
@@ -369,11 +369,11 @@ void col_despejar_fontes(int max) {
       // colecoes=137 e fontes-sem-base=360: sem esta linha nao havia como saber
       // QUAIS 360.
       if (v->prov[0])
-        printf("[col]   fonte[%s/%s]: prov=%s tmdbTipo=%s tmdbId=%ld lista=%ld midia=%s\n",
+        printf("[col]   source[%s/%s]: prov=%s tmdbTipo=%s tmdbId=%ld list=%ld midia=%s\n",
                PASTA(i).group, PASTA(i).title, v->prov, v->tmdbTipo,
                v->tmdbId, v->traktLista, v->midia);
       else
-        printf("[col]   fonte[%s/%s]: addon=%s base=%s tipo=%s id=%s\n",
+        printf("[col]   source[%s/%s]: add-on=%s base=%s type=%s id=%s\n",
                PASTA(i).group, PASTA(i).title,
                v->addonId[0] ? v->addonId : "(sem id)",
                v->base[0] ? rede_url_publica(v->base, seg, sizeof seg)
@@ -1029,7 +1029,7 @@ static int definirJson(const char *json) {
         js_texto_raiz_em(c, cFim, "title", titulo, sizeof titulo);
         for (p = js_array(c, cFim, "folders"); p; p = js_prox(js_fim(p))) nPastas++;
         fPulCheio++;
-        printf("[colecoes] colecao \"%s\" fora: %d pasta(s) nao cabem (teto de %d pastas e "
+        printf("[colecoes] colecao \"%s\" outside: %d folder(s) not fit (ceiling of %d folders and "
                "%d fontes; %d pastas e %d fontes ja dentro)\n",
                titulo, nPastas, COL_MAX, COL_FONTES_MAX, count, nNovas); }
     } }
@@ -1039,7 +1039,7 @@ static int definirJson(const char *json) {
   // conserto diferente: provedor sem equivalente e falta de recurso, pasta sem
   // fonte e dado incompleto do lado da conta, e teto cheio e limite nosso.
   if (fPulProvedor || fPulSemFonte || fPulSemTitulo || fPulCheio)
-    printf("[colecoes] descartadas: %d fonte(s) de provedor nao-addon, "
+    printf("[colecoes] dropped: %d source(s) of provider not-addon, "
            "%d pasta(s) sem fonte utilizavel, %d sem titulo, %d colecao(oes) inteira(s) alem do teto "
            "(%d pastas / %d fontes)%s%s\n",
            fPulProvedor, fPulSemFonte, fPulSemTitulo, fPulCheio, COL_MAX, COL_FONTES_MAX,
@@ -1112,7 +1112,7 @@ static int definirJson(const char *json) {
       }
       PASTA(i) = v; casadas++; break;
     }
-    printf("[colecoes] %d pastas da conta casaram com a arte do pacote, %d com fundo escolhido no Xperience, %d com a arte da conta\n",
+    printf("[colecoes] %d folders of the account casaram with the art of the package, %d with background chosen in the Xperience, %d with the art of the account\n",
            casadas, fundosXp, arteDaConta);
   }
   if (nConta) {
@@ -1130,10 +1130,10 @@ static int definirJson(const char *json) {
         else if (strstr(PASTA(i).cover, ".gif") || strstr(PASTA(i).cover, "giphy.com/") ||
                  strstr(PASTA(i).cover, "tenor.com/")) capaGif++;
       }
-      printf("[colecoes] %d pastas vindas da conta: %d com focusGifUrl, %d sem ele com capa que parece GIF\n",
+      printf("[colecoes] %d folders vindas of the account: %d with focusGifUrl, %d without it with cover that parece GIF\n",
              nConta, comGif, capaGif);
       if (fGifCortado)
-        printf("[colecoes] %d URL(s) de capa/GIF passavam de 511 bytes e foram descartadas\n", fGifCortado); }
+        printf("[colecoes] %d Url(s) of cover/GIF passavam of 511 bytes and were dropped\n", fGifCortado); }
   }
   aplicarExtras();
   for (int i = 0; i < count; i++) resolverBases(&PASTA(i));
@@ -1150,7 +1150,7 @@ static int definirJson(const char *json) {
   // MEMORIA DO CONJUNTO (#255): blocos de pastas alocados + bloco de fontes.
   { int nb = 0;
     for (int b = 0; b < COL_MAX / COL_BLOCO; b++) nb += blocos[b] != NULL;
-    printf("[colecoes] memoria: %d pasta(s) em %d bloco(s) = %lu KB, %d fonte(s) = %lu KB\n",
+    printf("[colecoes] memory: %d folder(s) in %d block(s) = %lu KB, %d source(s) = %lu KB\n",
            count, nb, (unsigned long)(sizeof(ColFolder) * COL_BLOCO * (size_t)nb / 1024),
            nFontes, (unsigned long)(sizeof(ColSource) * (size_t)(nFontes + COL_SOURCE_MAX) / 1024)); }
   free(solto);
@@ -1218,7 +1218,7 @@ void col_esquecer_perfil(void) {
   free(fontesConta); fontesConta = NULL; nFontes = 0;
   revisao++;
   pthread_mutex_unlock(&colTrava);
-  printf("[colecoes] troca de perfil: colecoes do perfil anterior fora da tela\n");
+  printf("[colecoes] swap of profile: colecoes of the profile previous outside of the screen\n");
 }
 
 void col_chave_grupo(const char *group, char *dst, unsigned n) {

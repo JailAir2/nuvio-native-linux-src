@@ -622,7 +622,7 @@ void cachearte_nativo_indice_construir(void) {
     closedir(d);
   }
   atomic_store(&s_idx_estado, 2);
-  if (n) { printf("[tex] cache de disco ja tinha %ld arquivo(s), %.1f MB\n", n, b / 1048576.0); fflush(stdout); }
+  if (n) { printf("[tex] cache of disk already had %ld file(s), %.1f MB\n", n, b / 1048576.0); fflush(stdout); }
 }
 int cachearte_nativo_indice_pronto(void) { return atomic_load(&s_idx_estado) == 2; }
 void cachearte_nativo_indice_registrar(const char *path, long bytes) {
@@ -710,7 +710,7 @@ long cachearte_nativo_podar(long entrada, long teto, uint64_t reserva, int forca
   free(lista);
   pthread_mutex_unlock(&so_uma);
   if (apagados) {
-    printf("[tex] cache de disco podado: %ld arquivo(s), %.1f MB liberados, agora %.1f MB (teto %.0f MB)\n",
+    printf("[tex] cache of disk podado: %ld file(s), %.1f MB liberados, now %.1f MB (ceiling %.0f MB)\n",
            apagados, liberados / 1048576.0, cachearte_nativo_indice_bytes() / 1048576.0,
            teto / 1048576.0);
     fflush(stdout);

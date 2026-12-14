@@ -358,3 +358,7 @@
   0, /* hero logo and information size: Normal */
   0, /* folder hero details: On (V_LIGA 0) */
   1, /* launch in fullscreen (desktop): Off (V_LIGA 1) */
+  90, /* v2.26: read-ahead target, 90 s (30..180) */
+  0, /* v2.26: export preferences: action, no value */
+  0, /* v2.26: import preferences: action, no value */
+  0, /* v2.29: pad battery in the island: On (V_LIGA 0) */

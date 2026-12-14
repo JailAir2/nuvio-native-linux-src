@@ -538,6 +538,7 @@ int   ajustes_720p(void);
 int  ajustes_ampliar_app(void);
 // Desktop: abrir a janela em tela cheia (Ajustes › Esta TV).
 int  ajustes_tela_cheia(void);
+int  ajustes_buffer_alvo(void);   // v2.26: leitura adiante, 30..180 s (padrao 90)
 // Device-local upscaling algorithm and RCAS sharpness 0..4 (gpun_ampliacao).
 int   ajustes_ampliacao_algo(void);
 int   ajustes_ampliacao_nitidez(void);
@@ -547,6 +548,8 @@ void  ajustes_ui_saida(int w, int h);
 // continuam saindo dela). _pos: 0 automatica, 1 esquerda, 2 direita.
 int   ajustes_relogio_ligado(void);
 int   ajustes_relogio_pos(void);
+// v2.29: bateria do controle na ilha do relogio (bateria.c).
+int   ajustes_bateria_ligada(void);
 int   ajustes_relogio_12h(void);   // 1 = 12 h com AM/PM (relogio.h)
 // Local interface factor: 0.8..1.5, or automatic from physical panel size.
 // #477: synopsis typography follows the local Synopsis size (Normal/Grande).

@@ -49,7 +49,8 @@
 #include "badges.h"   /* marcas de resolucao no heroi */
 #include "aovivo.h"
 #include "fontecache.h"
-#include "ajustes.h"   /* ajustes_acento: cor do anel de foco */
+#include "ajustes.h"
+#include "postercomum.h"   /* ajustes_acento: cor do anel de foco */
 #include "ponteiro.h"
 #include "rolagemtoque.h"
 #include "telefoneui.h"
@@ -788,7 +789,7 @@ static void favMigrar(void) {
   if (mudou || favLegado) {
     favLegado = 0;
     favGravar();
-    printf("[guia] favoritos com fonte: %d\n", nFav);
+    printf("[guia] favoritos with source: %d\n", nFav);
     fflush(stdout);
   }
 }
@@ -1613,7 +1614,7 @@ static int m3uCarregar(const LtvUrl *u, const char *chave, const char *epgUrl) {
   free(x.indice);
   snprintf(sLtvF[x.fl].urlTvg, sizeof sLtvF[x.fl].urlTvg, "%s", epgUrl && epgUrl[0] ? epgUrl : p.urlTvg);
   // A chave da fonte e o tamanho; nunca a URL.
-  printf("[ltv] m3u %s: %s, %lld KB, %d canais na lista, %d retidos%s\n", sLtvF[x.fl].chave,
+  printf("[ltv] m3u %s: %s, %lld KB, %d channels in the list, %d retidos%s\n", sLtvF[x.fl].chave,
          ok ? "ok" : "falhou", bytes / 1024, p.nCanais, sLtvF[x.fl].nCanais,
          p.urlTvg[0] ? ", com url-tvg" : "");
   if (!ok && st) printf("[ltv] m3u %s: HTTP %d\n", sLtvF[x.fl].chave, st);
@@ -1845,7 +1846,7 @@ static void cacheGravar(void) {
   buf[u] = 0;
   cacheNomeIndice(nome, sizeof nome);
   dados_gravar(nome, buf);
-  printf("[guia] cache gravado: %d canais em %d fonte(s)\n", nCanais, nLtvF);
+  printf("[guia] cache written: %d channels in %d source(s)\n", nCanais, nLtvF);
   fflush(stdout);
 }
 
@@ -1954,7 +1955,7 @@ void guia_fonte_esquecer(const char *chave) {
   assinaturaPublicada = 0;
   if (!strcmp(chave, "xt")) xtepg_limpar();
   epgExtrasMontar();
-  printf("[guia] fonte %s esquecida: %d canais ficam\n", chave, nCanais);
+  printf("[guia] source %s forgotten: %d channels stay\n", chave, nCanais);
   fflush(stdout);
 }
 
@@ -1997,12 +1998,12 @@ static void fonteVaziaRecupera(int tipo, const char *ref, const char *nome, cons
   if (i < 0) return;
   if (r > 0) {
     sLtvF[i].saude = LTV_SAUDE_DEGRADADA;
-    printf("[ltv] fonte %s (%s) nao respondeu: fica a lista do cache, %d canais\n",
+    printf("[ltv] source %s (%s) did not answer: stays the list of the cache, %d channels\n",
            ch, ltv_tipo_nome(tipo), r);
   } else {
     sLtvF[i].saude = LTV_SAUDE_FORA;
     if (!sLtvF[i].erro) sLtvF[i].erro = 1;
-    printf("[ltv] fonte %s (%s) nao respondeu e nao ha cache\n", ch, ltv_tipo_nome(tipo));
+    printf("[ltv] source %s (%s) did not answer and not there is cache\n", ch, ltv_tipo_nome(tipo));
   }
   fflush(stdout);
 }
@@ -2421,7 +2422,7 @@ static int cacheLer(void) {
   if (!sNCanais) { stagingZerar(); empacotar(); focoValido(); return 0; }
   adotarStaging();
   assinaturaPublicada = assinaturaDe(canais, nCanais, cats, ltvF);
-  printf("[guia] cache lido: %d canais em %d grupos, %d fonte(s)\n", nCanais, nCats, nLtvF);
+  printf("[guia] cache read: %d channels in %d grupos, %d source(s)\n", nCanais, nCats, nLtvF);
   fflush(stdout);
   marco("guia: lista do cache na tela");
   return 1;
@@ -2495,7 +2496,7 @@ static void publicar(void) {
     falhas = sFalhas; xtFalha = sXtFalha; xtHttp = sXtHttp;
     memcpy(sabe, sSabe, sizeof sSabe); nSabe = sNSabe;
     stagingZerar();
-    printf("[guia] rede sem canal nenhum: fica a lista que estava\n");
+    printf("[guia] network without channel in the: stays the list that was\n");
     fflush(stdout);
     return;
   }
@@ -2519,20 +2520,20 @@ static void publicar(void) {
     guia_focar_id(id);
     focoPend[0] = 0;
   } else if (idFoco[0]) { guia_focar_id(idFoco); focoPend[0] = 0; }
-  printf("[guia] %d canais em %d grupos, %d fonte(s), teto %d (%d favoritos)%s\n",
+  printf("[guia] %d channels in %d grupos, %d source(s), ceiling %d (%d favoritos)%s\n",
          nCanais, nCats, nLtvF, tetoCarga, nFavOrd, igual ? ", igual a da tela" : "");
   // Uma linha por fonte: chave e contas, nunca URL nem credencial (M6).
   for (i = 0; i < nLtvF; i++)
-    printf("[ltv] fonte=%s tipo=%s canais=%d/%d grupos=%d%s%s%s\n", ltvF[i].chave,
+    printf("[ltv] source=%s type=%s channels=%d/%d grupos=%d%s%s%s\n", ltvF[i].chave,
            ltv_tipo_nome(ltvF[i].tipo), ltvF[i].nCanais, ltvF[i].total, ltvF[i].nGrupos,
            ltvF[i].cortada ? " cortada=sim" : "", ltvF[i].deCache ? " lista=cache" : "",
            ltvF[i].saude == LTV_SAUDE_FORA ? " estado=fora" : "");
-  printf("[ltv] memoria da lista: %lu KB de texto + %lu KB de canais\n",
+  printf("[ltv] memory of the list: %lu KB of text + %lu KB of channels\n",
          (unsigned long)(ltv_arena_bytes(&arena) / 1024),
          (unsigned long)(sizeof(GCanal) * (size_t)capCanais / 1024));
   fflush(stdout);
   if (guiacorte_cortou(&corte))
-    printf("[canais] n=%d de %d (corte: %s)\n", nCanais, guiacorte_total(&corte, nCanais),
+    printf("[canais] n=%d of %d (corte: %s)\n", nCanais, guiacorte_total(&corte, nCanais),
            guiacorte_motivo(&corte));
   fflush(stdout);
   marco("guia: lista da rede publicada");
@@ -2927,7 +2928,7 @@ void guia_fonte_gravar_diag(const char *id, int formato, int modo, int proxy) {
   if (!guia_fonte_do_canal(id, ch, sizeof ch) || !(p = ltv_pref(ch, 1))) return;
   p->formato = formato; p->modo = modo; p->proxy = proxy;
   ltv_pref_gravar();
-  printf("[ltv] fonte=%s diagnostico gravado: formato=%d modo=%d proxy=%d\n", ch, formato, modo, proxy);
+  printf("[ltv] source=%s diagnostico written: format=%d mode=%d proxy=%d\n", ch, formato, modo, proxy);
   fflush(stdout);
 }
 int guia_proxy_do_canal(const char *id, int padrao) {
@@ -3196,7 +3197,9 @@ static void canalParaItem(const GCanal *c, CatItem *dst) {
   snprintf(dst->tipo,    sizeof dst->tipo,    "%s",
            !strcasecmp(c->tipo, "tv") ? "tv" : "channel");
   snprintf(dst->titulo,  sizeof dst->titulo,  "%s", c->nome);
-  snprintf(dst->poster,  sizeof dst->poster,  "%s", c->logo);
+  postercomum_iniciar();
+  snprintf(dst->poster,  sizeof dst->poster,  "%s",
+           postercomum_campos(NULL, NULL, 0, "channel", NULL, NULL, c->logo));
   snprintf(dst->backdrop,sizeof dst->backdrop,"%s", c->logo);
   snprintf(dst->sinopse, sizeof dst->sinopse, "%s", c->desc);
   snprintf(dst->genero,  sizeof dst->genero,  "%s · %s",
@@ -3978,7 +3981,7 @@ static void fopMudar(int dir) {
     if (p->fusoMin > 840) p->fusoMin = 840;
     ltvF[f].fusoS = p->fusoMin * 60;
     ltv_pref_gravar();
-    printf("[ltv] fonte=%s fuso=%+dmin\n", ltvF[f].chave, p->fusoMin); fflush(stdout);
+    printf("[ltv] source=%s fuso=%+dmin\n", ltvF[f].chave, p->fusoMin); fflush(stdout);
   } else if (fopFoco == FOP_RECARREGAR && dir == 0) {
     fopAberto = 0;
     if (fioVivo) recarregarPend = 1;
@@ -4048,7 +4051,7 @@ static void gpAplicar(void) {
     for (i = 0; i < gpN; i++) if (gpMarca[i]) v[n++] = F->gi[i].nome;
     ltv_pref_definir_grupos(p, v, n);
     ltv_pref_gravar();
-    printf("[ltv] fonte=%s grupos escolhidos=%d\n", F->chave, n); fflush(stdout);
+    printf("[ltv] source=%s grupos escolhidos=%d\n", F->chave, n); fflush(stdout);
     if (fioVivo) recarregarPend = 1;
     else { estado = G_PARADO; ultTentativa = 0; iniciarCarga(); }
   }
@@ -4516,7 +4519,7 @@ static void mapaDefinir(GCanal *c, const char *gf, const char *gid) {
   }
   mapaGravar();
   c->epg = -1;
-  printf("[ltv] grade de um canal da fonte %s: %s\n", chaveDo(c),
+  printf("[ltv] grid of one channel of the source %s: %s\n", chaveDo(c),
          !gid ? "automatica" : !strcmp(gid, "-") ? "nenhuma (escolha)" : "escolhida a mao");
   fflush(stdout);
 }
@@ -4646,7 +4649,7 @@ static void epgCoberturaPasso(Uint32 orcamentoMs) {
       // Saude: lista do cache ou grade quase vazia num provedor com grade = ambar.
       if (F->saude == LTV_SAUDE_OK && (F->deCache || (strncmp(grade, "epgshare", 8) && pct < 20)))
         F->saude = LTV_SAUDE_DEGRADADA;
-      printf("[ltv] fonte=%s tipo=%s canais=%d grupos=%d grade=%d%% (id %d, nome %d, apelido %d, manual %d) "
+      printf("[ltv] source=%s type=%s channels=%d grupos=%d grid=%d%% (id %d, name %d, apelido %d, manual %d) "
              "fonte_grade=%s idade=%ldh fuso=%+dmin%s\n",
              F->chave, ltv_tipo_nome(F->tipo), F->nCanais, F->nGrupos, pct, F->epgPor[EPG_M_ID],
              F->epgPor[EPG_M_NOME], F->epgPor[EPG_M_ALIAS], F->epgPor[EPG_M_MANUAL], grade,
@@ -6981,7 +6984,7 @@ static void desenharBanda(float a, Uint32 agora) {
       ll[0] = l2; cc[0] = c2; n++;
     } }
 
-  { TxtLinha t = txt_linha(TXT_G30B, "Guia de canais", 243, 242, 239, 255);
+  { TxtLinha t = txt_linha(TXT_G30B, i18n("Guia de canais"), 243, 242, 239, 255);
     const char *k[3] = { "OK", "OK", "Voltar" },
       *r[3] = { "Troca de canal", "Guia completo", "Fechar" };
     txt_desenhar_alpha(t, G_AREA_X, topo - 2.0f, a);
@@ -7097,7 +7100,7 @@ static void buscaConcluir(void) {
         { GBuscaProg t = buscaProg[b]; buscaProg[b] = buscaProg[b - 1]; buscaProg[b - 1] = t; }
       } }
   buscaPendente.ativa = 0;
-  printf("[guia] busca: %d canal(is), %d programa(s), %u ms\n",
+  printf("[guia] search: %d channel(is), %d programa(s), %u ms\n",
          buscaNC, buscaNP, (unsigned)(SDL_GetTicks() - buscaPendente.inicio));
   fflush(stdout);
 }
@@ -7157,7 +7160,7 @@ static void buscaPasso(void) {
     if (n < (int)(sizeof ps / sizeof ps[0]) || buscaPendente.rodada >= G_BUSCA_RODADAS) {
       if (buscaPendente.rodada == G_BUSCA_RODADAS && !buscaPendente.teto) {
         buscaPendente.teto = 1;
-        printf("[guia] busca: canal com %d programas ou mais na janela; o resto fica de fora\n",
+        printf("[guia] search: channel with %d programs or more in the window; the rest stays of outside\n",
                G_BUSCA_RODADAS * (int)(sizeof ps / sizeof ps[0]));
       }
       buscaPendente.canal++; buscaPendente.vistos = buscaPendente.rodada = 0;

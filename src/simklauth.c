@@ -125,7 +125,7 @@ static void migrarLegado(void) {
   if (ja) { free(ja); dados_apagar(SMK_ARQ_LEGADO); }
   else if (dados_gravar(arq(1).s, b)) {
     dados_apagar(SMK_ARQ_LEGADO);
-    printf("[simkl] simkl.txt migrado para simkl-p1.txt (so o perfil 1)\n");
+    printf("[simkl] Simkl.txt migrado to simkl-p1.txt (only the profile 1)\n");
     fflush(stdout);
   }
   free(b);
@@ -185,7 +185,7 @@ int simklauth_trocar_perfil(int p) {
   if (p == perfil) return 0;
   antes = token[0] != 0;
   simklauth_carregar_perfil(p);
-  printf("[simkl] perfil %d: %s\n", perfil,
+  printf("[simkl] profile %d: %s\n", perfil,
          token[0] ? "vinculo deste perfil carregado" : "sem vinculo neste perfil");
   fflush(stdout);
   return antes || token[0];
@@ -400,7 +400,7 @@ static void *fioPoll(void *u) {
     if (r && st >= 200 && st < 300 &&
         js_texto(r, r + strlen(r), "access_token", t, sizeof t) && t[0]) {
       gravarEm(perfilFio, t);
-      printf("[simkl] autorizacao do perfil %d chegou depois da troca; guardada no arquivo dele\n",
+      printf("[simkl] autorizacao of the profile %d arrived late of the swap; kept in the file dele\n",
              perfilFio);
     }
     pthread_mutex_unlock(&trava);
@@ -430,7 +430,7 @@ static void *fioPoll(void *u) {
         estado = SMK_ERRO;
         break;
       default:   // SMK_POLL_FALHA: rede, 5xx, corpo ilegivel
-        printf("[simkl] poll sem resposta util (HTTP %d, %d seguidas); sigo esperando\n",
+        printf("[simkl] poll no answer util (HTTP %d, %d in the row); sigo waiting\n",
                st, falhasSeguidas + 1);
         fflush(stdout);
         // Rede morta, timeout, 5xx e corpo cortado (Wi-Fi lento da Shield) so
@@ -497,7 +497,7 @@ void simklauth_passo(unsigned agoraMs) {
     jsw_livre(&c);
     if (saiu) {
       tokenNovo = 0;
-      printf("[simkl] vinculado nesta TV\n");
+      printf("[simkl] vinculado in this TV\n");
       fflush(stdout);
     }
   }

@@ -928,12 +928,12 @@ int video_iniciar(void) {
     // NAO e fatal e nao pode parecer fatal: e exatamente o que acontece no
     // Chrome do desktop, onde o resto do app tem de continuar utilizavel. O
     // aviso existe para que "o video nao toca" na TV nao vire caca ao fantasma.
-    printf("[video] webapis.avplay ausente: sem plano de video neste ambiente\n");
+    printf("[video] webapis.avplay missing: without plan of video in this ambiente\n");
     fflush(stdout);
     marco("avplay ausente");
     return 0;
   }
-  printf("[video] avplay presente\n"); fflush(stdout);
+  printf("[video] avplay present\n"); fflush(stdout);
   return 1;
 }
 
@@ -964,7 +964,7 @@ int video_tocar(const char *url) {
   // "nenhuma faixa lida" toda vez.
   mkvPendente = !fonteMp4;
 
-  printf("[video] fonte id=%08x\n", video_id_fonte(url)); fflush(stdout);
+  printf("[video] source id=%08x\n", video_id_fonte(url)); fflush(stdout);
   if (AVS("abrir", url) < 1) {
     marco("avplay: open/prepareAsync falhou");
     logarErro("abrir");
@@ -1016,12 +1016,12 @@ static void escolherAudioPreferido(void) {
   }
   k = audioesc_escolher(c, nAudio, &o);
   if (k < 0) {
-    printf("[video] audio: nenhuma regra da ordem escolhe entre as %d: fica a do arquivo\n", nAudio);
+    printf("[video] audio: in the regra of the order chooses between the %d: stays the of the file\n", nAudio);
     fflush(stdout);
     return;
   }
   if (k == audioAtual) return;
-  printf("[video] audio pela ordem (%s): %s (faixa %d de %d)\n", audioesc_origem_nome(o), faixaAudio[k].rotulo, k + 1, nAudio);
+  printf("[video] audio by the order (%s): %s (track %d of %d)\n", audioesc_origem_nome(o), faixaAudio[k].rotulo, k + 1, nAudio);
   fflush(stdout);
   video_escolher_audio(k);
 }
@@ -1062,7 +1062,7 @@ static void aplicarIdiomasDoMkv(const MkvFaixa *fx, int n) {
     else if (fx[j].tipo == TIPO_LEG) nL++;
   }
   if (nA != nAudio && nL != nLeg) {
-    printf("[mkv] contagem nao bate (container %d audio / %d legenda; player "
+    printf("[mkv] contagem not bate (container %d audio / %d subtitle; player "
            "%d / %d): idioma NAO aplicado\n", nA, nL, nAudio, nLeg);
     fflush(stdout);
     return;
@@ -1089,7 +1089,7 @@ static void aplicarIdiomasDoMkv(const MkvFaixa *fx, int n) {
     else
       snprintf(f->rotulo, sizeof f->rotulo, "%s", i18n(ling_nome(f->idioma)));
   }
-  printf("[mkv] %d faixa(s) ganharam idioma do container\n", casou);
+  printf("[mkv] %d track(s) ganharam language of the container\n", casou);
   fflush(stdout);
   if (casou) escolherAudioPreferido();
 }
@@ -1123,7 +1123,7 @@ static void logarErro(const char *onde) {
   if (avChamar("erro", NULL, 0, 0, 0, 0, buf, (int)sizeof buf) < 1 || !buf[0]) return;
   buf[sizeof buf - 1] = 0;
   snprintf(erroTexto, sizeof erroTexto, "%s", buf);
-  printf("[video] avplay erro (%s): %s\n", onde, buf);
+  printf("[video] avplay error (%s): %s\n", onde, buf);
   fflush(stdout);
 }
 
@@ -1199,7 +1199,7 @@ static void lerFaixas(void) {
                i18n(tipo == 'A' ? "Áudio" : "Legenda"),
                tipo == 'A' ? nAudio : nLeg);
   }
-  printf("[video] faixas: %d audio, %d legenda\n", nAudio, nLeg);
+  printf("[video] tracks: %d audio, %d subtitle\n", nAudio, nLeg);
   fflush(stdout);
   // Recarregar de reconexao: o MESMO arquivo, entao as listas guardadas valem
   // quando a contagem bate; e as faixas que a pessoa tinha, nao a preferencia.
@@ -1209,7 +1209,7 @@ static void lerFaixas(void) {
     if (nLeg == reconNL)   memcpy(faixaLeg, reconFxL, sizeof faixaLeg);
     if (reconAudio >= 0 && reconAudio < nAudio) video_escolher_audio(reconAudio);
     if (reconLeg >= -1 && reconLeg < nLeg) video_escolher_legenda(reconLeg);
-    printf("[video] reconexao: faixas devolvidas (audio %d, legenda %d)\n", reconAudio, reconLeg);
+    printf("[video] reconnect: tracks devolvidas (audio %d, subtitle %d)\n", reconAudio, reconLeg);
     fflush(stdout);
     return;
   }
@@ -1230,7 +1230,7 @@ static void *lerMkv(void *arg) {
   if (nCaps > 0) {
     creditosNomeado = mkv_creditos_nomeados(caps, nCaps);
     creditosUltimo  = mkv_creditos_ultimo(caps, nCaps);
-    printf("[mkv] %d capitulos; creditos nomeados em %.0fs, ultimo em %.0fs\n",
+    printf("[mkv] %d chapters; credits named in %.0fs, last in %.0fs\n",
            nCaps, creditosNomeado, creditosUltimo);
     fflush(stdout);
     capmkv_aplicar(caps, nCaps);   // abertura/creditos/previa do arquivo -> modulo de intro
@@ -1349,7 +1349,7 @@ void video_bombear(void) {
   if (pronto && !estavaPronto) {
     marco("avplay prepared");
     // #202: o trecho que o .wgt nao separava no log (open -> prepared).
-    if (aberturaEm) printf("[player] load->1o quadro %u ms (avplay prepared)\n",
+    if (aberturaEm) printf("[player] load->1o frame %u ms (avplay prepared)\n",
                            (unsigned)(SDL_GetTicks() - aberturaEm));
     lerFaixas();
     lerInfoFluxo();
@@ -1456,7 +1456,7 @@ static int aplicarRect(int x, int y, int w, int h) {
   if (w < 1 || h < 1) return 0;
   if (x == janX && y == janY && w == janW && h == janH) return 1;
   if (!temAvplay || !ativo) { janX = x; janY = y; janW = w; janH = h; return 1; }
-  printf("[video] plano %d,%d %dx%d\n", x, y, w, h); fflush(stdout);
+  printf("[video] plan %d,%d %dx%d\n", x, y, w, h); fflush(stdout);
   // O RETORNO IMPORTA, e era jogado fora. A op "rect" do JS devolve 0 quando o
   // setDisplayRect levanta excecao, e este lado ja tinha gravado janX/janY/
   // janW/janH ANTES de chamar. Resultado: o plano continuava onde estava, o C
@@ -1464,7 +1464,7 @@ static int aplicarRect(int x, int y, int w, int h) {
   // mesmo retangulo saia pelo `return` de igualdade sem tentar de novo. O
   // fracasso era silencioso nos dois sentidos — nem log, nem nova tentativa.
   if (avChamar("rect", NULL, x, y, w, h, NULL, 0) < 1) {
-    printf("[video] o setDisplayRect RECUSOU %d,%d %dx%d (a tela e 1920x1080)\n",
+    printf("[video] the setDisplayRect refused %d,%d %dx%d (the screen and 1920x1080)\n",
            x, y, w, h);
     fflush(stdout);
     return 0;
@@ -1579,7 +1579,7 @@ void video_janela_fonte(int sx, int sy, int sw, int sh,
   X  = (int)(dx - sx * ex + 0.5);
   Y  = (int)(dy - sy * ey + 0.5);
 
-  printf("[video] recorte %d,%d %dx%d de %.0fx%.0f -> plano %d,%d %dx%d\n",
+  printf("[video] crop %d,%d %dx%d of %.0fx%.0f -> plan %d,%d %dx%d\n",
          sx, sy, sw, sh, qw, qh, X, Y, W, H);
   fflush(stdout);
 
@@ -1591,7 +1591,7 @@ void video_janela_fonte(int sx, int sy, int sw, int sh,
   // A Samsung documenta o ROI junto do PLAYER_DISPLAY_MODE_FULL_SCREEN, que e
   // o modo que este arquivo ja seleciona no open (ver a nota la em cima).
   if (roiAplicar(sx, sy, sw, sh)) {
-    printf("[video] roi %d,%d %dx%d de %.0fx%.0f (recorte na fonte)\n",
+    printf("[video] roi %d,%d %dx%d of %.0fx%.0f (crop in the source)\n",
            sx, sy, sw, sh, qw, qh);
     fflush(stdout);
     janelaGrampeada(dx, dy, dw, dh);
@@ -1615,7 +1615,7 @@ void video_janela_fonte(int sx, int sy, int sw, int sh,
   // sempre valido. O zoom nao acontece — o AVPlay nao tem como — mas a imagem
   // continua na tela e o log diz qual dos dois aconteceu.
   if (!aplicarRect(X, Y, W, H)) {
-    printf("[video] recorte nao suportado nesta TV: usando o destino inteiro\n");
+    printf("[video] crop not suportado in this TV: using the destino inteiro\n");
     fflush(stdout);
     video_janela(dx, dy, dw, dh);
   }
@@ -1761,7 +1761,7 @@ int video_legenda_nativa(char *dst, int tam) {
   // registros, de que o firmware entrega a legenda embutida por callback.
   if (n > 0 && !avisou) {
     avisou = 1;
-    printf("[video] legenda embutida: onsubtitlechange entregando texto (%d evento(s))\n", n);
+    printf("[video] subtitle embutida: onsubtitlechange entregando text (%d event(s))\n", n);
     fflush(stdout);
   }
   return dst[0] != 0;
@@ -1787,7 +1787,7 @@ int video_legenda_nativa(char *dst, int tam) {
 // pedido ao lado JS/config.xml, nao a este arquivo, e nao foi feito.
 void video_legenda_externa(const char *url) {
   if (!url || !*url) return;
-  printf("[video] legenda externa nao vai pelo AVPlay (so aceita caminho local); "
+  printf("[video] subtitle externa not vai by the AVPlay (only accepted caminho local); "
          "o overlay GL continua sendo o caminho; fonte id=%08x\n",
          video_id_fonte(url));
   fflush(stdout);

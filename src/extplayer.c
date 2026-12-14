@@ -104,7 +104,7 @@ static void abrirExterno(const char *url, const char *titulo, const char *pkg,
   const char *mediaUrl = nv_media_url(url);
   if (nv_win_extplayer_open(mediaUrl, titulo, pkg, video_cabecalhos())) {
     if (mediaUrl && *mediaUrl) SDL_SetClipboardText(mediaUrl);
-    printf("[extplayer] aberto no player externo (%s)\n", (pkg && *pkg) ? pkg : "auto");
+    printf("[extplayer] open in the player external (%s)\n", (pkg && *pkg) ? pkg : "auto");
     sair();
     return;
   }
@@ -113,19 +113,19 @@ static void abrirExterno(const char *url, const char *titulo, const char *pkg,
     const char *mediaUrl = nv_media_url(url);
     if (nv_posix_extplayer_open(mediaUrl, titulo, pkg, video_cabecalhos())) {
       if (mediaUrl && *mediaUrl) SDL_SetClipboardText(mediaUrl);
-      printf("[extplayer] aberto no player externo (%s)\n", (pkg && *pkg) ? pkg : "auto");
+      printf("[extplayer] open in the player external (%s)\n", (pkg && *pkg) ? pkg : "auto");
       sair();
       return;
     }
   }
 #else
   if (android_abrir_externo(nv_media_url(url), titulo, pkg)) {
-    printf("[extplayer] aberto no player externo\n");
+    printf("[extplayer] open in the player external\n");
     sair();   // sem sincronia: o item fica como iniciado
     return;
   }
 #endif
-  printf("[extplayer] nenhum app abriu; player interno\n");
+  printf("[extplayer] in the app opened; player interno\n");
   player_toast(i18n("Player externo indisponível; usando o interno"), 3500u);
   interno(url);
 }
@@ -144,7 +144,7 @@ int extplayer_tentar(const char *url, const char *titulo, int anime,
   d = extplayer_escolher(anime, ajustes_player_externo(0), ajustes_player_pacote(0),
                          ajustes_player_externo(1), ajustes_player_pacote(1),
                          extplayer_app_instalado, &pkg, &recuou);
-  if (recuou) printf("[extplayer] app salvo nao esta instalado; perguntando\n");
+  if (recuou) printf("[extplayer] app saved not this instalado; perguntando\n");
   d = extplayer_decidir(d, video_cabecalhos(), &avisar);
   if (avisar) player_toast(i18n("Player externo indisponível; usando o interno"), 3500u);
   if (d == EXTPLAYER_INTERNO) return 0;

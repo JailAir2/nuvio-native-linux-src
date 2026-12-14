@@ -249,7 +249,7 @@ void sintro_desenhar(Uint32 agora) {
   // pedir emprestado. O rotulo diz entao o que ele e de verdade.
   { TxtLinha t = txt_linha(TXT_CAPTION2, "NOVO NO NUVIO", 150, 154, 165, 255);
     txt_desenhar_alpha(t, x, SI_Y + 38.0f, a * 0.92f); }
-  { TxtLinha t = txt_linha(TXT_TITULO2, "Salvando com +", 246, 247, 252, 255);
+  { TxtLinha t = txt_linha(TXT_TITULO2, i18n("Salvando com +"), 246, 247, 252, 255);
     txt_desenhar_alpha(t, x, SI_Y + 70.0f, a); }
 
   y = SI_Y + 152.0f;
@@ -296,7 +296,7 @@ void sintro_desenhar(Uint32 agora) {
   // O bloco de cartazes SO EXISTE se houver cartaz. Ver juntarMinis.
   if (nMinis > 0) {
     float px = x, passo = (SI_INT - SI_MINI_W) / (float)(SI_N_MINI - 1);
-    { TxtLinha t = txt_linha(TXT_CAPTION2, "Já na sua lista", 150, 154, 165, 255);
+    { TxtLinha t = txt_linha(TXT_CAPTION2, i18n("Já na sua lista"), 150, 154, 165, 255);
       txt_desenhar_alpha(t, x, y, a * 0.9f); }
     y += 30.0f;
     for (i = 0; i < nMinis; i++) {

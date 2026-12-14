@@ -453,14 +453,14 @@ static int audioPossivel(void) {
 static void autoEncerrar(const char *motivo) {
   L.autoFase = 3; L.autoEtapa = 9;
   if (L.autoFalha == AUTOSYNC_OK) L.autoFalha = AUTOSYNC_LOW_CONFIDENCE;
-  printf("[legsync] automatico: encerra sem trocar (%s)\n", motivo); fflush(stdout);
+  printf("[legsync] automatic: encerra without trocar (%s)\n", motivo); fflush(stdout);
 }
 
 static void autoFalhou(int semReferencia) {
   if (semReferencia) { autoEncerrar("sem referencia para julgar outra"); return; }
   if (L.autoTrocasEp == 0 && L.nAutoTent < LS_AUTO_MAX && L.primIdioma[0]) {
     L.autoPend = 1;
-    printf("[legsync] automatico: referencia recusou; troca uma vez\n"); fflush(stdout);
+    printf("[legsync] automatic: referencia refused; swap one time\n"); fflush(stdout);
   } else autoEncerrar(L.autoTrocasEp ? "ja trocou neste episodio" : "sem outra do idioma");
 }
 
@@ -472,7 +472,7 @@ static void autoPasso(void) {
   if (L.primFase == 2) { autoEncerrar("legenda incompleta; fica a da tela"); return; }
   if (L.primFase == 0) return;                              // ainda baixando
   if (L.autoTrocou && L.autoOrigN > 0 && L.primN * 2 < L.autoOrigN) {
-    printf("[legsync] automatico: candidata com %d de %d falas; volta a original\n", L.primN, L.autoOrigN);
+    printf("[legsync] automatic: candidate with %d of %d falas; returns the original\n", L.primN, L.autoOrigN);
     fflush(stdout);
     L.autoPend = 2; return;
   }
@@ -682,7 +682,7 @@ void legsync_passo(const char *url, double pos, double folga, int sensivel, unsi
     int pausada = L.refPedido && (sensivel || (folga >= 0.0 && folga < LS_FOLGA_MIN));
     if (!L.autoDesde || marca != L.autoMarca || pausada) { L.autoDesde = agora | 1u; L.autoMarca = marca; }
     else if (agora - L.autoDesde > LS_AUTO_TETO_MS) {
-      printf("[legsync] automatico: %u s sem progresso (etapa %d, fase %d, ref=%d, pedido=%d); a legenda fica como esta\n",
+      printf("[legsync] automatic: %u s without progress (etapa %d, fase %d, ref=%d, request=%d); the subtitle stays the this\n",
              LS_AUTO_TETO_MS / 1000u, L.autoEtapa, L.primFase, L.refDoc != NULL, (int)L.refPedido);
       fflush(stdout);
       autoEncerrar("sem progresso");
@@ -697,7 +697,7 @@ void legsync_passo(const char *url, double pos, double folga, int sensivel, unsi
   if (autoLigado) segundaPasso(sensivel);
   if (L.autoFase * 3 + L.primFase != L.autoLog) {
     L.autoLog = L.autoFase * 3 + L.primFase;
-    printf("[legsync] automatico: %s (etapa %d, legenda %s, referencia %s%s%s)\n",
+    printf("[legsync] automatic: %s (etapa %d, subtitle %s, referencia %s%s%s)\n",
            L.autoFase == 1 ? "sincronizando" : L.autoFase == 2 ? "sincronizada" : L.autoFase == 3 ? "nao deu" : "sem plano",
            L.autoEtapa, L.primFase == 0 ? "baixando" : L.primFase == 2 ? "incompleta" : "baixada",
            L.refDoc ? "lida" : L.refPedido ? "lendo" : L.ref ? "nenhuma" : "indisponivel nesta plataforma",

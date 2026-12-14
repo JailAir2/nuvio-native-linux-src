@@ -98,7 +98,7 @@ void ilhacart_player_saiu(int indice, double posSeg, double durSeg, int t, int e
   vivoPerfil = perfis_ativo();
   ultimaTecla = SDL_GetTicks();
   ilha_cartao(ILHA_VIVO, &vivo);
-  printf("[ilha] atividade ao vivo: %s T%dE%d %.0f%%, faltam %d min\n", vivo.imdb, vivo.t,
+  printf("[ilha] atividade to the vivo: %s T%of%d %.0f%%, missing %d min\n", vivo.imdb, vivo.t,
          vivo.e, vivo.progresso * 100.0f, vivo.restanteMin);
 }
 
@@ -255,7 +255,7 @@ static void amigoAtualizar(Uint32 agora) {
     e.rosto = p->pessoaAvatar; e.rostoNome = nome;
     e.acao = 1;
     ilha_avisar_ex(&e);
-    printf("[ilha] amigos: %d aviso(s) novo(s)\n", nNovos); }
+    printf("[ilha] amigos: %d notice(s) new(s)\n", nNovos); }
 }
 
 void ilhacart_dispensar(int qual) {
@@ -306,7 +306,7 @@ static void montarEstreia(const char *id, const char *imdb) {
 void ilhacart_atualizar(Uint32 agora, const char *imdbAberto) {
   ilhacart_validar_identidade();
   if (temVivo && agora - ultimaTecla > VIVO_OCIOSO_MS) {
-    printf("[ilha] atividade ao vivo saiu: 30 min sem tecla\n");
+    printf("[ilha] atividade to the vivo left: 30 min without tecla\n");
     temVivo = 0;
     ilha_cartao(ILHA_VIVO, NULL);
   }

@@ -27,6 +27,7 @@
 #include "detail_acoes.h"
 #include "focoprof.h"
 #include "posterprov.h"
+#include "postercomum.h"
 #include "episodios.h"
 #ifdef _WIN32
 #include <windows.h>
@@ -561,14 +562,14 @@ static const char *trailerFonte(int k, int *qual, int cheia) {
     // Samsung (corte de 200 KB) saiu com 1693 copias e nada mais (05/10/2026).
     if (cheia && ci && strcmp(trailerCheiaLogada, ci->imdb)) {
       snprintf(trailerCheiaLogada, sizeof trailerCheiaLogada, "%s", ci->imdb);
-      printf("[trailer] detalhe: tela cheia pela fonte %s (ajuste %d)\n", trailerfonte_nome(q), aj); fflush(stdout);
+      printf("[trailer] detail: screen full by the source %s (setting %d)\n", trailerfonte_nome(q), aj); fflush(stdout);
     }
 #endif
     return u;
   }
   if (d == TRF_NENHUMA && !trailerSemFonteLogado) {
     trailerSemFonteLogado = 1;
-    printf("[trailer] detalhe: sem trailer (ajuste %d, apple %s, imdb %s, youtube %s)\n", aj,
+    printf("[trailer] detail: without trailer (setting %d, apple %s, IMDb %s, youtube %s)\n", aj,
            c.apple ? "tem" : c.appleRespondeu ? "sem" : "?",
            tz && !trailerfonte_imdb_tizen() ? "n/a" : c.imdb ? "tem" : c.imdbRespondeu ? "sem" : "?",
            !tz ? "n/a" : c.youtube ? "tem" : "sem");
@@ -1574,7 +1575,7 @@ static void auditoriaEpisodios(void) {
   n = cat_n_episodios(idx);
   if (idx == audIdx && n == audN) return;
   audIdx = idx; audN = n;
-  printf("[detail] episodios na pagina: %s %d\n", ci->imdb, n);
+  printf("[detail] episodes in the page: %s %d\n", ci->imdb, n);
   fflush(stdout);
 }
 
@@ -1632,7 +1633,7 @@ static void abrirInterno(const HomeItem *it) {
         trailer_dono() == TRAILER_DONO_HOME && ciA && ciA->imdb[0] &&
         !strcmp(trailer_dono_imdb(), ciA->imdb)) {
       if (!ajustes_trailer_auto()) {
-        printf("[trailer] detalhe: trailer do cartaz nao continua (Trailer automatico desligado)\n");
+        printf("[trailer] detail: poster trailer does not continue (Trailer automatic off)\n");
         fflush(stdout);
       } else {
         GfxRect telaA = { 0, 0, NV_TELA_W, NV_TELA_H };
@@ -1642,7 +1643,7 @@ static void abrirInterno(const HomeItem *it) {
           // Ja tocando: sem esperar a arte apagar, e sem o modo cinema de
           // cara (a pessoa abriu para LER a pagina; o trailer segue atras).
           trailerTentado = 1; trailerFade = 1.0f; trailerCinema.tocavaAntes = 1;
-          printf("[trailer] detalhe: continua o trailer do cartaz %s (%s)\n",
+          printf("[trailer] detail: continues the poster trailer %s (%s)\n",
                  trailer_com_som() ? "com som" : "mudo", ciA->imdb);
           fflush(stdout);
         }
@@ -1854,7 +1855,7 @@ void detail_abrir(const HomeItem *it) {
     carOrigem = it->rect;
     if (carOrigem.w < 8.0f || carOrigem.h < 8.0f)
       carOrigem = (GfxRect){ NV_TELA_W * 0.5f - 124.0f, NV_TELA_H * 0.5f - 186.0f, 248.0f, 372.0f };
-    printf("[carrossel] abre %d/%d da fileira\n", pos + 1, n); fflush(stdout);
+    printf("[carrossel] opens %d/%d of the row\n", pos + 1, n); fflush(stdout);
   }
   abrirInterno(it);
   // Quem abre o detalhe por fora do roteador de app.c (ilha, player, pos-play)
@@ -1884,7 +1885,7 @@ static void carAplicar(void) {
   carAplicado = carPos;
   botao = carBotaoFim ? nBotoes() - 1 : 0;
   if (botao < 0) botao = 0;
-  printf("[carrossel] titulo %d/%d: %s\n", carPos + 1, carN, ci->titulo); fflush(stdout);
+  printf("[carrossel] title %d/%d: %s\n", carPos + 1, carN, ci->titulo); fflush(stdout);
 }
 // PRE-BUSCA DOS VIZINHOS (+1, depois -1): meta e lista de episodios prontas
 // antes de o foco chegar (C9, 2.0.3: "[meta]" e "[desc]" saiam na chegada).
@@ -1906,7 +1907,7 @@ static void carPreBuscar(void) {
     carPre[k] = 1;
     if (r > 0) {
       const CatItem *ci = cat_item(carIdx[k]);
-      printf("[carrossel] pre-busca %d/%d: %s\n", k + 1, carN, ci ? ci->titulo : "");
+      printf("[carrossel] pre-search %d/%d: %s\n", k + 1, carN, ci ? ci->titulo : "");
       fflush(stdout);
       return;
     }
@@ -2772,7 +2773,7 @@ static void trailerEscada(Uint32 agora, int topo) {
       const char *seg = NULL;
       while (prox && !(seg = trailerUrlDaFonte(prox)))
         prox = depois(trailerfonte_ajuste(), trailerfonte_tizen(), prox);
-      printf("[trailer] detalhe: %s %d ms (%s, estado %d), %s%s\n",
+      printf("[trailer] detail: %s %d ms (%s, state %d), %s%s\n",
              errou ? "erro em" : "sem playing em", NV_TRAILER_PREPARA_MS,
              trailerfonte_nome(trailerEtapa), trailer_estado(),
              seg ? "tenta " : "fica a arte", seg ? trailerfonte_nome(prox) : "");
@@ -3652,7 +3653,7 @@ static void revalidarIdx(void) {
   // trocado pelo da tela: entre o cat_item acima e a busca pode ter caido uma
   // republicacao, e adotar o id lido ali seria adotar outro titulo.
   if (novo == idx) return;
-  printf("[detail] catalogo remontou: %s saiu de %d para %d\n",
+  printf("[detail] catalog remontou: %s moved from %d to %d\n",
          idxImdb, idx, novo);
   fflush(stdout);
   idx = novo;
@@ -6483,9 +6484,9 @@ static void desenhaRelacionados(float x, float y, float a, int primeiro, int lim
     int aceso = naLista && i == foc;
     // POSTER PERSONALIZADO (posterprov.h): o relacionado so tem o id (tt ou
     // tmdb:N); o tipo e o do titulo aberto (o Trakt e o TMDB devolvem o mesmo).
-    const char *po = posterprov_card(extras_relacionado_imdb(i), 0,
+    const char *po = postercomum_campos(NULL, extras_relacionado_imdb(i), 0,
                                      ehSerie() ? "series" : "movie",
-                                     extras_relacionado_poster(i));
+                                     extras_relacionado_poster(i), NULL, NULL);
     const char *ano = extras_relacionado_ano(i);
     GLuint t = po[0] ? tex_obter_larg(po, REL_CARD_W) : 0;
     float raio = raioCartaz(REL_CARD_W, REL_CARD_H);
@@ -6887,7 +6888,7 @@ static void desenhaListaColecao(float a) {
       float wSelo = 0.0f;
       TxtLinha lsel = { 0 };
       if (i == atual) {
-        lsel = txt_linha(TXT_CAPTION2, "Você está aqui", 0, 0, 0, 255);
+        lsel = txt_linha(TXT_CAPTION2, i18n("Você está aqui"), 0, 0, 0, 255);
         wSelo = lsel.w + 28.0f + 16.0f;
       }
       { TxtLinha lt = txt_linha_corta(TXT_ROW_TITULO, extras_colecao_titulo(i),
@@ -6901,7 +6902,7 @@ static void desenhaListaColecao(float a) {
           ajustes_acento(&ar, &ag, &ab);
           tin = ajustes_tinta_foco();
           gfx_cor(pil, 0.5f, ar, ag, ab, a);
-          lsel = txt_linha(TXT_CAPTION2, "Você está aqui", tin, tin, tin, 255);
+          lsel = txt_linha(TXT_CAPTION2, i18n("Você está aqui"), tin, tin, tin, 255);
           txt_desenhar_alpha(lsel, pil.x + 14.0f, pil.y + (pil.h - lsel.h) * 0.5f, a);
         }
         ty += lt.h + 12.0f; } }

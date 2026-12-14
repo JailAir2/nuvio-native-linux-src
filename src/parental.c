@@ -124,7 +124,7 @@ static void *buscar(void *arg) {
       nLinhas = n;
     }
     pthread_mutex_unlock(&trava);
-    printf("[parental] %s -> %d linhas\n", id, n); fflush(stdout);
+    printf("[parental] %s -> %d lines\n", id, n); fflush(stdout);
   }
   // O ALVO MUDOU ENQUANTO EU BUSCAVA? Entao ha um pedido pendente que ninguem
   // mais vai atender: `parental_pedir` nao cria fio quando ja existe um.

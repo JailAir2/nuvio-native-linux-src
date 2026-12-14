@@ -56,6 +56,7 @@ static const Item TELA[] = {
       OPC(AJ_CACHE_SEEK), OPC(AJ_MANTER_VIDEO), OPC(AJ_RETOMADA_MORNA), OPC(AJ_MANTER_PRAZO), OPC(AJ_SEEKR_AJUSTE),
 #if defined(NV_ANDROID) || (!defined(NV_TPK) && !defined(__EMSCRIPTEN__))
       OPC(AJ_BUFFER),   // webOS: DTS/Dolby Vision conversion read-ahead
+      OPC(AJ_BUFFER_ALVO), // v2.30: entrou na tela; faltava desde a 2.26
 #endif
 #ifdef NV_ANDROID
       OPC(AJ_PLAYER_EXTERNO),
@@ -183,7 +184,7 @@ static const Item TELA[] = {
     ROT("Texto e tamanho"),
       OPC(AJ_FONTE_UI), OPC(AJ_TAMANHO_UI), OPC(AJ_ESCALA_TEXTO), OPC(AJ_DET_ESPACO), OPC(AJ_TAMANHO_AJUSTES), OPC(AJ_LAYOUT_AJUSTES),
     ROT("Movimento e relógio"),
-      OPC(AJ_ANIM), OPC(AJ_RELOGIO), OPC(AJ_RELOGIO_12H),
+      OPC(AJ_ANIM), OPC(AJ_RELOGIO), OPC(AJ_BATERIA), OPC(AJ_RELOGIO_12H),
     ROT("Tela de descanso"),
       OPC(AJ_ESMAECER), OPC(AJ_DESCANSO_ESTILO), OPC(AJ_DESCANSO_FONTE),
     MAIS(),
@@ -266,6 +267,7 @@ OPC(AJ_RESOLUCAO), OPC(AJ_TELA_CHEIA), OPC(AJ_GPU_EFEITOS), OPC(AJ_AMPLIAR_UI), 
     OPC(AJ_APOIAR),
     OPC(AJ_AVISO_LEGAL),
     ROTS("App", ""), OPC(AJ_VERSAO_I), OPC(AJ_ATUALIZAR),
+    OPC(AJ_PREFS_EXPORTAR), OPC(AJ_PREFS_IMPORTAR), // v2.30: entraram na tela
     ROTS("Registro", "para quem faz o app"),
       OPC(AJ_VER_REGISTRO), OPC(AJ_ENVIAR_LOG), OPC(AJ_ENVIO_AUTO), OPC(AJ_LOG_REDE),
 #ifdef NV_ANDROID

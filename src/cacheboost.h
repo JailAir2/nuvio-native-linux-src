@@ -64,6 +64,10 @@ int  cacheboost_volume_teto(void);
 // LEFT/RIGHT on the volume row: one step, clamped to [0, teto]. Returns the
 // new value (the caller sends it to the backend when it changed).
 int  cacheboost_volume_passo(int dir);
+// v2.25: L1/R1 no player. One step of 5, clamped to 0..100 (the player pop-up
+// range; the boost above 100 stays a Settings/Audio sheet thing).
+#define CB_VOL_PLAYER_PASSO 5
+int  cacheboost_volume_player_passo(int dir);
 int  cacheboost_volume_acima(void);           // > 100: the value is tinted red
 // Backend report of the current audio output (any thread). PASSTHROUGH clamps
 // the session volume to 100.

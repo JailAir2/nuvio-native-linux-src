@@ -91,7 +91,7 @@ static void responderPedido(void) {
   if (!pedOpPend || !perfis_sessao_atual(pedSessao)) return;
   ok = pedOpPend == 1 ? recomenda_aceitar(pedPubPend) : recomenda_recusar(pedPubPend);
   if (!ok) return;               // ocupado: tenta de novo na proxima volta
-  printf("[amigos] pedido %s pela ilha\n", pedOpPend == 1 ? "aceito" : "recusado");
+  printf("[amigos] request %s by the ilha\n", pedOpPend == 1 ? "aceito" : "recusado");
   if (pedOpPend == 2) ilha_avisar("pedido-resp", ILHA_INFO, "aj_x", i18n("Pedido recusado"), 3000u, 0);
   pedOpPend = 0;
 }
@@ -220,7 +220,7 @@ static void pedidosDeAmizade(void) {
       pendPor(p.pub, "pedidos");
     }
   }
-  printf("[ilha] pedidos de amizade novos: %d\n", novos);
+  printf("[ilha] requests of amizade novos: %d\n", novos);
 }
 
 // AMIZADE NOVA: a lista de contatos ganhou alguem entre duas leituras. A

@@ -180,7 +180,7 @@ static int pedir(const JfConta *c, const char *base, RedeJob *job, const char *m
     static int avisado;
     if (!avisado) {
       avisado = 1;
-      printf("[%s] TLS: certificado nao verificado (servidor pessoal)\n", emby ? "emby" : "jellyfin");
+      printf("[%s] TLS: certificado not verificado (server pessoal)\n", emby ? "emby" : "jellyfin");
     }
   }
   rede_pedir(&p, r);
@@ -192,7 +192,7 @@ static int pedir(const JfConta *c, const char *base, RedeJob *job, const char *m
          r->erro == REDE_OK ? "" : r->erro == REDE_CANCELADO || r->erro == REDE_GERACAO
                                    ? " (cancelled)" : " (transport)");
   if (r->erro != REDE_OK && r->erro != REDE_CANCELADO && r->erro != REDE_GERACAO)
-    printf(" erro=%d curl=%d %s", (int)r->erro, r->curl_erro, !strncmp(url, "https://", 8) ? "https" : "http");
+    printf(" error=%d curl=%d %s", (int)r->erro, r->curl_erro, !strncmp(url, "https://", 8) ? "https" : "http");
   printf("\n");
   apagarSegredo(url, sizeof url);   // may carry nothing secret, but cheap
   fflush(stdout);

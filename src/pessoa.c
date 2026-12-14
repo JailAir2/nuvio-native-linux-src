@@ -330,7 +330,7 @@ static void buscarPedido(const Pedido *pedido) {
       pronta = 1;
     }
     pthread_mutex_unlock(&trava);
-    printf("[pessoa] %ld %s -> %d creditos\n", id, n, k); fflush(stdout);
+    printf("[pessoa] %ld %s -> %d credits\n", id, n, k); fflush(stdout);
   }
   free(corpo);
 }

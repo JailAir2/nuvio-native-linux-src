@@ -24,7 +24,8 @@ int inicio_motivo(const InicioSinais *s) {
       if (s->pendentes > 1) return INI_ESPERA_VARIOS;
       return s->semResposta == 1 && !s->fontesChegaram ? INI_NAO_RESPONDEU : INI_NADA;
     case INI_FASE_VERIFICA: return INI_VERIFICANDO;
-    case INI_FASE_ABRE:     return s->viaDebrid ? INI_ABRINDO_DEBRID : INI_NADA;
+    case INI_FASE_ABRE:     return s->viaDebrid ? INI_ABRINDO_DEBRID
+                                 : s->torrent ? INI_ABRINDO_MOTOR : INI_ABRINDO_LINK;
     default: return INI_NADA;
   }
 }

@@ -61,7 +61,7 @@ void arranque_relatar(void) {
   fputs(kern, stdout);
   b[strcspn(b, "\n")] = 0;
   morreuNoArranque = b[0] && strncmp(b, ARQ_FIM, sizeof ARQ_FIM - 1) != 0;
-  if (morreuNoArranque) printf("[arranque] sessao anterior parou na etapa: %s\n", b);
+  if (morreuNoArranque) printf("[arranque] session previous stopped in the etapa: %s\n", b);
   // O relato de queda vai ao log E a um texto proprio (open_memstream), que e o
   // que o envio de arranque leva.
   m = open_memstream(&rq, &nrq);
@@ -89,7 +89,7 @@ void arranque_relatar(void) {
           if (ini > 0) {
             char *nl = memchr(antigo, '\n', nAntigo);
             if (nl) { nAntigo -= (size_t)(nl + 1 - antigo); memmove(antigo, nl + 1, nAntigo + 1); }
-            printf("[arranque] relato anterior cortado: %ld -> %zu bytes (fica o fim)\n", tamPend, nAntigo);
+            printf("[arranque] relato previous cortado: %ld -> %zu bytes (stays the end)\n", tamPend, nAntigo);
           }
         } else if (antigo) { free(antigo); antigo = NULL; nAntigo = 0; }
       }
@@ -127,7 +127,7 @@ void arranque_enviar(void) {
   relatoPendente = NULL;
   if (!r) return;
   if (!ajustes_envio_auto()) {
-    printf("[arranque] relato de falha guardado, envio automatico desligado\n"); fflush(stdout);
+    printf("[arranque] relato of fails kept, upload automatic off\n"); fflush(stdout);
     free(r); return;
   }
   arranque_etapa("enviar-relato");

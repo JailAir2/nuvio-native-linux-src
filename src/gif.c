@@ -186,11 +186,11 @@ static size_t orcamento(void) {
     lido = 1;
     orc = gif_orcamento_para(gb);
     if (orc == GIF_SEM_TETO)
-      printf("[gif] orcamento de animacao: sem teto (deviceMemory=%g GB)\n", gb);
+      printf("[gif] budget of animacao: without ceiling (deviceMemory=%g GB)\n", gb);
     else if (!orc)
-      printf("[gif] orcamento de animacao: nenhum (deviceMemory=%g GB): GIF fica no primeiro quadro\n", gb);
+      printf("[gif] budget of animacao: in the (deviceMemory=%g GB): GIF stays in the first frame\n", gb);
     else
-      printf("[gif] orcamento de animacao: %u MB/s por GIF (deviceMemory=%g GB)\n",
+      printf("[gif] budget of animacao: %u MB/s by GIF (deviceMemory=%g GB)\n",
              (unsigned)(orc / (1024 * 1024)), gb);
     fflush(stdout);
   }
@@ -990,7 +990,7 @@ static void abrir(const char *caminho, int largAlvo) {
   gif_tamanho_saida(telaW, telaH, largAlvo, &fioW, &fioH);
   fio = gif_fio_abrir(b, n, fioW, fioH);      // dono de `b` daqui em diante
   if (!fio) {
-    printf("[gif] %dx%d: decodificador nao abriu (tela acima de %d px ou sem memoria): fica a foto\n",
+    printf("[gif] %dx%d: decodificador did not open (screen above of %d px or without memory): stays the foto\n",
            telaW, telaH, GIF_TELA_MAX);
     fflush(stdout);
     recusado = 1;
@@ -1004,7 +1004,7 @@ static void abrir(const char *caminho, int largAlvo) {
   orc = orcamento();
   estica = gif_estica(custo, orc);
   if (estica == 0.0) {
-    printf("[gif] %d quadros %dx%d em %d ms = %.1f MB/s, acima de %.0fx o orcamento de %u MB/s: fica o primeiro quadro\n",
+    printf("[gif] %d frames %dx%d in %d ms = %.1f MB/s, above of %.0fx the budget of %u MB/s: stays the first frame\n",
            fioQ, telaW, telaH, nominal, custo / (1024.0 * 1024.0), (double)GIF_ESTICA_MAX, (unsigned)(orc / (1024 * 1024)));
     fflush(stdout);
     soltarFioAtual();
@@ -1012,7 +1012,7 @@ static void abrir(const char *caminho, int largAlvo) {
     return;
   }
   if (estica > 1.0) {
-    printf("[gif] %d quadros %dx%d em %d ms = %.1f MB/s, acima do orcamento de %u MB/s: anima %.2fx mais lento\n",
+    printf("[gif] %d frames %dx%d in %d ms = %.1f MB/s, above of the budget of %u MB/s: anima %.2fx more slow\n",
            fioQ, telaW, telaH, nominal, custo / (1024.0 * 1024.0), (unsigned)(orc / (1024 * 1024)), estica);
     fflush(stdout);
   }
@@ -1020,7 +1020,7 @@ static void abrir(const char *caminho, int largAlvo) {
   proxTroca = 0.0;
   inicioVolta = 0.0;
   contouVolta = 0;
-  printf("[gif] %d quadros %dx%d -> %dx%d, %d ms por volta: decode nativo em fio proprio\n",
+  printf("[gif] %d frames %dx%d -> %dx%d, %d ms by returns: decode nativo in thread own\n",
          fioQ, telaW, telaH, fioW, fioH, nominal);
   fflush(stdout);
 }
@@ -1091,7 +1091,7 @@ GLuint gif_textura(const char *caminho, int largAlvo) {
       int nq = 0; double ms = 0.0;
       contouVolta = 1;
       gif_fio_medida(fio, &nq, &ms);
-      printf("[gif] deu a volta nos %d quadros em %.0f ms (nominal %d ms; decode %.1f ms por quadro)\n",
+      printf("[gif] deu the returns in the %d frames in %.0f ms (nominal %d ms; decode %.1f ms by frame)\n",
              fioQ, agora - inicioVolta, nominal, nq ? ms / nq : 0.0);
       fflush(stdout);
     }
@@ -1119,7 +1119,7 @@ void gif_ocioso(void) {
   agora = emscripten_get_now();
   if (agora - ultimoUso < NV_GIF_OCIOSO_MS) return;
   if (!recusado) {
-    printf("[gif] ninguem desenha o GIF ha %.0f ms: animacao solta\n", agora - ultimoUso);
+    printf("[gif] ninguem desenha the GIF there is %.0f ms: animacao solta\n", agora - ultimoUso);
     fflush(stdout);
   }
   gif_parar();

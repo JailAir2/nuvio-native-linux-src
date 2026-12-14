@@ -425,7 +425,7 @@ static XtCat *lerCategorias(int *quantos, NvPerfilSessao sessao) {
         int nova = cap ? cap * 2 : 64;
         if ((size_t)nova > SIZE_MAX / sizeof *cats) break;
         XtCat *tmp = realloc(cats, (size_t)nova * sizeof *cats);
-        if (!tmp) { printf("[xtream] memoria insuficiente para categorias\n"); break; }
+        if (!tmp) { printf("[xtream] not enough memory for categories\n"); break; }
         cats = tmp; cap = nova;
       }
       c.ordem = n; cats[n++] = c;
@@ -481,7 +481,7 @@ int xtream_canais_cb_sessao(void (*cat)(const char *nome, int ordem, int n, void
   ultimoHttp = st;
   classe = classificar(corpo);
   if (!corpo || st == 0) {
-    printf("[xtream] servidor nao respondeu a lista de canais\n");
+    printf("[xtream] server did not answer the list of channels\n");
     ultimaFalha = XT_SEM_RESPOSTA;
     free(corpo); free(cats);
     return 0;
@@ -489,7 +489,7 @@ int xtream_canais_cb_sessao(void (*cat)(const char *nome, int ordem, int n, void
   if (st >= 400) {
     // 401/403 com credencial certa e o provedor barrando (IP, UA, conta);
     // 458 e o limite de telas; 429 e rajada. O numero vai para a tela.
-    printf("[xtream] lista de canais: HTTP %d (%s, %ld B)\n", st, nomeClasse(classe),
+    printf("[xtream] list of channels: HTTP %d (%s, %ld B)\n", st, nomeClasse(classe),
            (long)strlen(corpo));
     ultimaFalha = (strstr(corpo, "\"auth\":0") || st == 401) ? XT_RECUSOU
                 : (st == 502 || st == 504) ? XT_SEM_RESPOSTA : XT_HTTP;
@@ -502,10 +502,10 @@ int xtream_canais_cb_sessao(void (*cat)(const char *nome, int ordem, int n, void
   p = pulaBom(corpo);
   if (*p != '[') {
     if (strstr(corpo, "\"auth\":0")) {
-      printf("[xtream] servidor recusou a credencial (auth 0)\n");
+      printf("[xtream] server refused the credential (auth 0)\n");
       ultimaFalha = XT_RECUSOU;
     } else {
-      printf("[xtream] lista de canais: HTTP %d mas %s em vez da lista (%ld B)\n",
+      printf("[xtream] list of channels: HTTP %d but %s in time of the list (%ld B)\n",
              st, nomeClasse(classe), (long)strlen(corpo));
       ultimaFalha = classe == XC_HTML ? XT_PAGINA : XT_SEM_RESPOSTA;
     }
@@ -574,7 +574,7 @@ int xtream_canais_cb_sessao(void (*cat)(const char *nome, int ordem, int n, void
   ultimoTotal = total;
   // Contagem, e so: servidor, usuario e senha nao entram em log (registro.c
   // desenha o stdout na tela).
-  printf("[xtream] %d canal(is) em %d categoria(s), %d com epg_channel_id\n", total, nCat, n);
+  printf("[xtream] %d channel(is) in %d categoria(s), %d with EPG_channel_id\n", total, nCat, n);
   if (totalOut) *totalOut = total;
   return total;
 }
@@ -605,7 +605,7 @@ int xtream_canais_sessao(XtreamCanal *saida, int max, uint64_t sessao) {
   x.v = saida; x.n = 0; x.max = max; x.total = 0;
   xtream_canais_cb_sessao(NULL, xtNoVetor, &x, NULL, sessao);
   if (x.total > x.n)
-    printf("[xtream] lista cortada: %d de %d canais cabem no guia\n", x.n, x.total);
+    printf("[xtream] list cut: %d of %d channels fit in the guide\n", x.n, x.total);
   return nv_perfil_sessao_atual(sessao) ? x.n : 0;
 }
 int xtream_canais(XtreamCanal *saida, int max) {
@@ -703,13 +703,13 @@ static int contaLerSessao(XtreamConta *out, NvPerfilSessao sessao) {
   // Uma linha, sem nada da pessoa: e a primeira coisa a olhar num registro de
   // "nao toca" (conta vencida, telas cheias, so .ts).
   if (c.valido)
-    printf("[xtream] conta: auth=%d status=%s vence=%lld telas=%d/%d formatos=%s%s%s\n",
+    printf("[xtream] account: auth=%d status=%s vence=%lld screens=%d/%d formatos=%s%s%s\n",
            c.auth, c.status[0] ? c.status : "?", c.expira, c.conexoes, c.maxConexoes,
            !c.formatosDeclarados ? "?" : c.temM3u8 ? "m3u8" : "",
            c.formatosDeclarados && c.temM3u8 && c.temTs ? "," : "",
            c.formatosDeclarados && c.temTs ? "ts" : "");
   else
-    printf("[xtream] conta: HTTP %d, %s sem user_info\n", st, nomeClasse(classe));
+    printf("[xtream] account: HTTP %d, %s without user_info\n", st, nomeClasse(classe));
   fflush(stdout);
   free(corpo);
   pthread_mutex_lock(&trava);

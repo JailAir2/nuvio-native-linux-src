@@ -1043,7 +1043,7 @@ static void trocarTela(Tela nova) {
   { static int nTr; static Uint32 ultTr; Uint32 agTr = SDL_GetTicks();
     if (nTr < 120 || agTr - ultTr >= 10000) {
       nTr++; ultTr = agTr;
-      printf("[transicao] tela %d -> %d t=%u\n", (int)tela, (int)nova, (unsigned)agTr);
+      printf("[transicao] screen %d -> %d t=%u\n", (int)tela, (int)nova, (unsigned)agTr);
     } }
   tela = nova;
   // Cada tela zera o proprio estado ao ser aberta: voltar para a busca com o
@@ -1198,7 +1198,7 @@ static void renovarListaDoPlayer(void) {
   char alvoP[64]; alvoPlayer(alvoP, sizeof alvoP);
   if (ci && ci->imdb[0] && alvoP[0] &&
       (stream_idade_ms() > NV_LINK_VALIDO_MS || !stream_lista_do_alvo(alvoP))) {
-    printf("fonte: lista com %ums%s, renovando (%s)\n",
+    printf("source: list with %ums%s, renovando (%s)\n",
            (unsigned)stream_idade_ms(),
            stream_lista_do_alvo(alvoP) ? "" : " e de outro alvo", alvoP);
     stream_definir_alvo(alvoP);
@@ -1272,7 +1272,7 @@ static const char *urlCanal(const Stream *s, char *buf, size_t n) {
     proxyts_definir_cabecalhos(s->cabecalhos);
     snprintf(buf, n, "%s%s", PROXYTS_PREFIXO, s->url);
     canalViaProxy = 1;
-    printf("[canal] fonte de addon pelo proxy-ts%s\n",
+    printf("[canal] add-on source through proxy-ts%s\n",
            s->cabecalhos[0] ? ", com os cabecalhos do addon" : "");
     fflush(stdout);
     return buf;
@@ -1388,13 +1388,13 @@ static void vigiarFonteGuardada(void) {
     if (voltaAtiva == 2 && !g.falhou) return;
     d = fontevolta_decidir(&g, &motivo);
     if (d == FV_ABRIU) {
-      printf("[voltafonte] abriu em %u ms sem busca\n", (unsigned)desde);
+      printf("[voltafonte] opened in %u ms without search\n", (unsigned)desde);
       fflush(stdout);
       voltaAtiva = fontefalha_ativa() ? 2 : 0;
       return;
     } }
   if (!motivo) return;
-  printf("[voltafonte] recuo para a busca: %s (%u ms)\n", motivo, (unsigned)desde);
+  printf("[voltafonte] back to the search: %s (%u ms)\n", motivo, (unsigned)desde);
   fflush(stdout);
   marco("abrir: fonte guardada falhou, busca normal");
   voltaAtiva = 0;
@@ -1533,7 +1533,7 @@ static int resolverCanalXtream(void) {
     }
   if (!n) return -1;
   if (nv > 1 || alvo)
-    printf("[livetv] xtream: %d variante(s) do canal, %d fonte(s); resolucao principal %dp, primeira %s\n",
+    printf("[livetv] Xtream: %d variante(s) of the channel, %d source(s); resolution main %dp, first %s\n",
            nv, n, alvo, s[0].rotulo);
   stream_definir_lista(s, n);
   return 0;
@@ -1556,7 +1556,7 @@ static int resolverCanalM3u(void) {
   s.mp4 = strstr(s.url, ".mp4") != NULL;
   s.fileIdx = -1;
   stream_definir_lista(&s, 1);
-  printf("[livetv] m3u: 1 fonte%s%s\n", ua[0] ? ", com User-Agent" : "", ref[0] ? ", com Referer" : "");
+  printf("[livetv] m3u: 1 source%s%s\n", ua[0] ? ", com User-Agent" : "", ref[0] ? ", com Referer" : "");
   fflush(stdout);
   return 0;
 }
@@ -1626,7 +1626,7 @@ static void *sondarCanalXtreamFio(void *u) {
       ts_sondar((const unsigned char *)b, n, &ts);
       ts_resumo(&ts, r, sizeof r);
     } else memcpy(r, "-", 2);
-    printf("[xtream] sonda ts: HTTP %d curl=%d %ld B%s | %s\n", st, er, n,
+    printf("[xtream] probe ts: HTTP %d curl=%d %ld B%s | %s\n", st, er, n,
            fin[0] && strcmp(fin, url) ? " (redirecionado)" : "", r);
     free(b);
   }
@@ -1642,7 +1642,7 @@ static void *sondarCanalXtreamFio(void *u) {
         if (*q != '#') { linhas++; if (strstr(q, ".ts")) ts++; }
       }
     }
-    printf("[xtream] sonda m3u8: HTTP %d curl=%d %ld B, %s, %d entrada(s) (%d .ts)\n", st, er, n,
+    printf("[xtream] probe m3u8: HTTP %d curl=%d %ld B, %s, %d entrada(s) (%d .ts)\n", st, er, n,
            b && n >= 7 && !strncmp(b, "#EXTM3U", 7) ? "comeca com #EXTM3U" : "NAO e playlist",
            linhas, ts);
     free(b);
@@ -1719,7 +1719,7 @@ static void processarFonteJob(void) {
       if (aguardandoFonte == 2 && preparoUsar(alvoP, preparoLembradaPlay, &idx)) {
         fonteEscolhida = idx;
         limparFontePendente();   // o pedido normal que esperava na fila nao e mais preciso
-        printf("[fonte] preparada ao abrir: o Play esperou por ela e abriu\n");
+        printf("[fonte] prepared on open: Play waited for it and it opened\n");
         fflush(stdout);
       } else if (aguardandoFonte == 2) {
         // O resultado obsoleto/falho sai uma unica vez. O Play prossegue
@@ -2279,7 +2279,7 @@ static void preparoGuardar(FonteJob *j) {
   const Stream *s = stream_item(preparo.idx);
   preparo.linkRenovado = s && s->infoHash[0];
   preparoBufferTentar();
-  printf("[fonte] preparada ao abrir: \"%s\" (%d)\n", s ? s->rotulo : "?", preparo.idx);
+  printf("[fonte] prepared on open: \"%s\" (%d)\n", s ? s->rotulo : "?", preparo.idx);
   fflush(stdout);
 }
 // Consome antes de player_abrir: a adocao sobrevive ao video_parar daquela
@@ -2363,7 +2363,7 @@ static void prepararAoAbrir(void) {
     // (PR #567): esta funcao roda a cada quadro com a pagina do titulo aberta
     // e a folha de Fontes esvaziava e enchia de novo no meio da escolha. O
     // Play renova a lista velha; "perguntar de novo" segue manual.
-    printf("[fonte] preparo: lista com %u s, nao renova sozinho (o Play renova)\n",
+    printf("[fonte] prepare: list with %u s, does not renew by itself (Play renews)\n",
            (unsigned)(stream_idade_ms() / 1000u));
     return;
   }
@@ -2563,7 +2563,7 @@ static void abrirAntecipada(int i) {
   if (!s || !s->url[0]) return;
   antPreAuto = fonteVODAutomatica; antPreTent = fonteVODTentativas; antPreDesde = fonteVODDesde;
   antAberta = i;
-  printf("[fonte] tocando enquanto confere: \"%s\" (%d)\n", s->rotulo, i);
+  printf("[fonte] playing while checks: \"%s\" (%d)\n", s->rotulo, i);
   fflush(stdout);
   marco("fonte: tocando enquanto confere");
   stream_definir_atual(i);
@@ -2580,7 +2580,7 @@ static void abrirAntecipada(int i) {
 // o player volta a "abrindo fonte" e a conta volta ao que era. A fila segue.
 static void desfazerAntecipada(const char *porque) {
   if (antAberta < 0) return;
-  printf("[fonte] aberta antes do veredito e descartada: %s (%d)\n", porque, antAberta);
+  printf("[fonte] opened before the verdict and dropped: %s (%d)\n", porque, antAberta);
   fflush(stdout);
   antAberta = -1;
   if (player_aberto()) player_voltar_a_esperar();
@@ -2600,7 +2600,7 @@ static void vigiarAntecipada(void) {
     case FA_ACAO_ABRIR: abrirAntecipada(i); break;
     case FA_ACAO_DESFAZER_VEREDITO: desfazerAntecipada("a conferencia reprovou"); break;
     case FA_ACAO_DESFAZER_PLAYER:
-      printf("[fonte] erro do player antes do veredito: %s\n", video_erro_texto());
+      printf("[fonte] player error before the verdict: %s\n", video_erro_texto());
 #ifdef NV_ANDROID
       stream_automatico_erro_decoder(antAberta, video_erro_decoder_codigo(), 0);
 #endif
@@ -2985,7 +2985,7 @@ static void vigiarPartes(void) {
     if (parteRenovou >= 2) { parteFalhou(video_erro_texto()[0] ? video_erro_texto() : "player error"); return; }
     parteRenovou++;
     partePos = video_pos();
-    printf("[partes] the player failed after playing (%s): asking TorBox for a fresh link, reopening at %.0f s\n",
+    printf("[partes] the player failed after playing (%s): asking TorBox for the fresh link, reopening at %.0f s\n",
            video_erro_texto()[0] ? video_erro_texto() : "player error", partePos);
     fflush(stdout);
     { int ren = parteRenovou; double pos = partePos;
@@ -3108,7 +3108,7 @@ static void vigiarAberturaManual(void) {
   }
   if (!fontevolta_abertura_vencida(&g, FONTE_MANUAL_PRAZO_MS) &&
       !(desde > FONTE_MANUAL_PRAZO_MS && !g.pronto)) return;
-  printf("[fonte] escolha manual nao abriu em %u ms: erro de fonte\n", (unsigned)desde);
+  printf("[fonte] manual choice did not open in %u ms: source error\n", (unsigned)desde);
   fflush(stdout);
   fonteManualDesde = 0;
   marcarFonteMorta(stream_atual());
@@ -3144,8 +3144,22 @@ static int aberturaVencida(Uint32 desde) {
   // Trilhas do player ja provam resposta antes do primeiro quadro (DV na TCL).
   g.dadoChegando |= video_n_audio() > 0 || video_n_legenda() > 0;
 #endif
+  // v2.25: TORRENT SEM PAR NENHUM nao vai abrir em 30 s. Quem conta e o motor,
+  // nunca o numero de semeadores que o addon viu: sem par, a fonte e trocada
+  // agora em vez de ficar no cartao "Abrindo fonte" ate o prazo longo.
+  if (desde >= 30000u && p2pmotor_ativo() && !video_pronto()) {
+    P2pmEstado pe;
+    memset(&pe, 0, sizeof pe);
+    p2pmotor_estado(&pe);
+    if (pe.ativo && pe.pares == 0) {
+      printf("[fonte] torrent without peers in %u ms: next source\n", (unsigned)desde);
+      fflush(stdout);
+      player_toast_ex(i18n("Sem pares, tentando a próxima fonte"), 4000, "aj_triangle-alert", 1);
+      return 1;
+    }
+  }
   if (!inicio_abre_vencida(&g)) return 0;
-  printf("[fonte] sem sinal de abertura em %u ms (prazo %u ms%s)\n", (unsigned)desde,
+  printf("[fonte] no opening signal in %u ms (deadline %u ms%s)\n", (unsigned)desde,
          inicio_abre_prazo_ms(&g), semPerda ? ", proxima nao e pior" : "");
   fflush(stdout);
   return 1;
@@ -3160,10 +3174,12 @@ static int contemSemCaixa(const char *h, const char *n) {
   for (; *h; h++) if (!strncasecmp(h, n, ln)) return 1;
   return 0;
 }
+// v2.25: um torrent NAO e debrid. So o link conta: o endereco e de um servico
+// de debrid, ou passa pelo /resolve/. Sem chave configurada, nunca e debrid.
 static int fonteViaDebrid(const Stream *s) {
   char u[160];
   if (!s) return 0;
-  if (s->infoHash[0]) return 1;
+  if (!s->url[0] || !debrid_ativo()) return 0;
   snprintf(u, sizeof u, "%s", s->url);
   return contemSemCaixa(u, "debrid") || contemSemCaixa(u, "torbox") ||
          contemSemCaixa(u, "premiumize") || contemSemCaixa(u, "/resolve/");
@@ -3197,6 +3213,7 @@ static void atualizarMotivoInicio(void) {
   } else if (sn.fase == INI_FASE_ABRE) {
     st = stream_item(stream_atual());
     sn.viaDebrid = fonteViaDebrid(st);
+    sn.torrent = st && st->infoHash[0] && !st->url[0];
   }
   m = inicio_motivo(&sn);
   switch (m) {
@@ -3220,6 +3237,18 @@ static void atualizarMotivoInicio(void) {
       if (q[0]) snprintf(txt, sizeof txt, i18n("Abrindo %s pelo debrid…"), q);
       else snprintf(txt, sizeof txt, "%s", i18n("Abrindo pelo debrid…"));
       break; }
+    // v2.25: sem debrid o cartao diz o que esta acontecendo de verdade.
+    case INI_ABRINDO_MOTOR: {
+      char q[16];
+      if (st && st->altura >= 2160) snprintf(q, sizeof q, "4K");
+      else if (st && st->altura > 0) snprintf(q, sizeof q, "%dp", st->altura);
+      else q[0] = 0;
+      if (q[0]) snprintf(txt, sizeof txt, i18n("Abrindo %s com o motor próprio…"), q);
+      else snprintf(txt, sizeof txt, "%s", i18n("Abrindo com o motor próprio…"));
+      break; }
+    case INI_ABRINDO_LINK:
+      snprintf(txt, sizeof txt, "%s", i18n("Abrindo o link…"));
+      break;
     default: break;
   }
   player_definir_motivo_inicio(txt);
@@ -3438,7 +3467,7 @@ static void tentarProximaFonteVOD(void) {
   // reabria a fonte no mesmo instante — o webOS o fechou por memoria. Antes de
   // outro pipeline, solta o que der; ainda abaixo do piso, mostra o erro.
   if (motivo == 1 && !memlog_pode_reabrir(memlog_livre_mb, aliviarMemoria)) {
-    printf("[mem] fonte falhou com %ld MB livres: sem nova tentativa\n", memlog_livre_mb());
+    printf("[mem] source failed with %ld MB free: in the new attempt\n", memlog_livre_mb());
     fflush(stdout);
     fonteVODAutomatica = 0;
     player_erro_fonte();
@@ -3459,7 +3488,7 @@ static void tentarProximaFonteVOD(void) {
     if (pedirProximaFonteVOD(atual)) {
       player_toast(i18n("Fonte falhou, tentando a próxima"), 3000);
       player_definir_tentativa(fontefalha_tentativas(fonteFalha) + 1, fontefalha_teto(fonteFalha));
-      printf("[fonte] failover: fonte %d falhou (motivo=%d); verificando rota seguinte\n", atual, motivo);
+      printf("[fonte] failover: source %d failed (reason=%d); verificando rota seguinte\n", atual, motivo);
     }
     return;
   }
@@ -3492,11 +3521,11 @@ static void tentarProximaFonteVOD(void) {
     stream_automatico_erro_decoder(atual, video_erro_decoder_codigo(), 0);
 #endif
     int k = stream_automatico_excluir_irmas(atual);
-    if (k) printf("[fonte] automatico VOD pulou %d link(s) irmao(s) de %d\n", k, atual);
+    if (k) printf("[fonte] automatic VOD pulou %d link(s) irmao(s) of %d\n", k, atual);
   }
   if (fonteVODTentativas >= VOD_FONTE_MAX_TENTATIVAS ||
       stream_proxima_vod(atual) < 0) {
-    printf("[fonte] automatico VOD sem proxima candidata (motivo=%d, %d de %d)\n",
+    printf("[fonte] automatic VOD without next candidate (reason=%d, %d of %d)\n",
            motivo, fonteVODTentativas, VOD_FONTE_MAX_TENTATIVAS);
     fonteVODAutomatica = 0;
     // Stall / slow answer: point at the speed test before the user reports buffering.
@@ -3510,7 +3539,7 @@ static void tentarProximaFonteVOD(void) {
   if (!pedirProximaFonteVOD(atual)) return;
   player_toast(i18n("Fonte falhou, tentando a próxima"), 3000);
   player_definir_tentativa(fonteVODTentativas + 1, VOD_FONTE_MAX_TENTATIVAS);
-  printf("[fonte] automatico VOD descartou %d; verificando proxima (%d/%d)\n",
+  printf("[fonte] automatic VOD descartou %d; verificando next (%d/%d)\n",
          atual, fonteVODTentativas + 1, VOD_FONTE_MAX_TENTATIVAS);
   marco("fonte VOD travou; tentando proxima");
 }
@@ -3604,7 +3633,7 @@ static void guiaComCanalNoAr(void) {
     else trocarTela(TELA_GUIA);
   }
   guia_adotar_canal(id);
-  printf("[guia] canal no ar foi para o preview, sem recarregar\n");
+  printf("[guia] live channel went to the preview, without reloading\n");
   fflush(stdout);
 }
 
@@ -3734,7 +3763,7 @@ int app_iniciar(const char *dirArte) {
 #ifdef _WIN32
   if (!uiPreview && !nuvem_pronta() && (!preview || strcmp(preview, "0") != 0)) {
     uiPreview = 1;
-    printf("[win32] sem art/nuvem.txt: abrindo direto na Home local (addons + player externo ativos)\n");
+    printf("[win32] without art/cloud.txt: opening direct in the Home local (add-ons + player external ativos)\n");
   }
 #endif
 #endif
@@ -3760,7 +3789,7 @@ int app_iniciar(const char *dirArte) {
   arranque_etapa("app_iniciar/apoio_dir");
   apoio_dir(dirArte);
   if (!homePronta)
-    printf("[app] sem arte no pacote: a home so aparece depois do primeiro sync\n");
+    printf("[app] in the art in the package: Home only appears after the first sync\n");
   arranque_etapa("app_iniciar/menu_iniciar");
   menu_iniciar();
   arranque_etapa("app_iniciar/perfil_iniciar");
@@ -3824,7 +3853,7 @@ int app_iniciar(const char *dirArte) {
 #ifdef NV_LINUX_DESKTOP
   if (uiPreview) {
     tela = TELA_HOME;
-    printf("[linux] UI preview: no account sync or video playback\n");
+    printf("[linux] UI preview: in the account sync or video playback\n");
   } else
 #endif
   if (sessao_logada()) {
@@ -4013,7 +4042,7 @@ static void spotAtender(void) {
       break; }
     default: break;
   }
-  printf("[spotlight] escolheu tipo=%d\n", p.tipo);
+  printf("[spotlight] escolheu type=%d\n", p.tipo);
   fflush(stdout);
 }
 
@@ -4741,7 +4770,7 @@ static void marcarAssistidoSeSolicitado(void) {
   { int visto = cat_visto(c);
     const double dur = 3600.0;
     if (!visto) {
-      printf("[visto] marcado por detalhe-manual pos=3600 dur=3600 assistido=0s id=%s\n", c->imdb);
+      printf("[visto] marked by detalhe-manual after=3600 dur=3600 watched=0s id=%s\n", c->imdb);
       fflush(stdout);
     }
     cat_salvar_progresso(i, visto ? 0.0 : dur, dur);
@@ -4759,7 +4788,7 @@ static void marcarAssistidoSeSolicitado(void) {
       // progresso. O 2xx do Trakt (trakt.c) reescreve o mesmo valor.
       cat_historico_definir_id(c->imdb, c->tipo, !visto);
     }
-    printf("[app] assistido %s: %s\n", visto ? "desmarcado" : "marcado",
+    printf("[app] watched %s: %s\n", visto ? "desmarcado" : "marcado",
            c->titulo); fflush(stdout); }
 }
 
@@ -4862,7 +4891,7 @@ static void recuperarErroFonte(void) {
       (video_buffer_fim() > 0.5 ||
        (player_id_canal()[0] && video_tocando() && !video_bufferando_ms())) &&
       video_pronto()) {
-    printf("[player] a fonte voltou a entregar (buffer %.1fs): tirando o erro da tela\n",
+    printf("[player] the source is delivering again (buffer %.1fs): clearing the error from the screen\n",
            video_buffer_fim());
     fflush(stdout);
     player_limpar_erro_fonte();
@@ -5057,7 +5086,7 @@ void app_atualizar(float dt, Uint32 agora) {
       if ((cat_do_cache() && home_tem_fileiras()) ||
           (sync_perfil_pronto() && !desc_montando()) ||
           agora - trocaPerfilDesde >= TROCA_PERFIL_TETO_MS) {
-        printf("[perfis] home do perfil %d %s em %u ms\n", perfis_ativo(),
+        printf("[perfis] profile home %d %s in %u ms\n", perfis_ativo(),
                (sync_perfil_pronto() && !desc_montando()) ? "pronta" : "aberta pelo teto",
                (unsigned)(agora - trocaPerfilDesde));
         fflush(stdout);
@@ -5310,7 +5339,7 @@ void app_atualizar(float dt, Uint32 agora) {
     if (tela == TELA_HOME && homePronta && !player_aberto() && !player_mini_ativo() &&
         !detail_aberto() && agora - ultContinuar >= 10u * 60u * 1000u) {
       ultContinuar = agora;
-      printf("[home] 10 min na home: refazendo Continuar assistindo\n"); fflush(stdout);
+      printf("[home] 10 min in the home: refazendo Continue watching\n"); fflush(stdout);
       desc_refazer_continuar();
     } }
 
@@ -5731,12 +5760,12 @@ void app_atualizar(float dt, Uint32 agora) {
                 cwTocarT = prox.temporada; cwTocarE = prox.episodio;
                 tocar = 1;
               } else
-                printf("[cw] %s terminado e sem proximo: abrindo so a pagina\n", cw->imdb);
+                printf("[cw] %s finished and in the next one: opening the page only\n", cw->imdb);
             } else {
               cwEsperaItem = *cw;
               cwEsperaDesde = SDL_GetTicks();
               cwEspera = 1;
-              printf("[cw] %s terminado, lista a caminho: o toque espera o proximo\n", cw->imdb);
+              printf("[cw] %s finished, list the caminho: the toque waits the next\n", cw->imdb);
             }
           }
         }
@@ -5778,7 +5807,7 @@ void app_atualizar(float dt, Uint32 agora) {
   if (cwEspera) {
     if (!detail_aberto() || player_aberto() ||
         SDL_GetTicks() - cwEsperaDesde > CW_ESPERA_MS) {
-      printf("[cw] %s: lista nao chegou a tempo; fica so a pagina\n", cwEsperaItem.imdb);
+      printf("[cw] %s: the list did not arrive in time; only the page stays\n", cwEsperaItem.imdb);
       cwEspera = 0; cwTocarT = cwTocarE = 0;
     } else {
       int k = cat_indice_titulo(cwEsperaItem.imdb, detail_indice());
@@ -5797,7 +5826,7 @@ void app_atualizar(float dt, Uint32 agora) {
           cwTocarT = prox.temporada; cwTocarE = prox.episodio;
           detail_pedir_reproduzir();
         } else
-          printf("[cw] %s terminado e sem proximo: abrindo so a pagina\n", cwEsperaItem.imdb);
+          printf("[cw] %s finished and in the next one: opening the page only\n", cwEsperaItem.imdb);
       }
     }
   }
@@ -5843,7 +5872,7 @@ void app_atualizar(float dt, Uint32 agora) {
         } }
       if (!cwEspera && !player_aberto() && aguardandoFonte != 2 && ci && ci->imdb[0] && !esperaFoco &&
           (strcmp(alvo, ultimoAlvo) || (detail_aberto() && ultimaVersao != addons_versao()))) {
-        if (!strcmp(alvo, ultimoAlvo)) printf("[addons] lista mudou: refazendo a busca de fontes de %s\n", alvo);
+        if (!strcmp(alvo, ultimoAlvo)) printf("[addons] list changed: refazendo the search of sources of %s\n", alvo);
         snprintf(ultimoAlvo, sizeof ultimoAlvo, "%s", alvo);
         ultimaVersao = addons_versao();
         // A FICHA (meta) SAI ANTES DAS FONTES (R2): a pagina espera a ficha, nao
@@ -5963,7 +5992,7 @@ void app_atualizar(float dt, Uint32 agora) {
       // log diz — a Biblioteca e o painel de Salvos dizem "Vincule o Simkl em
       // Ajustes" (simkl.h), e o titulo ficou na lista desta TV de qualquer jeito.
       if (c && c->imdb[0] && ajustes_salvos_no_simkl()) {
-        if (!simkl_ativo()) printf("[simkl] + sem vinculo: so na lista desta TV\n");
+        if (!simkl_ativo()) printf("[simkl] + without link: only in the list of this TV\n");
         else simkl_lista_tipo(c->imdb, c->tipo, entrar);
       }
       if (c) cat_definir_na_lista(i, entrar);
@@ -6000,13 +6029,13 @@ void app_atualizar(float dt, Uint32 agora) {
     unsigned geracao = novaGeracaoFonte();
     // QUANTO O PLAY ESPEROU PELA DECISAO, e por que ela saiu (#202). Medido no
     // D1 so havia a decisao parcial; a completa nao deixava rastro.
-    printf("[fonte] decisao em %u ms (%s)\n", (unsigned)player_aberto_ha_ms(),
+    printf("[fonte] decisao in %u ms (%s)\n", (unsigned)player_aberto_ha_ms(),
            addons_busca_parcial() ? autoMotivo : addons_busca_incompleta() ? "busca encerrada com respostas pendentes" : "todos os add-ons responderam");
     fflush(stdout);
     if (addons_busca_parcial()) {
       char faltam[160];
       int k = addons_faltam(faltam, sizeof faltam);
-      printf("[fonte] escolha com %d fontes aos %u ms; faltam %d addon(s): %s\n",
+      printf("[fonte] choice with %d sources to the %u ms; missing %d add-on(s): %s\n",
              stream_n(), addons_busca_ms(), k, faltam);
       marco("fonte: escolha antes do ultimo addon");
     }
@@ -6096,7 +6125,7 @@ void app_atualizar(float dt, Uint32 agora) {
           fonteEscolhida = idx;
           if (idx == -2 && fonteFalha && pedirFonteJob(FJOB_FALHA, geracao, NULL, 0) < 0)
             fonteEscolhida = -1;
-          printf("[fonte] preparada ao abrir: usada, o Play abriu sem conferir de novo\n");
+          printf("[fonte] prepared on open: usada, the Play opened without conferir of new\n");
           fflush(stdout);
         } else if (preparoEmCurso(alvoP, lembrada)) {
           preparoEspera = 1; preparoLembradaPlay = lembrada;
@@ -6127,7 +6156,7 @@ void app_atualizar(float dt, Uint32 agora) {
     if (antAberta >= 0 && !jaTocando) desfazerAntecipada("outra fonte foi a escolhida");
     antAberta = -1;
     aguardandoFonte = 0;
-    printf("automatico (verificado): %s\n", s ? s->rotulo : "(nenhuma fonte serve)");
+    printf("automatic (verificado): %s\n", s ? s->rotulo : "(nenhuma fonte serve)");
     // A afirmacao de HDR/DV vai ANTES do tocar: e ela que o bind do ACB
     // descreve ao tv.display. Sem isto o C9 exibe tudo mapeado em SDR.
     if (s) video_definir_dv(s->dolbyVision);
@@ -6143,7 +6172,7 @@ void app_atualizar(float dt, Uint32 agora) {
     // 1541): diz qual no log, que e onde se separa "o addon nao tinha" de "o
     // TorBox nao deixou". Ver debrid_recusa em debrid.h.
     if (!s) { char rec[64];
-      if (debrid_recusa(rec, sizeof rec)) printf("[fonte] o debrid recusou (%s)\n", rec); }
+      if (debrid_recusa(rec, sizeof rec)) printf("[fonte] the debrid refused (%s)\n", rec); }
     // NENHUMA DAS QUE JA CHEGARAM SERVE, MAS A BUSCA AINDA ESTA NO AR (#221):
     // nao e "nenhuma fonte serve" — e esperar os addons que faltam. As que
     // falharam ja sairam da fila (stream_automatico_excluir); a proxima
@@ -6152,7 +6181,7 @@ void app_atualizar(float dt, Uint32 agora) {
     if (!fonteFalha && !s && !player_id_canal()[0] && !ajustes_fonte_primeira() &&
         addons_busca_parcial() && (player_aberto() || player_mini_ativo()) &&
         !player_quer_sair()) {
-      printf("[fonte] nenhuma das %d que chegaram serve; esperando os addons que faltam\n",
+      printf("[fonte] in the of the %d that arrived serve; waiting the add-ons that missing\n",
              stream_n());
       autoEsperaN = stream_n();
       aguardandoFonte = 1;
@@ -6166,7 +6195,7 @@ void app_atualizar(float dt, Uint32 agora) {
           static char viaProxy[NV_MEDIA_URL_MAX + 128];
           player_definir_fonte(urlCanal(s, viaProxy, sizeof viaProxy));
         } else if (jaTocando) {
-          printf("[fonte] conferencia confirmou a fonte que ja tocava (%u ms)\n",
+          printf("[fonte] checksncia confirmou the source that already tocava (%u ms)\n",
                  (unsigned)(SDL_GetTicks() - fonteVODDesde));
           fflush(stdout);
         } else definirFonteVOD(s->url);
@@ -6201,7 +6230,7 @@ void app_atualizar(float dt, Uint32 agora) {
       else if (!fonteFalha && !player_id_canal()[0] && ajustes_fonte_primeira() &&
                ++fonteVODTentativas < VOD_FONTE_MAX_TENTATIVAS &&
                stream_proxima_vod(stream_atual()) >= 0) {
-        printf("[fonte] primeira da lista nao serviu; conferindo a seguinte (%d/%d)\n",
+        printf("[fonte] first of the list not serviu; checking the next (%d/%d)\n",
                fonteVODTentativas + 1, VOD_FONTE_MAX_TENTATIVAS);
         player_definir_tentativa(fonteVODTentativas + 1, VOD_FONTE_MAX_TENTATIVAS);
         (void)pedirProximaFonteVOD(stream_atual());
@@ -6335,10 +6364,10 @@ void app_atualizar(float dt, Uint32 agora) {
       if (morta) {
         nv_ls_zerar(&liveStall);
       } else if (estavaPendente && !liveStall.pendente && ls == NV_LS_NADA) {
-        printf("[canal] reproducao recuperou: reabertura pendente cancelada (fonte %d)\n", canalFonteIdx);
+        printf("[canal] playback recuperou: reabertura pending cancelada (source %d)\n", canalFonteIdx);
         fflush(stdout);
       } else if (ls == NV_LS_AGENDOU) {
-        printf("[canal] parou de tocar (fim de fluxo=%d, posicao %.1fs, buffering %u ms): "
+        printf("[canal] stopped playing (end of stream=%d, position %.1fs, buffering %u ms): "
                "reabrindo a fonte %d, tentativa %d/%d em %u ms\n", video_terminou(),
                livePos, video_bufferando_ms(), canalFonteIdx, liveStall.tentativa,
                NV_LS_MAX, nv_ls_espera_ms(liveStall.tentativa));
@@ -6350,10 +6379,10 @@ void app_atualizar(float dt, Uint32 agora) {
           static char viaProxy[NV_MEDIA_URL_MAX + 128];
 #ifdef NV_TPK
           if (video_terminou() && !liveStall.pendente)
-            printf("[canal] tpk EOF de live: reabrindo a fonte %d imediatamente (sem tentativa)\n", canalFonteIdx);
+            printf("[canal] tpk EOF of live: reopening the source %d imediatamente (without attempt)\n", canalFonteIdx);
           else
 #endif
-          printf("[canal] reabrindo a fonte %d (tentativa %d/%d)\n", canalFonteIdx,
+          printf("[canal] reopening the source %d (attempt %d/%d)\n", canalFonteIdx,
                  liveStall.tentativa, NV_LS_MAX);
           fflush(stdout);
           marco("canal: parou, reabrindo a mesma fonte");
@@ -6364,7 +6393,7 @@ void app_atualizar(float dt, Uint32 agora) {
           morta = 1;
         }
       } else if (ls == NV_LS_DESISTIR) {
-        printf("[canal] fonte %d parou %d vezes seguidas: proxima fonte\n", canalFonteIdx, NV_LS_MAX);
+        printf("[canal] source %d stopped %d vezes in the row: next source\n", canalFonteIdx, NV_LS_MAX);
         fflush(stdout);
         morta = 1;
       }
@@ -6380,7 +6409,7 @@ void app_atualizar(float dt, Uint32 agora) {
       // POR QUE MORREU, numa linha (#158): o registro so dizia "fonte 0 nao
       // abriu", e a diferenca entre "erro do servidor", "sem dado" e "dado
       // sem decoder" e o que decide o proximo conserto.
-      printf("[guia] fonte %d morta: falhou=%d erro='%s' buffer=%.1fs decoder=%d "
+      printf("[guia] source %d morta: failed=%d error='%s' buffer=%.1fs decoder=%d "
              "carregando=%d %ums\n", canalFonteIdx, video_falhou(), video_erro_texto(),
              video_buffer_fim(), video_decoder_anunciou(), player_carregando(), (unsigned)desde);
       fflush(stdout);
@@ -6409,7 +6438,7 @@ void app_atualizar(float dt, Uint32 agora) {
           // isso, o watchdog nao dispara outro pedido em paralelo.
           canalFonteIdx = -2;
           canalFonteDesde = SDL_GetTicks();
-          printf("[stalker] link do canal expirou; renovando (%d/%d)\n",
+          printf("[stalker] link of the channel expirou; renovando (%d/%d)\n",
                  stalkerTentativas + 1, CANAL_STALKER_TENTATIVAS);
           return;
           }
@@ -6434,7 +6463,7 @@ void app_atualizar(float dt, Uint32 agora) {
       }
       s = (prox >= 0 && prox < stream_n()) ? stream_item(prox) : NULL;
       if (s) {
-        printf("[guia] fonte %d nao abriu; tentando %d\n", canalFonteIdx, prox);
+        printf("[guia] source %d did not open; trying %d\n", canalFonteIdx, prox);
         marco("canal: fonte morta, proxima");
         stream_definir_atual(prox);
         canalFonteIdx = prox; canalFonteDesde = SDL_GetTicks();
@@ -6482,7 +6511,7 @@ void app_atualizar(float dt, Uint32 agora) {
       int atual = stream_atual();
       if (atual >= 0) stream_automatico_excluir(atual);
       if (stream_proxima_vod(atual) >= 0) {
-        printf("[fonte] duracao: descartou %d; tentando proxima (%s)\n",
+        printf("[fonte] duration: descartou %d; trying next (%s)\n",
                atual, pedido == 2 ? "automatico" : "OK");
         player_voltar_a_esperar();
         (void)pedirProximaFonteVOD(atual);
@@ -6501,7 +6530,7 @@ void app_atualizar(float dt, Uint32 agora) {
   // > Escolha da fonte, na linha da espera. A pessoa pediu: e o unico caso em
   // que a explicacao leva a algum lugar.
   if (player_pediu_ajustes_fonte() && player_aberto()) {
-    printf("[fonte] ilha: OK abriu Ajustes > Escolha da fonte\n"); fflush(stdout);
+    printf("[fonte] ilha: OK opened Settings > Choice of the source\n"); fflush(stdout);
     aguardandoFonte = 0;
     limparFonteVOD();
     novaGeracaoFonte();
@@ -6531,7 +6560,7 @@ void app_atualizar(float dt, Uint32 agora) {
       parteZerar();
     }
     folhaParaTocar = 0;
-    printf("fonte escolhida: %s\n", s ? s->rotulo : "?");
+    printf("source chosen: %s\n", s ? s->rotulo : "?");
     // GUARDAR A ESCOLHA, e SO a manual. O que o automatico escolhe nao vira
     // preferencia: quem nunca abriu esta folha continua com a regra da
     // pontuacao para sempre, que e a condicao de nao quebrar o app de quem
@@ -6627,7 +6656,7 @@ void app_atualizar(float dt, Uint32 agora) {
   // OK no canal que ja toca no preview: tela cheia crescendo, SEM carregar.
   if (guia_pediu_restaurar() && player_mini_no_guia_ativo()) {
     player_restaurar();
-    printf("[guia] preview -> tela cheia no mesmo fluxo\n");
+    printf("[guia] preview -> screen full in the same stream\n");
     fflush(stdout);
   }
   // Second OK on the playing channel, Guide/Menu or BLUE: full guide with preview.
@@ -6657,7 +6686,7 @@ void app_atualizar(float dt, Uint32 agora) {
   if (player_pediu_ultimo() && player_aberto() && aguardandoFonte != 2) {
     CatItem it;
     if (ultCanalId[0] && guia_item_do_canal(ultCanalId, ultCanalNome, ultCanalBase, &it)) {
-      printf("[livetv] ultimo canal\n"); fflush(stdout);
+      printf("[livetv] last channel\n"); fflush(stdout);
       tocarCanal(&it);
     }
   }
@@ -7080,7 +7109,7 @@ static void desenharTelas(Uint32 agora) {
   // no log, estado vazio na tela.
   if (!homePronta && home_tem_fileiras()) {
     homePronta = 1;
-    printf("[app] catalogo chegou depois do arranque: home liberada\n");
+    printf("[app] catalog arrived late of the startup: home ready\n");
     fflush(stdout);
   }
 
@@ -7095,7 +7124,7 @@ static void desenharTelas(Uint32 agora) {
     // A ABERTURA com a marca do icone escolhido (apoiadores); com o Original,
     // a tela de sempre, so com o texto.
     logoapp_marca((GfxRect){ (NV_TELA_W - 160.0f) * 0.5f, 260.0f, 160.0f, 160.0f }, 1.0f);
-    t = txt_linha(TXT_TITULO2, "Preparando seu catálogo…", 255, 255, 255, 255);
+    t = txt_linha(TXT_TITULO2, i18n("Preparando seu catálogo…"), 255, 255, 255, 255);
     txt_desenhar(t, (NV_TELA_W - t.w) * 0.5f, 460.0f);
     sb = txt_linha(TXT_BODY,
                    sync_estado() == SYNC_RODANDO

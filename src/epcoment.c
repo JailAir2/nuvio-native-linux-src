@@ -61,7 +61,7 @@ void epcoment_abrir(const char *imdb, int t, int e) {
     if (ep && ep->temporada == t && ep->episodio == e) { notaImdb = ep->notaImdb; notaTmdb=ep->nota; break; }
   }
   if (ajustes_nota_episodio(EX_IMDB) && !notaImdb) {
-    printf("[nuvio] episode IMDb %s S%dE%d: metadata has no per-episode IMDb rating\n", show, t, e);
+    printf("[nuvio] episode IMDb %s S%of%d: metadata has in the per-episode IMDb rating\n", show, t, e);
     fflush(stdout);
   }
   extras_pedir_comentarios_ep(show, temp, episodio);

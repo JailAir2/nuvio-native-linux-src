@@ -214,7 +214,7 @@ static int episodiosEnviar(int indice, const char *imdb, const char *tipo,
       memset(tvdbEps, 0, sizeof tvdbEps);
       temAlvoTrakt = 0; destinosFio &= ~VISTO_TRAKT;
       confirmarSemEnvio |= VISTO_TRAKT;
-      printf("[visto] %s: lista de episodios mudou; lote Trakt nao enviado\n", imdb);
+      printf("[visto] %s: list of episodes changed; lote Trakt not enviado\n", imdb);
       fflush(stdout);
     }
   }

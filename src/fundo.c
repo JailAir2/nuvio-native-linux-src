@@ -164,7 +164,7 @@ static void depoisDoFrost(GLuint t, const float *ac, float a) {
     else conferido[k] = erro <= tol;
   }
   if ((conferir && dev >= 12) || despejar_) {
-    printf("[cor] fundo frost %s: em %.2f,%.2f esperado %d,%d,%d (sem luz %d,%d,%d); tela %d,%d,%d; "
+    printf("[cor] background frost %s: in %.2f,%.2f expected %d,%d,%d (without luz %d,%d,%d); screen %d,%d,%d; "
            "quadro pequeno %d,%d,%d%s\n",
            !t ? "direto" : conferido[k] == 1 ? "conferido" : conferido[k] == 0 ? "CONFERIDO ERRADO (desenho direto)" : "lido",
            u, v, ref[0], ref[1], ref[2], base[0], base[1], base[2], tela[0], tela[1], tela[2], pq[0], pq[1], pq[2],
@@ -217,7 +217,7 @@ static void pintarBorrada(void *ctx) {
 static void avisoBorrada(int *visto, const char *msg) {
   if (*visto) return;
   *visto = 1;
-  printf("[cor] fundo borrada: %s\n", msg);
+  printf("[cor] background borrada: %s\n", msg);
   fflush(stdout);
 }
 // Depois do quad da Borrada (t = o quadro pequeno, 0 no desenho direto).
@@ -257,7 +257,7 @@ static void depoisDaBorrada(GLuint t, const Borrada *b, float a) {
   // A copia (96x54) e o assado (320x180) sao lidos no texel mais perto: perto
   // de uma borda da arte desfocada eles diferem alguns niveis pelo bilinear.
   if (conferir) conferido[k] = erroTela <= 6 && erroAssado <= 72;   // 72: o assado e a MEDIA de 25 copias deslocadas (pintarBorrada), nao a copia
-  printf("[cor] fundo borrada %s: tela %d,%d,%d esperado %.0f,%.0f,%.0f (erro %d); quadro pequeno %d,%d,%d, "
+  printf("[cor] background borrada %s: screen %d,%d,%d expected %.0f,%.0f,%.0f (error %d); frame small %d,%d,%d, "
          "copia desfocada %d,%d,%d (erro %d); desvio do fundo liso %d%s\n",
          !t ? "direto" : conferido[k] == 1 ? "conferido" : conferido[k] == 0 ? "CONFERIDO ERRADO (desenho direto)" : "lido",
          tela[iPior][0], tela[iPior][1], tela[iPior][2], ref[iPior][0], ref[iPior][1], ref[iPior][2], erroTela,

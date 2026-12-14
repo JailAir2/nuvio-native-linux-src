@@ -321,14 +321,14 @@ void trocaarte_abrir(const CatItem *it) {
   { TaCand *c = &cand[0][nCand[0]++];
     snprintf(c->url, sizeof c->url, "%s", "");
     snprintf(c->mostra, sizeof c->mostra, "%s", u ? u : "");
-    snprintf(c->rotulo, sizeof c->rotulo, "%s", "Automático"); }
+    snprintf(c->rotulo, sizeof c->rotulo, "%s", i18n("Automático")); }
   { const char *l = item.logo[0] ? artehero_url_logo(item.logo) : NULL;
     // Sem logo nenhum o Automatico continua existindo: a miniatura mostra o
     // nome escrito, que e o que a pagina desenha.
     TaCand *c = &cand[1][nCand[1]++];
     snprintf(c->url, sizeof c->url, "%s", "");
     snprintf(c->mostra, sizeof c->mostra, "%s", l ? l : "");
-    snprintf(c->rotulo, sizeof c->rotulo, "%s", "Automático"); }
+    snprintf(c->rotulo, sizeof c->rotulo, "%s", i18n("Automático")); }
   artehero_escolha_suspender(0);
   // A ESCOLHA VIGENTE LOGO DEPOIS DO AUTOMATICO: ela pode ter vindo de uma
   // lista do TMDB que hoje nao responde, e reabrir a tela para conferir tem
@@ -379,7 +379,7 @@ void trocaarte_abrir(const CatItem *it) {
     } else free(q);
   }
   pthread_mutex_unlock(&trava);
-  printf("[arte] trocar arte de %s: %d fundo(s), %d logo(s) antes do TMDB\n",
+  printf("[arte] trocar art of %s: %d background(s), %d logo(s) before of the TMDB\n",
          chave, nCand[0], nCand[1]);
   fflush(stdout);
 }
@@ -448,7 +448,7 @@ static void filtroProximo(int a) {
 #endif
   previa[0] = 0;
   focoDesde = SDL_GetTicks();
-  printf("[arte] trocar arte: filtro de idioma %s\n", filtro[0] ? filtro : "todos");
+  printf("[arte] trocar art: filtro of language %s\n", filtro[0] ? filtro : "todos");
   fflush(stdout);
 }
 
@@ -520,7 +520,7 @@ static void escolher(void) {
   int m = aba == 0 ? arteesc_definir_fundo(chave, c->url)
                    : arteesc_definir_logo(chave, c->url);
   { char lb[160];
-    printf("[arte] %s de %s: %s\n", aba == 0 ? "fundo" : "logo", chave,
+    printf("[arte] %s of %s: %s\n", aba == 0 ? "fundo" : "logo", chave,
            c->url[0] ? rede_url_log(c->url, lb, sizeof lb) : "automatico"); }
   fflush(stdout);
   if (m) mudou = 1;

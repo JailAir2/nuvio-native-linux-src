@@ -602,7 +602,7 @@ int stalker_canais_cb_sessao(StalkerCb cb, void *u, uint64_t sessao) {
   }
   // CONTAGEM, e so contagem. Portal, MAC e token nao entram em log: registro.c
   // le o stdout do app e o desenha NA TELA (ver a nota no topo do header).
-  printf("[stalker] portal ok, %d canal(is) em %d categoria(s)\n", n, nGen);
+  printf("[stalker] portal ok, %d channel(is) in %d categoria(s)\n", n, nGen);
   free(gen);
   return nv_perfil_sessao_atual(sessao) ? n : 0;
 }

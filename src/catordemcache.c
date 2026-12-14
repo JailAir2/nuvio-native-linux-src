@@ -60,7 +60,7 @@ int catordem_cache_carregar(int perfil, const char *usuario) {
   mudou = catordem_ler(p);
   free(arquivo);
   if (mudou)
-    printf("[catordem] ordem restaurada do cache local (perfil %d)\n", perfil);
+    printf("[catordem] order restaurada of the cache local (profile %d)\n", perfil);
   return mudou;
 }
 
@@ -81,7 +81,7 @@ int catordem_cache_gravar(int perfil, const char *usuario, const char *resposta)
            usuario, perfil, resposta);
   ok = dados_gravar(nome, conteudo);
   free(conteudo);
-  if (ok) printf("[catordem] ordem guardada no cache local (perfil %d)\n", perfil);
+  if (ok) printf("[catordem] order kept in the cache local (profile %d)\n", perfil);
   return ok;
 }
 

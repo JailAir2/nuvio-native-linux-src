@@ -160,6 +160,7 @@
 #include "anim.h"
 #include "layout.h"
 #include "ajustes.h"
+#include "postercomum.h"
 #include "idioma.h"
 #include "noticias.h"
 #include "idiomacod.h"
@@ -916,7 +917,7 @@ static void marcarVistos(const AgItem *it, const AgModal *m) {
       n++;
     }
   if (!n) return;
-  printf("[visto] marcado por agenda-manual pos=0 dur=0 assistido=0s id=%s n=%d\n", it->imdb, n);
+  printf("[visto] marked by agenda-manual after=0 dur=0 watched=0s id=%s n=%d\n", it->imdb, n);
   fflush(stdout);
   vistoep_marcar_lote(it->imdb, pares, n, 1);
   visto_episodios(it->imdb, "series", pares, n, 1, visto_destinos());
@@ -1480,12 +1481,13 @@ static void arteItem(GfxRect r, const AgItem *it, float raioPx, float a) {
       return;
     }
   }
-  if (it->poster[0]) {
+  { const char *po = postercomum_campos(NULL, it->imdb, 0, "series", it->poster, NULL, NULL);
+    if (po[0]) {
     float ch = r.h - 2.0f * P(r.h > P(200) ? 24.0f : 8.0f);
-    GLuint t = tex_obter_larg(it->poster, ch * 2.0f / 3.0f);
-    float asp = tex_aspecto(it->poster);
+    GLuint t = tex_obter_larg(po, ch * 2.0f / 3.0f);
+    float asp = tex_aspecto(po);
     if (t && asp > 0.0f) {
-      GLuint d = gfx_desfocado(t, it->poster);
+      GLuint d = gfx_desfocado(t, po);
       GfxRect cz = { 0, 0, ch * asp, ch };
       if (d) {
         gfx_tex_aspect_atual = asp;
@@ -1498,6 +1500,7 @@ static void arteItem(GfxRect r, const AgItem *it, float raioPx, float a) {
       gfx_tex_aspect_atual = asp;
       gfx_rect(cz, t, GFX_CARD, 0, 0, 0, P(raioPx > 16.0f ? 14.0f : 8.0f) / cz.h, 0, 0, 0, a);
       gfx_tex_aspect_atual = 0.0f;
+    }
     }
   }
 }
@@ -2221,7 +2224,8 @@ static void desenhaModalSerie(const AgItem *it, float a) {
   // O cartaz na MESMA largura da linha (AG_CARTAZ_W): e a mesma textura, sem
   // segunda decodificacao (ver a medida de tex_obter_larg no topo).
   { GfxRect cz = { x, y, AG_CARTAZ_W, AG_CARTAZ_H };
-    GLuint tex = it->poster[0] ? tex_obter_larg(it->poster, AG_CARTAZ_W) : 0;
+    const char *po = postercomum_campos(NULL, it->imdb, 0, "series", it->poster, NULL, NULL);
+    GLuint tex = po[0] ? tex_obter_larg(po, AG_CARTAZ_W) : 0;
     if (tex) {
       gfx_tex_aspect_atual = AG_CARTAZ_W / AG_CARTAZ_H;
       gfx_rect(cz, tex, GFX_CARD, 0, 0, 0, AG_CARTAZ_RAIO, 0, 0, 0, a);
@@ -2932,8 +2936,8 @@ static void desenhaEventoCalendario(GfxRect r, const AgItem *it, int foco) {
   if (foco) gfx_vidro_foco(r, 0.16f, 1.0f, 1.0f);
   const float u = agColunaUnica() ? P(1) : 1.0f;
   cartaz = (GfxRect){ r.x + 9.0f * u, r.y + 7.0f * u, 38.0f * u, r.h - 14.0f * u };
-  if (it->poster[0] && !agColunaUnica()) {
-    GLuint tex = tex_obter_larg(it->poster, 42);
+  if (!agColunaUnica() && postercomum_campos(NULL, it->imdb, 0, "series", it->poster, NULL, NULL)[0]) {
+    GLuint tex = tex_obter_larg(postercomum_campos(NULL, it->imdb, 0, "series", it->poster, NULL, NULL), 42);
     if (tex) {
       gfx_tex_aspect_atual = cartaz.w / cartaz.h;
       gfx_rect(cartaz, tex, GFX_CARD, 0, 0, 0, 12.0f / cartaz.h, 0, 0, 0, 1.0f);
@@ -2943,8 +2947,9 @@ static void desenhaEventoCalendario(GfxRect r, const AgItem *it, int foco) {
   if (agColunaUnica()) {
     cartaz = (GfxRect){r.x + P(agTelefonePx(14)), r.y + P(agTelefonePx(14)),
                        P(agTelefonePx(76)), r.h - P(agTelefonePx(28))};
-    if (it->poster[0]) {
-      GLuint tex = tex_obter_larg(it->poster, cartaz.w);
+    const char *po = postercomum_campos(NULL, it->imdb, 0, "series", it->poster, NULL, NULL);
+    if (po[0]) {
+      GLuint tex = tex_obter_larg(po, cartaz.w);
       if (tex) {
         gfx_tex_aspect_atual = cartaz.w / cartaz.h;
         gfx_rect(cartaz, tex, GFX_CARD, 0, 0, 0, P(12) / cartaz.h, 0, 0, 0, 1);

@@ -1750,7 +1750,7 @@ static void *trabalhar(void *arg) {
     free(novo.s); free(novo.c); }
 
   free(cache.s); free(cache.c);
-  printf("[mapa] %d sementes cruzadas, %d creditos (tmdb language=%s)\n", n, nCred, idiomaTmdb); fflush(stdout);
+  printf("[mapa] %d sementes cruzadas, %d credits (TMDB language=%s)\n", n, nCred, idiomaTmdb); fflush(stdout);
   pthread_mutex_lock(&trava);
   fioVivo = 0;
   pthread_mutex_unlock(&trava);
@@ -2474,7 +2474,7 @@ static void *climaTrabalhar(void *arg) {
     climaFundir();
     pthread_mutex_unlock(&travaClima);
     if (nf > 0 || ns > 0) climaCacheGravar(idioma);
-    printf("[mapa] clima %d: %d filmes, %d series do /discover\n", id, nf > 0 ? nf : 0, ns > 0 ? ns : 0);
+    printf("[mapa] clima %d: %d movies, %d series of the /discover\n", id, nf > 0 ? nf : 0, ns > 0 ? ns : 0);
     fflush(stdout);
   }
   return NULL;

@@ -745,7 +745,7 @@ int epg_paises_definir(const char *codigos) {
   }
   snprintf(paisesAtivos, sizeof paisesAtivos, "%s", ativos);
   pthread_mutex_unlock(&trava);
-  if (mudou) { printf("[epg] paises da grade: %s (%d arquivo(s))\n", ativos, n); fflush(stdout); }
+  if (mudou) { printf("[epg] paises of the grid: %s (%d file(s))\n", ativos, n); fflush(stdout); }
   return n;
 }
 
@@ -829,7 +829,7 @@ static char *obterGz(const char *arq, long *n) {
   if (!cargaAtual()) return NULL;
   gz = rede_baixar_bin_medido_controle(url, 60, NULL, &ctl, n, NULL);
   if (!gz) {
-    printf("[epg] %s: sem resposta, tentando cache\n", nXml); fflush(stdout);
+    printf("[epg] %s: no answer, trying cache\n", nXml); fflush(stdout);
     return lerBin(nGz, n);
   }
   if (*n > 2 && (unsigned char)gz[0] == 0x1f && (unsigned char)gz[1] == 0x8b) gravarBin(nGz, nTs, gz, *n);
@@ -1083,7 +1083,7 @@ static void carregarExtra(const EpgExtraInt *e, int fonte, EpgFonteInfo *info) {
   if (r >= 0) {
     info->ok = 1; info->deCache = 1; info->programas = r; info->idadeS = idade;
     info->canais = W.nCanais - c0;
-    printf("[epg] grade %s: %d programas do cache (%ld min)\n", e->chave[0] ? e->chave : "url",
+    printf("[epg] grid %s: %d programs of the cache (%ld min)\n", e->chave[0] ? e->chave : "url",
            r, idade / 60);
     fflush(stdout);
     return;
@@ -1098,12 +1098,12 @@ static void carregarExtra(const EpgExtraInt *e, int fonte, EpgFonteInfo *info) {
   info->bytes = bytes;
   info->descartados = W.descartados - desc0;
   // NUNCA a URL: so a chave da fonte, o tamanho e o resultado.
-  printf("[epg] grade %s: %s, %lld KB lidos (%s), %d canais, %d programas, %d fora da janela, "
+  printf("[epg] grid %s: %s, %lld KB lidos (%s), %d channels, %d programs, %d outside of the window, "
          "%d descartados, %d elementos grandes, %lu ms\n",
          e->chave[0] ? e->chave : "url", r ? "ok" : "falhou", bytes / 1024, x.gz ? "gzip" : "xml",
          pr.canais, pr.programas, pr.foraJanela, info->descartados, x.nPulados,
          (unsigned long)(agoraMs() - t0));
-  if (!r && st) printf("[epg] grade %s: HTTP %d\n", e->chave[0] ? e->chave : "url", st);
+  if (!r && st) printf("[epg] grid %s: HTTP %d\n", e->chave[0] ? e->chave : "url", st);
   fflush(stdout);
   xmltv_fim(&x);
   if (cargaAtual() && r && (pr.programas > 0 || pr.canais > 0)) {
@@ -1124,7 +1124,7 @@ static void carregarExtra(const EpgExtraInt *e, int fonte, EpgFonteInfo *info) {
   if (r >= 0) {
     info->ok = 1; info->deCache = 1; info->programas = r; info->idadeS = idade;
     info->canais = W.nCanais - c0;
-    printf("[epg] grade %s: rede falhou, fica a do cache (%ld h)\n", e->chave[0] ? e->chave : "url",
+    printf("[epg] grid %s: network failed, stays the of the cache (%ld h)\n", e->chave[0] ? e->chave : "url",
            idade / 3600);
     fflush(stdout);
   }
@@ -1183,7 +1183,7 @@ static void *fioEpg(void *u) {
       pr.g = &W; pr.fonte = 0; pr.agora = time(NULL);
       if (processarBuf(&pr, gz, n)) ok = 1;
       nomesFonte(arq[i], NULL, 0, nXml, NULL, NULL, sizeof nXml);
-      printf("[epg] %s: %d programas\n", nXml, pr.programas);
+      printf("[epg] %s: %d programs\n", nXml, pr.programas);
       fflush(stdout);
       free(gz);
     }
@@ -1205,7 +1205,7 @@ static void *fioEpg(void *u) {
   pthread_mutex_unlock(&trava);
   for (i = 0; i < nx; i++) extraSoltar(&copia[i]);
   if (W.descartados) {
-    printf("[epg] %d programas descartados: teto de memoria da grade (%d programas, %ld KB de titulo)\n",
+    printf("[epg] %d programs descartados: ceiling of memory of the grid (%d programs, %ld KB of title)\n",
            W.descartados, EPG_EVS_MAX, (long)(EPG_ARENA_MAX >> 10));
     fflush(stdout);
   }
@@ -1268,7 +1268,7 @@ void epg_passo(void) {
     pthread_mutex_unlock(&trava);
     { time_t ji = 0, jf = 0, ag = time(NULL);
       epg_janela_total(&ji, &jf);
-      printf("[epg] grade publicada: %d canais, %d programas, %ld B de titulo; "
+      printf("[epg] grid publicada: %d channels, %d programs, %ld B of title; "
              "cobre de %+.1f d a %+.1f d\n",
              P.nCanais, P.nEvs, P.arenaN,
              jf ? (double)(ji - ag) / 86400.0 : 0.0,

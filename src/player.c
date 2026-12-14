@@ -56,6 +56,10 @@
 #include "logotitulo.h"
 #include "extplayer.h"
 #include "corviva.h"
+#include "p2pmotor.h"
+#ifdef NV_LINUX_DESKTOP
+#include "nvjanela.h"
+#endif
 
 // A CASCA DO TIZEN PRECISA SABER SE O PLAYER ESTA NA TELA. tools/tizen-shell.html
 // traduz as teclas de midia do controle Samsung (play/pause, stop, avancar,
@@ -234,7 +238,8 @@ extern int trakt_scrobble_alvo(int, const TraktScrobbleAlvo *, double, double,
 // IDs estaveis: a ordem visual e de navegacao vem de transporteAcoes.
 // Na serie, Anterior/Proximo ficam ao lado do Play; o restante conserva a ordem.
 enum { PLR_PLAY, PLR_CC, PLR_AUDIO, PLR_ASPECTO,
-       PLR_FONTES, PLR_EPISODIOS, PLR_PROXIMO, PLR_REINICIAR, PLR_NESTE, PLR_NBTNS };
+       PLR_FONTES, PLR_EPISODIOS, PLR_PROXIMO, PLR_REINICIAR, PLR_NESTE,
+       PLR_INFO, PLR_TELACHEIA, PLR_NBTNS };
 
 // Avanco em curso: enquanto vale, posSeg e do DONO e nao do pipeline.
 static int    scrubbing, scrubPassos, scrubTocava, scrubDir, scrubToque;
@@ -570,14 +575,14 @@ static int idxAtual(void) {
     if (i < 0 && (aberto || mini) && !canalSessao && cat_n() > 0) {
       i = cat_acrescentar(&itemFixo);
       if (i >= 0) {
-        printf("[player] %s saiu do catalogo com o player aberto: copia da abertura de volta em %d\n",
+        printf("[player] %s left the catalog with the player open: opening copy back in %d\n",
                itemFixo.imdb, i);
         fflush(stdout);
       }
     }
     if (i >= 0) {
       if (idxVivo >= 0 && i != idxVivo) {
-        printf("[player] catalogo remontou: %s saiu de %d para %d\n", itemFixo.imdb, idxVivo, i);
+        printf("[player] catalog remontou: %s moved from %d to %d\n", itemFixo.imdb, idxVivo, i);
         fflush(stdout);
       }
       idxVivo = i;
@@ -1011,7 +1016,7 @@ static void erroCausaDoPlayer(void) {
     return;
   }
   if (causa == FS_CAUSA_NENHUMA) return;
-  printf("[fonte] causa do erro: %d http=%d\n", causa, http);
+  printf("[fonte] causa of the error: %d http=%d\n", causa, http);
   fflush(stdout);
   if (causa == FS_CAUSA_HTTP) {
     if (http) snprintf(erroTitulo, sizeof erroTitulo, i18n("O servidor da fonte recusou o link (HTTP %d)."), http);
@@ -1030,7 +1035,7 @@ void player_erro_fonte(void) {
   // O fluxo DTS/TrueHD convertido nao fica tocando atras do cartao de erro (e da
   // tela inicial depois dele). So convertendo: o resto segue como antes.
   if (comVideo && video_tpk_convertendo()) {
-    printf("[dts-tpk] erro de fonte na tela: o fluxo convertido para\n");
+    printf("[dts-tpk] source error in the screen: the stream converted to\n");
     fflush(stdout);
     video_parar();
   }
@@ -1313,17 +1318,28 @@ static int    avisouAudio;
 static char   dirPrefs[512];
 static int    prefsLidas;
 
-// Rotulos em portugues. Os do web sao "Fit (Original)", "Crop", "Stretch",
-// "Slight/Cinema/Ultra Zoom", "Fit Height", "Fit Width" — o resto do app fala
-// portugues, entao traduzir aqui e o que mantem a tela coerente.
+#ifdef NV_LINUX_DESKTOP
+// v2.24: no backend mpv o botao de proporcao oferece CINCO modos (pedido do
+// autor): Original, Fit, 16:9, 4:3 e Fill (esticar). O mpv aplica na hora e o
+// mesmo modo vale para o proximo arquivo.
+static const char *ASP_LINUX_ROTULO[NV_ASP_N] = {
+  "Original", "Fit", "16:9", "4:3", "Fill"
+};
+#else
 static const char *ASP_ROTULO[PLR_ASP_N] = {
   "Original", "Recortar", "Esticar", "Zoom leve",
   "Zoom cinema", "Zoom ultra", "Ajustar altura", "Ajustar largura"
 };
+#endif
 
 const char *player_aspecto_rotulo(int modo) {
+#ifdef NV_LINUX_DESKTOP
+  if (modo < 0 || modo >= NV_ASP_N) modo = NV_ASP_ORIGINAL;
+  return ASP_LINUX_ROTULO[modo];
+#else
   if (modo < 0 || modo >= PLR_ASP_N) modo = PLR_ASP_ORIGINAL;
   return ASP_ROTULO[modo];
+#endif
 }
 int player_aspecto(void) { return aspecto; }
 
@@ -1539,6 +1555,12 @@ static Uint32  janEm;
 static PlrRect janDe, janPara, janAgora;
 
 static PlrRect aspectoRect(int modo) {
+#ifdef NV_LINUX_DESKTOP
+  // O mpv desenha a imagem: o furo ocupa a tela inteira e quem escolhe o
+  // enquadramento e video_aspecto_mpv (propriedades do mpv).
+  (void)modo;
+  return (PlrRect){ 0.0f, 0.0f, NV_TELA_W, NV_TELA_H };
+#else
   const float tela = NV_TELA_W / NV_TELA_H;
   float q = aspectoQuadro();
   float bw, bh, sx = 1.0f, sy = 1.0f;
@@ -1580,6 +1602,7 @@ static PlrRect aspectoRect(int modo) {
   r.x = (NV_TELA_W - r.w) * 0.5f;
   r.y = (NV_TELA_H - r.h) * 0.5f;
   return r;
+#endif
 }
 
 // O retangulo VISIVEL do modo: o retangulo virtual cortado pela tela. E ele que
@@ -1697,6 +1720,11 @@ static void aplicarAspecto(void) {
   int sx, sy, sw, sh;
   if (!comVideo) return;
   if (janAtiva) return;
+#ifdef NV_LINUX_DESKTOP
+  // Backend mpv: o enquadramento e dele, aplicado na hora.
+  if (aspecto < 0 || aspecto >= NV_ASP_N) aspecto = NV_ASP_ORIGINAL;
+  video_aspecto_mpv(aspecto);
+#endif
 
   // No PiP todo recalculo cai na miniatura — o videoInfo da fonte nova num
   // zap, por exemplo, chega DEPOIS do video_janela do canto e sem esta
@@ -1761,7 +1789,7 @@ static void aplicarAspecto(void) {
   // sem URL nem ficha, so modo + destino + recorte — a troca que nao chega
   // ao plano fica visivel no registro da TV.
   { PlrRect o = destinoComRecuo(d);
-    printf("[aspecto] modo=%d rect=%d,%d %dx%d crop=%d,%d %dx%d\n",
+    printf("[aspecto] mode=%d rect=%d,%d %dx%d crop=%d,%d %dx%d\n",
            aspecto, (int)(o.x + 0.5f), (int)(o.y + 0.5f),
            (int)(o.w + 0.5f), (int)(o.h + 0.5f), sx, sy, sw, sh);
     fflush(stdout);
@@ -1825,9 +1853,44 @@ void player_toast_ex(const char *texto, unsigned ms, const char *icone, int amba
 }
 void player_toast(const char *texto, unsigned ms) { player_toast_ex(texto, ms, NULL, 0); }
 
+// v2.25: VOLUME NO L1/R1. Um passo de 5% por aperto, e segurar repete: 400 ms
+// de espera e depois um passo a cada 120 ms (rapido sem pular). O aviso e a
+// mesma pilula do aspecto — painel de vidro, icone e numero —, so que ela se
+// apaga sozinha 1,2 s depois do ultimo aperto. Nada pausa, nada muda de foco:
+// o volume nao e um botao da fileira.
+#define PLR_VOL_ATRASO_MS 400u
+#define PLR_VOL_REPETE_MS  120u
+#define PLR_VOL_AVISO_MS  1200u
+static SDL_Keycode volTecla;     // tecla do volume segurada (0 = nenhuma)
+static Uint32 volProx;           // quando o proximo passo automatico cai
+
+void player_volume_aviso(int v) {
+  char b[64];
+  durFonteAcaoAte = 0;
+  snprintf(b, sizeof b, "%s %d", i18n("Volume"), v);
+  snprintf(toastTexto, sizeof toastTexto, "%s", b);
+  snprintf(toastIcone, sizeof toastIcone, "%s", v > 0 ? "aj_volume-2" : "aj_volume-x");
+  toastCor = 0;
+  toastAte = SDL_GetTicks() + PLR_VOL_AVISO_MS;
+}
+
+// Aplica o passo no mpv na hora (cacheboost_backend_ganho chama video_volume) e
+// mostra o aviso. No 0 e no 100 o valor nao muda, mas o numero aparece: quem
+// segurou ja esta no fim da faixa e ve isso.
+static void volumePasso(int dir) {
+  int v = cacheboost_volume_player_passo(dir);
+  cacheboost_backend_ganho(v);
+  player_volume_aviso(v);
+}
+
 void player_aspecto_ciclar(void) {
   durFonteAcaoAte = 0;
   int m = aspecto, i;
+#ifdef NV_LINUX_DESKTOP
+  // v2.24: o ciclo do backend mpv (cinco modos, todos disponiveis aqui).
+  if (m < 0 || m >= NV_ASP_N) m = NV_ASP_ORIGINAL;
+  player_aspecto_definir((m + 1) % NV_ASP_N);
+#else
   // No maximo uma volta: se nada mais estiver disponivel, fica onde esta em vez
   // de girar para sempre.
   for (i = 0; i < PLR_ASP_N; i++) {
@@ -1835,6 +1898,7 @@ void player_aspecto_ciclar(void) {
     if (modoDisponivel(m)) break;
   }
   player_aspecto_definir(m);
+#endif
   toastTexto[0] = 0;
   toastAte = SDL_GetTicks() + PLR_TOAST_MS;
 }
@@ -2623,7 +2687,7 @@ static void fecharSessao(int manter, int trocaFonte) {
   // duracao dele nem e comparavel.
   if (!jaRetido && comVideo && video_pronto() && duracaoSeg > 1.0f && duracaoSeg < 120.0f &&
       !ehCanal()) {
-    printf("[player] fluxo de %.0f s: curto demais para ser o titulo, "
+    printf("[player] stream of %.0f s: too short to be the title, "
            "progresso NAO gravado (clipe de erro do provedor?)\n", duracaoSeg);
     fflush(stdout);
   }
@@ -2646,7 +2710,7 @@ static void fecharSessao(int manter, int trocaFonte) {
   int duracaoErrada = !jaRetido && comVideo && video_pronto() && duracaoSeg >= 120.0f &&
                       !ehCanal() && !partesAtiva() && player_duracao_suspeita((double)duracaoSeg, catDur);
   if (duracaoErrada) {
-    printf("[player] duracao %.0fs contra %.0fs no catalogo: trailer ou fonte "
+    printf("[player] duration %.0fs contra %.0fs in the catalog: trailer or source "
            "que nao e este titulo — progresso e visto NAO gravados\n",
            (double)duracaoSeg, catDur);
     fflush(stdout);
@@ -2744,12 +2808,12 @@ static void fecharSessao(int manter, int trocaFonte) {
       home_registrar_retorno(ia, pos, durG);
       ilhacart_player_saiu(ia, pos, durG, epT, epE);
     } else {
-      printf("[player] progresso local ignorado: sem copia do tipo %s para %s\n",
+      printf("[player] local progress ignored: in the copy of type %s to %s\n",
              ci ? ci->tipo : "", ci ? ci->imdb : "");
       fflush(stdout);
     }
     if (assistiu) {
-      printf("[visto] marcado por player pos=%.3f dur=%.3f assistido=%.3fs id=%s T%dE%d\n",
+      printf("[visto] marked by player after=%.3f dur=%.3f watched=%.3fs id=%s T%of%d\n",
              (double)pos, durG, assistidoSeg, ci ? ci->imdb : "", epT, epE);
       fflush(stdout);
     }
@@ -2822,7 +2886,7 @@ static void fecharSessao(int manter, int trocaFonte) {
   }
   if (!jaRetido) wsParou(!duracaoErrada && prova && assistiu, !duracaoErrada);
   if (!jaRetido && comVideo && !ehCanal() && (!prova || !assistiu)) {
-    printf("[visto] encerramento player pos=%.3f dur=%.3f assistido=%.3fs fonte=%d prova=%d id=%s T%dE%d\n",
+    printf("[visto] encerramento player after=%.3f dur=%.3f watched=%.3fs source=%d proof=%d id=%s T%of%d\n",
            (double)posSeg, (double)duracaoSeg, assistidoSeg, fontePrincipal(), prova,
            temFixo ? itemFixo.imdb : "", epT, epE);
     fflush(stdout);
@@ -2862,7 +2926,7 @@ static void fecharSessao(int manter, int trocaFonte) {
     mkvass_parar();
     mkvass_video_aberto(0);
     if (!manter) { legenda_desligar(); memlog_devolver(); }
-    printf("[player] saida: video %s %u ms, resto %u ms\n", manter ? "retido" : "parar",
+    printf("[player] exit: video %s %u ms, rest %u ms\n", manter ? "retido" : "parar",
            (unsigned)(tv - t0), (unsigned)(SDL_GetTicks() - tv));
     fflush(stdout); }
   if (!manter) comVideo = 0;
@@ -2947,7 +3011,7 @@ static void gravarProgressoParcial(int conta, const char *porque) {
   if (parcialPos >= 0.0 && fabs(posSeg - parcialPos) < (conta ? 0.5 : PLR_PARCIAL_LIMIAR_S)) return;
   ia = cat_indice_por_imdb_tipo(ci->imdb, ci->tipo);
   if (ia < 0) {
-    printf("[player] progresso parcial ignorado: sem copia do tipo %s para %s\n", ci->tipo, ci->imdb);
+    printf("[player] partial progress ignored: in the copy of type %s to %s\n", ci->tipo, ci->imdb);
     fflush(stdout); return;
   }
   base = baseDur > 0.0 ? basePos : duracaoSeg * basePct / 100.0;
@@ -2972,7 +3036,7 @@ static void gravarProgressoParcial(int conta, const char *porque) {
     parcialConta = 0;
   }
   parcialPos = posSeg;
-  printf("[visto] ponto gravado (%s) pos=%.1f dur=%.1f (%.0f%%)\n", porque, (double)posSeg,
+  printf("[visto] ponto written (%s) after=%.1f dur=%.1f (%.0f%%)\n", porque, (double)posSeg,
          (double)duracaoSeg, 100.0 * posSeg / duracaoSeg);
   fflush(stdout);
 }
@@ -2987,9 +3051,9 @@ int player_suspender(void) {
   retidoVoo = reterSoVoo();
   fecharSessao(1, 0);
   if (retidoVoo)
-    printf("[player] sessao pausada so ate o voo pousar (teto %u ms), depois solta\n", PLR_RETIDO_VOO_MS);
+    printf("[player] session pausada only until the voo pousar (ceiling %u ms), after solta\n", PLR_RETIDO_VOO_MS);
   else
-    printf("[player] sessao pausada pronta para retomar (teto %u ms; 0 = sem limite)\n", ajustes_manter_video_ms());
+    printf("[player] paused session ready to resume (ceiling %u ms; 0 = in the limit)\n", ajustes_manter_video_ms());
   return 1;
 }
 
@@ -3029,7 +3093,7 @@ void player_validar_retido(Uint32 agora) {
   else if (!video_pausa_confirmada()) por = "pausa perdida";
   else if (video_falhou() || video_terminou() || video_conflito_recurso() || video_reconectando()) por = "backend";
   if (!por) return;
-  printf("[player] sessao retida solta: %s (%u ms)\n", por, (unsigned)(SDL_GetTicks() - retidoDesde));
+  printf("[player] session retida solta: %s (%u ms)\n", por, (unsigned)(SDL_GetTicks() - retidoDesde));
   fflush(stdout);
   player_descartar_retido();
 }
@@ -3054,7 +3118,7 @@ int player_retomar_retido(const char *imdb, int t, int e) {
   if (retomarMkv) mkvass_retomar();
   retomarMkv = 0;
   video_pausar(0);
-  printf("[player] retomada pronta: %u ms, sem load nem seek\n", (unsigned)(SDL_GetTicks() - agora));
+  printf("[player] resume ready: %u ms, without load nem seek\n", (unsigned)(SDL_GetTicks() - agora));
   return 1;
 }
 
@@ -3333,6 +3397,9 @@ int player_recarregar_fonte(unsigned contexto) {
 
 // NESTE EPISODIO: painel da ilha com o elenco convidado (TMDB), sem sincronia.
 static int nesteAberto, nesteT, nesteE;
+// v2.23 (fix 5C): o painel de informacoes do player.
+static int infoAberto;
+static Uint32 infoLidoEm;
 static char nesteImdb[16];
 static void corpoNeste(GfxRect r, float a, void *u) {
   NesteElenco el;
@@ -3366,6 +3433,12 @@ static int transporteAcoes(PlrAcao a[PLR_NBTNS]) {
   a[n++] = (PlrAcao){PLR_FONTES, 1};
   if (temUltimoBotao()) a[n++] = (PlrAcao){PLR_EPISODIOS, 1};
   if (serie) a[n++] = (PlrAcao){PLR_NESTE, 1};
+  a[n++] = (PlrAcao){PLR_INFO, 1};
+#ifdef NV_LINUX_DESKTOP
+  // v2.23 (fix 5B): o botao de tela cheia na fileira, com o mesmo icone da
+  // linha "Tela cheia" da barra lateral. O X, o F11 e a barra lateral seguem.
+  a[n++] = (PlrAcao){PLR_TELACHEIA, 1};
+#endif
   return n;
 }
 static int transporteHabilitado(int id) {
@@ -3564,7 +3637,7 @@ static void durFonteTentar(int a, int b) {
     // MANTER: o pulo do automatico nao acontece, e este titulo nao pula mais.
     durFonteSkipEm = 0; durFonteManter = 0; durFonteAcaoAte = 0;
     duracaook_guardar(sessao_usuario(), perfis_ativo(), durFonteTitulo());
-    printf("[fonte] duration: kept this source (OK); this title no longer skips sources of another length\n");
+    printf("[fonte] duration: kept this source (OK); this title in the longer skips sources of another length\n");
     fflush(stdout);
     player_toast_ex(i18n("Fonte mantida neste título"), 3000, "aj_check", 0);
     return;
@@ -3579,7 +3652,7 @@ static void durFonteContagem(Uint32 agora) {
   durFonteAcaoAte = 0;
   if (!aberto || saindo) return;
   pedProximaFonte = 2;
-  printf("[fonte] duracao: pulando para a proxima uma vez no inicio\n");
+  printf("[fonte] duration: skipping to the next once at the start\n");
   fflush(stdout);
 }
 static void durFonteAtualizar(double real, Uint32 agora) {
@@ -3603,7 +3676,7 @@ static void durFonteAtualizar(double real, Uint32 agora) {
   durFonteAvisada = 1;
   durFonteCurta = real < esperada * .5;
   if (duracaook_tem(sessao_usuario(), perfis_ativo(), durFonteTitulo())) {
-    printf("[fonte] duracao incompatível: real=%.0fs esperada=%.0fs; kept: this title keeps sources of another length (OK earlier)\n",
+    printf("[fonte] duration mismatch: real=%.0fs expected=%.0fs; kept: this title keeps sources of another length (OK earlier)\n",
            real, esperada);
     fflush(stdout);
     return;
@@ -3629,7 +3702,7 @@ static void durFonteAtualizar(double real, Uint32 agora) {
   snprintf(aviso, sizeof aviso, i18n("Esta fonte parece ser outra obra (%s vs %s)"), r, e);
   player_toast_ex(aviso, 12000, "aj_triangle-alert", 1);
   durFonteAcaoAte = toastAte = agora + 12000;
-  printf("[fonte] duracao incompatível: real=%.0fs esperada=%.0fs automatico=%d\n",
+  printf("[fonte] duration mismatch: real=%.0fs expected=%.0fs automatic=%d\n",
          real, esperada, tentativaN > 0);
   if (tentativaN > 0 && !durFontePulou && agora - loadEm <= 10000u) {
     // O automatico ainda pula, mas so depois da contagem: o aviso mostra
@@ -3659,7 +3732,7 @@ int player_janela_proximo(double antecedencia) {
   if (comVideo && !duracaoReal) return 0;
   if (!durPassouAvisado && duracaoReal && posSeg > duracaoSeg + 5.0f) {
     durPassouAvisado = 1;
-    printf("[posplay] duracao informada errada: posicao %.0fs ja passou dos %.0fs\n",
+    printf("[posplay] duration informada errada: position %.0fs already passed of the %.0fs\n",
            (double)posSeg, (double)duracaoSeg);
     fflush(stdout);
   }
@@ -3671,7 +3744,7 @@ int player_janela_proximo(double antecedencia) {
   // proximo = fim da serie, ou a temporada seguinte ainda nao esta no addon.
   if(!p&&epT>0&&duracaoSeg>1&&duracaoSeg-posSeg<=INTRO_CRED_MIN_S&&!semProxAvisado){
     semProxAvisado=1;
-    printf("[posplay] sem proximo episodio depois de T%dE%d: lista com %d episodios%s\n",
+    printf("[posplay] in the next episode after of T%of%d: list with %d episodes%s\n",
            epT,epE,cat_n_episodios(idxAtual()),desc_episodios_carregando(idxAtual())?" (ainda carregando)":"");
     fflush(stdout);
   }
@@ -3694,7 +3767,7 @@ int player_janela_proximo(double antecedencia) {
     // duracao errada.
     if (!credAvisado || credAvisadoEm != cred || credAvisadoDur != (double)duracaoSeg) {
       credAvisado = 1; credAvisadoEm = cred; credAvisadoDur = (double)duracaoSeg;
-      printf("[posplay] creditos %s: comecam em %.0fs de %.0fs (sobram %.0fs, janela %.0fs)\n",
+      printf("[posplay] credits %s: start at %.0fs of %.0fs (left %.0fs, window %.0fs)\n",
              aceito ? "aceito" : "RECUSADO", cred, (double)duracaoSeg,
              resta, janela);
       fflush(stdout);
@@ -3718,7 +3791,7 @@ int player_janela_proximo(double antecedencia) {
     if (player_duracao_suspeita(duracaoSeg, cat)) {
       if (!durCurtaAvisado) {
         durCurtaAvisado = 1;
-        printf("[posplay] duracao suspeita: pipeline diz %.0fs, catalogo diz %.0fs; sem marcador o cartao nao sobe\n",
+        printf("[posplay] suspicious duration: pipeline says %.0fs, catalog says %.0fs; without the marker the card stays down\n",
                (double)duracaoSeg, cat);
         fflush(stdout);
       }
@@ -3727,7 +3800,7 @@ int player_janela_proximo(double antecedencia) {
   if (player_regra_proximo(posAntecipada, duracaoSeg, 0.0)) {
     if (!credFimAvisado && antecedencia <= 0.0) {
       credFimAvisado = 1;
-      printf("[posplay] estimativa sem marcador (%.0f s antes do fim): pos %.0fs de %.0fs\n",
+      printf("[posplay] estimate without marker (%.0f s before the end): after %.0fs of %.0fs\n",
              intro_fim_estimado(duracaoSeg), (double)posSeg, (double)duracaoSeg);
       fflush(stdout);
     }
@@ -4085,7 +4158,7 @@ static void vooPasso(Uint32 agora) {
   if (video_busca_em_voo()) {
     vooLivreEm = 0;
     if (vooDecorrido(agora, vooDesde) > VOO_PRAZO_MS) {
-      printf("[seek] gave up waiting: no confirmation in %u ms, staying at %.1f\n", VOO_PRAZO_MS, video_pos());
+      printf("[seek] gave up waiting: in the confirmation in %u ms, staying at %.1f\n", VOO_PRAZO_MS, video_pos());
       fflush(stdout);
       player_toast_ex("Seek failed", 3500u, "pl_triangle-alert", 1);
       vooAtivo = 0;
@@ -4225,6 +4298,10 @@ static int ativarBotao(int i, int repetiu) {
     case PLR_AUDIO: pedFaixas = 1; break;
     case PLR_FONTES: pedFontes = 1; break;
     case PLR_NESTE: nesteAberto = 1; nesteT = epT; nesteE = epE; break;
+    case PLR_INFO: infoAberto = !infoAberto; infoLidoEm = 0; break;
+#ifdef NV_LINUX_DESKTOP
+    case PLR_TELACHEIA: nv_tela_cheia_alternar(); break;
+#endif
     case PLR_EPISODIOS:
       if (ehCanal()) pedGuia = 1;
       else if (epE > 0) episodios_abrir(idxAtual(), epT, epE);
@@ -4251,6 +4328,8 @@ void player_evento(const SDL_Event *e) {
   if (e->type == SDL_KEYUP && (e->key.keysym.sym == SDLK_RETURN ||
       e->key.keysym.sym == SDLK_KP_ENTER || e->key.keysym.sym == SDLK_SPACE))
     confirmacaoTransporteRetida = 0;
+  // v2.25: soltou L1/R1 (ou a tecla de volume): para a repeticao.
+  if (e->type == SDL_KEYUP && volTecla && e->key.keysym.sym == volTecla) volTecla = 0;
   // O painel de pos-reproducao come a tecla quando esta no ar; ele e a coisa
   // mais recente na tela e o dono esta olhando para ele. O 2 e o BAIXO: ele
   // dispensa o painel E pede a barra de tempo de volta, que e o gesto que o
@@ -4283,6 +4362,29 @@ void player_evento(const SDL_Event *e) {
   // Left/Right - never has it reappear under their hands and take the controls
   // away. Called before any handler returns.
   pausao_activity();
+  // VOLUME NO L1/R1 (v2.25): antes de tudo, para valer tambem com o painel de
+  // informacoes aberto e com a barra escondida. Segurar nao depende do repeat
+  // do SDL: o relogio da propria tecla repete em player_atualizar.
+  if (k == SDLK_LEFTBRACKET || k == SDLK_RIGHTBRACKET ||
+      k == SDLK_VOLUMEUP || k == SDLK_VOLUMEDOWN) {
+    if (!e->key.repeat)
+      volumePasso(k == SDLK_RIGHTBRACKET || k == SDLK_VOLUMEUP ? 1 : -1);
+    volTecla = k;
+    volProx = SDL_GetTicks() + PLR_VOL_ATRASO_MS;
+    return;
+  }
+  // PAINEL DE INFORMACOES (v2.24): fica de pe ate a pessoa fechar — o X, o
+  // Voltar (o mesmo botao do controle que fecha os outros paineis) ou o proprio
+  // botao Informacoes. Nenhuma outra tecla fecha; ele tambem nao deixa a tecla
+  // passar para os botoes que estao atras dele.
+  if (infoAberto) {
+    int voltar = k == SDLK_ESCAPE || k == SDLK_AC_BACK || k == SDLK_BACKSPACE ||
+                 k == SDLK_DELETE;
+    int confirma = k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_SPACE;
+    if (voltar) { infoAberto = 0; return; }
+    if (confirma && botao == PLR_INFO) infoAberto = 0;
+    return;
+  }
   if (nesteAberto) { nesteAberto = 0; return; }
 
   // DIGITAR O NUMERO DO CANAL (M7): 1-9 (e o 0 com digitacao em curso) montam o
@@ -4556,10 +4658,345 @@ static void introTmdbTardio(Uint32 agora) {
             if (ep->episodio == epE - 1) dA = duracaoTexto(ep->duracao);
             else if (ep->episodio == epE + 1) dP = duracaoTexto(ep->duracao);
           }
-        printf("[intro] tmdb %ld chegou depois: pedindo de novo por tmdb_id\n", tm); fflush(stdout);
+        printf("[intro] TMDB %ld arrived late: asking again by TMDB_id\n", tm); fflush(stdout);
         intro_pedir_ids_mapeados(cx->imdb, tm, epE > 0 ? tt : 0, epE > 0 ? te : 0, epT, epE, dA, dP);
       }
     }
+  }
+}
+
+// --- INFORMACOES DO FLUXO (v2.23, fix 5C; v2.24: diagnostico ao vivo) --------
+// Painel do player no material das ilhas, por cima do video. Ele NAO pausa: o
+// video segue tocando atras. Cada valor tem uma fonte real: o motor P2P para
+// pares, velocidades, cache e teto; o mpv para imagem e som. O que ainda nao
+// existe sai como "-" e nunca fica em branco. Releitura de 1 em 1 segundo
+// enquanto o painel esta aberto.
+#define PLR_INFO_CAMPOS 15
+typedef struct {
+  char titulo[160], fonte[120], arquivo[256], tamanho[32];
+  char pares[32], baixando[128], enviando[32], conexao[128];
+  char cache[96], limite[96], resolucao[64], video[96], audio[112];
+  char velFluxo[56], tempo[72];
+} PlrInfoCampos;
+static PlrInfoCampos infoCampos;
+static int infoTemValor;
+
+#include <stdarg.h>
+static void infoTexto(char *dst, size_t n, const char *fmt, ...) {
+  va_list ap;
+  if (!n) return;
+  va_start(ap, fmt);
+  vsnprintf(dst, n, fmt, ap);
+  va_end(ap);
+}
+
+static void infoBytes(char *dst, size_t n, unsigned long long bytes) {
+  if (!bytes) { snprintf(dst, n, "-"); return; }
+  if (bytes >= (100ull << 20)) snprintf(dst, n, "%.0f MiB", (double)bytes / 1048576.0);
+  else snprintf(dst, n, "%.1f MiB", (double)bytes / 1048576.0);
+}
+
+// Velocidade do motor em MiB/s (o que o cache cresce).
+static void infoTaxa(char *dst, size_t n, unsigned long long bps) {
+  if (bps >= 1048576ull) snprintf(dst, n, "%.2f MiB/s", (double)bps / 1048576.0);
+  else if (bps) snprintf(dst, n, "%.0f KiB/s", (double)bps / 1024.0);
+  else snprintf(dst, n, "0 MiB/s");
+}
+
+// Velocidade da conexao em MB/s (decimal, como a tela de diagnostico).
+static void infoMb(char *dst, size_t n, unsigned long long bps) {
+  if (bps) snprintf(dst, n, "%.2f MB/s", (double)bps / 1000000.0);
+  else snprintf(dst, n, "0 MB/s");
+}
+
+static void infoTempo(char *dst, size_t n, double seg) {
+  char b[24];
+  if (!(seg > 0.0)) { snprintf(dst, n, "-"); return; }
+  plrui_tempo(b, sizeof b, seg);
+  snprintf(dst, n, "%s", b);
+}
+
+// Amostras de 1 s do que o motor esta baixando: media e pico dos ultimos 10 s.
+#define INFO_AMOSTRAS 10
+static unsigned long long infoAmostras[INFO_AMOSTRAS];
+static int infoNAmostras, infoProxima;
+static unsigned long long infoPico;
+
+// Le tudo uma vez (1 Hz). Sem o motor, os campos do P2P ficam "-".
+static int infoDireto;   // v2.25: a fonte aberta e um link direto (HTTP)
+
+static void infoLer(Uint32 agora) {
+  const CatItem *c = item();
+  P2pmEstado e;
+  VideoTec tec;
+  uint64_t tam = 0, teto = 0, livre = 0;
+  unsigned long long bps = 0, media = 0;
+  double pos = isfinite(posSeg) ? (double)posSeg : 0.0;
+  double dur = duracaoSeg;
+  int i;
+  memset(&e, 0, sizeof e);
+  memset(&tec, 0, sizeof tec);
+  memset(&infoCampos, 0, sizeof infoCampos);
+  infoTemValor = 1;
+  infoLidoEm = agora;
+  snprintf(infoCampos.titulo, sizeof infoCampos.titulo, "%s",
+           (c && c->titulo[0]) ? c->titulo : "-");
+  { char nome[256] = "";
+    p2pmotor_nome_arquivo(nome, sizeof nome);
+    snprintf(infoCampos.arquivo, sizeof infoCampos.arquivo, "%s", nome[0] ? nome : "-");
+  }
+  { const char *url = video_url_atual();
+    char host[96] = "";
+    if (url && url[0]) {
+      const char *p = strstr(url, "://");
+      size_t i2 = 0;
+      p = p ? p + 3 : url;
+      while (*p && *p != '/' && *p != ':' && i2 + 1 < sizeof host) host[i2++] = *p++;
+      host[i2] = 0;
+    }
+    if (!strcmp(host, "127.0.0.1") || !strcmp(host, "localhost"))
+      snprintf(infoCampos.fonte, sizeof infoCampos.fonte, "P2P (torrent)");
+    else snprintf(infoCampos.fonte, sizeof infoCampos.fonte, "%s",
+                  host[0] ? host : ((c && c->provNome[0]) ? c->provNome : "-"));
+  }
+  p2pmotor_arquivo_atual(&tam, &teto, &livre);
+  infoBytes(infoCampos.tamanho, sizeof infoCampos.tamanho, tam);
+  p2pmotor_estado(&e);
+  infoDireto = 0;
+#ifdef NV_LINUX_DESKTOP
+  video_tec_atual(&tec);   // o bitrate do link entra no "quanto ja veio"
+#endif
+  if (e.ativo) {
+    char agoraTx[24], mediaTx[24], picoTx[24];
+    snprintf(infoCampos.pares, sizeof infoCampos.pares, "%u", e.pares);
+    bps = e.baixando_bps;
+    infoAmostras[infoProxima] = bps;
+    infoProxima = (infoProxima + 1) % INFO_AMOSTRAS;
+    if (infoNAmostras < INFO_AMOSTRAS) infoNAmostras++;
+    { unsigned long long soma = 0;
+      for (i = 0; i < infoNAmostras; i++) soma += infoAmostras[i];
+      media = infoNAmostras ? soma / (unsigned long long)infoNAmostras : 0; }
+    if (bps > infoPico) infoPico = bps;
+    infoTaxa(agoraTx, sizeof agoraTx, bps);
+    infoTaxa(mediaTx, sizeof mediaTx, media);
+    infoTaxa(picoTx, sizeof picoTx, infoPico);
+    snprintf(infoCampos.baixando, sizeof infoCampos.baixando, "%s · %s · %s",
+             agoraTx, mediaTx, picoTx);
+    infoTaxa(infoCampos.enviando, sizeof infoCampos.enviando, e.enviando_bps);
+    infoMb(agoraTx, sizeof agoraTx, bps);
+    infoMb(mediaTx, sizeof mediaTx, media);
+    infoMb(picoTx, sizeof picoTx, infoPico);
+    snprintf(infoCampos.conexao, sizeof infoCampos.conexao, "%s · %s · %s",
+             agoraTx, mediaTx, picoTx);
+    { char us[24];
+      infoBytes(us, sizeof us, e.disco_usado);
+      if (tam > 0 && dur > 0.5 && e.disco_usado > 0)
+        snprintf(infoCampos.cache, sizeof infoCampos.cache, "%s · %.0f s", us,
+                 dur * (double)e.disco_usado / (double)tam);
+      else snprintf(infoCampos.cache, sizeof infoCampos.cache, "%s", us); }
+    { char duro[24];
+      infoBytes(duro, sizeof duro, e.disco_duro);
+      if (e.disco_duro > 0)
+        snprintf(infoCampos.limite, sizeof infoCampos.limite, "%s · %.0f%%", duro,
+                 100.0 * (double)e.disco_usado / (double)e.disco_duro);
+      else snprintf(infoCampos.limite, sizeof infoCampos.limite, "%s", duro); }
+  } else if (!ehCanal() && video_url_atual() && video_url_atual()[0]) {
+    // v2.25: LINK DIRETO (HTTP). O motor P2P nao entra, entao nao ha pares,
+    // nem envio, nem cache de torrent: essas linhas dizem "Nao usado" em vez
+    // de um travessao. O que o app SABE de um link direto ele mostra: a
+    // velocidade que o buffer esta ganhando, quanto ja esta guardado e quantos
+    // segundos de video isso da.
+    double fim = video_buffer_fim();
+    double seg = (fim > pos) ? fim - pos : 0.0;
+    double kbps = (tec.vbitrate > 0 ? (double)tec.vbitrate : (double)tec.abitrate) / 8.0;
+    unsigned long long guardado = (unsigned long long)(seg * kbps);
+    static double ultSeg, ultT;
+    static Uint32 ultMs;
+    double velSeg = 0.0;
+    if (ultMs && (unsigned)(agora - ultMs) >= 200u && agora != ultMs) {
+      velSeg = (seg - ultSeg) / ((double)(agora - ultMs) / 1000.0);
+      if (velSeg < 0.0) velSeg = 0.0;
+      ultSeg = seg; ultMs = agora;
+    } else if (!ultMs) { ultSeg = seg; ultMs = agora; }
+    (void)ultT;
+    bps = (unsigned long long)(velSeg * kbps);
+    snprintf(infoCampos.pares, sizeof infoCampos.pares, "%s", i18n("Não usado"));
+    snprintf(infoCampos.baixando, sizeof infoCampos.baixando, "%s", i18n("Não usado"));
+    snprintf(infoCampos.enviando, sizeof infoCampos.enviando, "%s", i18n("Não usado"));
+    if (bps > 0) { char tx[24]; infoTaxa(tx, sizeof tx, bps);
+      snprintf(infoCampos.conexao, sizeof infoCampos.conexao, "%s", tx); }
+    else snprintf(infoCampos.conexao, sizeof infoCampos.conexao, "%s", i18n("Não usado"));
+    if (seg > 0.0) {
+      char us[24];
+      infoBytes(us, sizeof us, guardado);
+      snprintf(infoCampos.cache, sizeof infoCampos.cache, "%s · %.0f s", us, seg);
+    } else snprintf(infoCampos.cache, sizeof infoCampos.cache, "%s", i18n("Não usado (link direto)"));
+    snprintf(infoCampos.limite, sizeof infoCampos.limite, "%s", i18n("Não usado (link direto)"));
+    infoDireto = 1;
+  } else {
+    snprintf(infoCampos.pares, sizeof infoCampos.pares, "-");
+    snprintf(infoCampos.baixando, sizeof infoCampos.baixando, "-");
+    snprintf(infoCampos.enviando, sizeof infoCampos.enviando, "-");
+    snprintf(infoCampos.conexao, sizeof infoCampos.conexao, "-");
+    snprintf(infoCampos.cache, sizeof infoCampos.cache, "-");
+    snprintf(infoCampos.limite, sizeof infoCampos.limite, "-");
+  }
+#ifdef NV_LINUX_DESKTOP
+  video_tec_atual(&tec);
+#endif
+  if (tec.largura > 0 && tec.altura > 0) {
+    if (tec.fps_x100 > 0)
+      snprintf(infoCampos.resolucao, sizeof infoCampos.resolucao, "%dx%d · %d.%02d fps",
+               tec.largura, tec.altura, tec.fps_x100 / 100, tec.fps_x100 % 100);
+    else snprintf(infoCampos.resolucao, sizeof infoCampos.resolucao, "%dx%d",
+                  tec.largura, tec.altura);
+  } else snprintf(infoCampos.resolucao, sizeof infoCampos.resolucao, "-");
+  if (tec.vcodec[0] || tec.vbitrate > 0) {
+    char taxa[24];
+    if (tec.vbitrate > 0) snprintf(taxa, sizeof taxa, "%.1f Mbit/s",
+                                   (double)tec.vbitrate / 1000000.0);
+    else snprintf(taxa, sizeof taxa, "-");
+    infoTexto(infoCampos.video, sizeof infoCampos.video, "%s · %s",
+              tec.vcodec[0] ? tec.vcodec : "-", taxa);
+  } else snprintf(infoCampos.video, sizeof infoCampos.video, "-");
+  if (tec.acodec[0] || tec.canais > 0 || tec.abitrate > 0 || tec.taxa_audio > 0) {
+    char canais[24], taxa[24], khz[24];
+    if (tec.canais > 0) snprintf(canais, sizeof canais, i18n("%d canais"), tec.canais);
+    else snprintf(canais, sizeof canais, "-");
+    if (tec.taxa_audio > 0) snprintf(khz, sizeof khz, "%d kHz", tec.taxa_audio / 1000);
+    else snprintf(khz, sizeof khz, "-");
+    if (tec.abitrate > 0) snprintf(taxa, sizeof taxa, "%lld kbit/s",
+                                   (long long)tec.abitrate / 1000);
+    else snprintf(taxa, sizeof taxa, "-");
+    infoTexto(infoCampos.audio, sizeof infoCampos.audio, "%s · %s · %s · %s",
+              tec.acodec[0] ? tec.acodec : "-", canais, khz, taxa);
+  } else snprintf(infoCampos.audio, sizeof infoCampos.audio, "-");
+  { char vel[24], fluxo[24];
+    if (tec.velocidade_x100 > 0) snprintf(vel, sizeof vel, "%d.%02dx",
+                                          tec.velocidade_x100 / 100,
+                                          tec.velocidade_x100 % 100);
+    else snprintf(vel, sizeof vel, "-");
+    if (e.ativo) infoTaxa(fluxo, sizeof fluxo, bps);
+    else snprintf(fluxo, sizeof fluxo, "-");
+    if (e.ativo && strcmp(fluxo, "-")) snprintf(infoCampos.velFluxo, sizeof infoCampos.velFluxo,
+                                     "%s vs %s", vel, fluxo);
+    else if (infoDireto) snprintf(infoCampos.velFluxo, sizeof infoCampos.velFluxo, "%s", i18n("Não usado"));
+    else snprintf(infoCampos.velFluxo, sizeof infoCampos.velFluxo, "%s", vel);
+  }
+  { char jogado[24], total[24], falta[24];
+    infoTempo(jogado, sizeof jogado, pos);
+    infoTempo(total, sizeof total, dur);
+    infoTempo(falta, sizeof falta, dur > pos ? dur - pos : 0.0);
+    if (dur > 0.0 && pos >= 0.0)
+      infoTexto(infoCampos.tempo, sizeof infoCampos.tempo, i18n("%s de %s - faltam %s"),
+                jogado, total, falta);
+    else infoTexto(infoCampos.tempo, sizeof infoCampos.tempo, i18n("%s - faltam %s"),
+                   jogado, falta);
+  }
+}
+
+static void infoFecharToque(int a, int b) { (void)a; (void)b; infoAberto = 0; }
+
+// O cartao: titulo e o X no alto, quinze linhas rotulo/valor embaixo.
+static void desenharInfo(float a) {
+  static const char *rotulos[PLR_INFO_CAMPOS] = {
+    "Título", "Fonte", "Arquivo", "Tamanho", "Pares", "Download", "Upload",
+    "Conexão", "Cache", "Limite de cache", "Resolução", "Vídeo", "Áudio",
+    "Reprodução × fluxo", "Tempo",
+  };
+  const char *valores[PLR_INFO_CAMPOS];
+  float w = fminf(1100.0f, NV_VTELA_W - 100.0f), linha = 38.0f;
+  float h = 100.0f + PLR_INFO_CAMPOS * linha + 24.0f;
+  float x = floorf((NV_VTELA_W - w) * 0.5f), y = floorf((NV_VTELA_H - h) * 0.5f);
+  float rotX = x + 40.0f, valX = x + 400.0f, valW = w - 480.0f;
+  GfxRect fecha = { x + w - 84.0f, y + 26.0f, 52.0f, 52.0f };
+  int i;
+  if (!infoTemValor) return;
+  valores[0] = infoCampos.titulo; valores[1] = infoCampos.fonte;
+  valores[2] = infoCampos.arquivo; valores[3] = infoCampos.tamanho;
+  valores[4] = infoCampos.pares; valores[5] = infoCampos.baixando;
+  valores[6] = infoCampos.enviando; valores[7] = infoCampos.conexao;
+  valores[8] = infoCampos.cache; valores[9] = infoCampos.limite;
+  valores[10] = infoCampos.resolucao; valores[11] = infoCampos.video;
+  valores[12] = infoCampos.audio; valores[13] = infoCampos.velFluxo;
+  valores[14] = infoCampos.tempo;
+  gfx_cor((GfxRect){ 0, 0, NV_VTELA_W, NV_VTELA_H }, 0, 0, 0, 0,
+          (ajustes_vidro() ? 0.44f : 0.55f) * a);
+  plrui_material((GfxRect){ x, y, w, h }, 30.0f, 1, a);
+  { TxtLinha t = txt_linha(TXT_ILHA_NOME, i18n("Informações"), 243, 242, 239, 255);
+    txt_desenhar_alpha(t, rotX, y + 34.0f, a); }
+  plrui_disco_osd(fecha, a * 0.9f);
+  gfx_icone((GfxRect){ fecha.x + 14.0f, fecha.y + 14.0f, 24.0f, 24.0f },
+            "aj_x", 0.95f, 0.95f, 0.94f, a);
+  ponteiro_alvo(fecha.x, fecha.y, fecha.w, fecha.h, NULL, infoFecharToque, 0, 0);
+  for (i = 0; i < PLR_INFO_CAMPOS; i++) {
+    float yy = y + 100.0f + i * linha;
+    TxtLinha r = txt_linha_corta(TXT_G18M, i18n(rotulos[i]), 178, 177, 175, 255, 340.0f);
+    TxtLinha v = txt_linha_corta(TXT_G20B, valores[i], 243, 242, 239, 255, valW);
+    txt_desenhar_alpha(r, rotX, yy + (linha - r.h) * 0.5f, a);
+    txt_desenhar_alpha(v, valX, yy + (linha - v.h) * 0.5f, a);
+  }
+}
+
+// Segue a posicao no motor (#334/v2.23; v2.24: janela que nunca para) e
+// registra em /tmp/nuvio.log o que prova que o download continua andando.
+//
+// v2.24: o trecho pedido NUNCA e menor que 128 MiB. Em v2.23 ele caia para
+// 32 MiB assim que o buffer passava de 30 s, e o download alcancava a borda
+// dessa janela curta e parava — a posicao em bytes e estimada pela fracao do
+// tempo, e num arquivo de bitrate variavel o erro deixava o trecho pedido
+// atras do ponto que o player estava lendo. Abaixo do nivel baixo (30 s de
+// video a frente) o pedido continua sendo o teto de 600 MiB.
+// v2.25: o alvo de leitura adiante. 90 s (era 30 s): abaixo disso o trecho
+// pedido volta ao teto de 600 MiB para reencher rapido, acima ele fica no
+// piso de 128 MiB — que nunca e zero, entao o download nao para.
+#define PLR_ALVO_SEG 90.0   // padrao; o ajuste manda (ajustes_buffer_alvo)
+
+static void p2pSeguir(Uint32 agora) {
+  static Uint32 seguirEm, logEm;
+  static uint64_t logUsado, ultOff, ultJanela;
+  uint64_t tam = 0, teto = 0, livre = 0, off = 0, janela = 0;
+  double pos, adiante = 0.0, alvo = PLR_ALVO_SEG;
+  P2pmEstado e;
+  if (!comVideo || ehCanal() || !p2pmotor_ativo()) return;
+  if (seguirEm && agora - seguirEm < 1000u) {
+    if (!logEm || agora - logEm < 5000u) return;
+  }
+  p2pmotor_arquivo_atual(&tam, &teto, &livre);
+  pos = video_pos();
+  if (!isfinite(pos) || pos < 0.0) pos = posSeg;
+  if (tam && duracaoSeg > 0.5f && pos >= 0.0) {
+    seguirEm = agora | 1u;
+    off = (uint64_t)((double)tam * (pos / duracaoSeg));
+    adiante = (double)video_buffer_fim() - pos;
+    if (adiante < 0.0) adiante = 0.0;
+    alvo = (double)ajustes_buffer_alvo();
+    janela = adiante >= alvo ? (128ull << 20) : (600ull << 20);
+    if (teto && janela > teto) janela = teto;
+    if (off >= tam) off = tam > 1 ? tam - 1 : 0;
+    if (janela > tam - off) janela = tam - off;
+    ultOff = off; ultJanela = janela;
+    p2pmotor_seguir(off, janela);
+  }
+  // Prova de 5 em 5 s: janela pedida, cache, quanto o cache cresceu desde a
+  // linha anterior (os bytes baixados no intervalo) e a posicao do player.
+  if (!logEm || agora - logEm >= 5000u) {
+    uint64_t cresceu;
+    logEm = agora | 1u;
+    memset(&e, 0, sizeof e);
+    p2pmotor_estado(&e);
+    cresceu = e.disco_usado > logUsado ? e.disco_usado - logUsado : 0;
+    logUsado = e.disco_usado;
+    // v2.25: buffer em segundos e o alvo na mesma linha, para se ver o
+    // reenchimento durante a reproducao.
+    printf("[p2p] window=%.0f MiB in %.0f MiB (+%.0f MiB in 5 s) cache=%.0f/%.0f MiB "
+           "buffer=%.1f s alvo=%.0f s pos=%.1f/%.1f s baixando=%.2f MiB/s pares=%u\n",
+           (double)ultJanela / 1048576.0, (double)ultOff / 1048576.0,
+           (double)cresceu / 1048576.0, (double)e.disco_usado / 1048576.0,
+           (double)e.disco_duro / 1048576.0,
+           (video_buffer_fim() - pos > 0.0 ? video_buffer_fim() - pos : 0.0), alvo,
+           pos, duracaoSeg, (double)e.baixando_bps / 1048576.0, e.pares);
+    fflush(stdout);
   }
 }
 
@@ -4612,8 +5049,16 @@ void player_atualizar(float dt, Uint32 agora) {
       toastAte = agora + 5000;
     }
     reconVisto = t; }
+  // v2.25: L1/R1 segurados andam de 120 em 120 ms depois dos 400 ms.
+  if (volTecla && (Sint32)(agora - volProx) >= 0) {
+    volumePasso(volTecla == SDLK_RIGHTBRACKET || volTecla == SDLK_VOLUMEUP ? 1 : -1);
+    volProx = agora + PLR_VOL_REPETE_MS;
+  }
   janelaPasso(agora);
   if (!aberto) return;
+  // v2.23: o cache segue a posicao e o painel de informacoes se atualiza.
+  p2pSeguir(agora);
+  if (infoAberto && (!infoLidoEm || agora - infoLidoEm >= 1000u)) infoLer(agora);
 
   entrada = anim_mola(entrada, saindo ? 0.0f : 1.0f, dt, NV_MOLA_TELA);
   // ZAPPING: o prazo do debounce vence aqui. O banner segura o OSD longe enquanto
@@ -4640,18 +5085,18 @@ void player_atualizar(float dt, Uint32 agora) {
   if (!inicioImagem && comVideo && video_pronto()) {
     inicioImagem = agora; acordar();
     if (medirAbertura && !ehCanal()) {
-      printf("[player] pronto em %u ms desde a abertura (retomada %d%%)\n",
+      printf("[player] ready in %u ms since the open (resume %d%%)\n",
              (unsigned)(SDL_GetTicks() - abertoEm), retomarPct);
       // O TRECHO QUE O LOG NAO SEPARAVA (#202): da URL entregue ao pipeline ate
       // a imagem. O resto do "pronto em" e busca, verificacao e debrid.
-      if (loadEm) printf("[player] load->1o quadro %u ms\n", (unsigned)(SDL_GetTicks() - loadEm));
+      if (loadEm) printf("[player] load->1o frame %u ms\n", (unsigned)(SDL_GetTicks() - loadEm));
       fflush(stdout);
     }
   }
   if (saindo && saidaIlhaDesde && prepararRetencao &&
       (video_pausa_confirmada() ||
        (Sint32)(SDL_GetTicks() - saidaIlhaDesde) >= (Sint32)PLR_SAIDA_ILHA_TETO_MS)) {
-    printf("[player] saida para a ilha em %d ms (pausa %d)\n",
+    printf("[player] exit to the island in %d ms (pause %d)\n",
            (int)(Sint32)(SDL_GetTicks() - saidaIlhaDesde), video_pausa_confirmada());
     fflush(stdout);
     entrada = 0.0f;
@@ -4679,7 +5124,7 @@ void player_atualizar(float dt, Uint32 agora) {
     }
     else if ((int)(agora - aspLiberarEm) >= 0) {
       aspPendente = 0;
-      printf("[aspect] aplicado apos primeiro quadro: %d\n", aspecto);
+      printf("[aspect] applied apos first frame: %d\n", aspecto);
       fflush(stdout);
       aplicarAspecto();
     }
@@ -4737,7 +5182,7 @@ void player_atualizar(float dt, Uint32 agora) {
         { int itens = 0; long bytes = 0; char mem[96] = "";
           tex_estatisticas(&itens, NULL, &bytes, NULL, NULL);
           memlog_amostra(mem, sizeof mem);
-          printf("[player] VOD parado pos=%.3f idade=%ums buffering=%u pronto=%d tocando=%d gpu-cache=%d %.1fMB%s quem=pipeline\n",
+          printf("[player] VOD stopped after=%.3f idade=%ums buffering=%u ready=%d playing=%d gpu-cache=%d %.1fMB%s quem=pipeline\n",
                  pos, (unsigned)(agora - vodPosEm), buf, video_pronto(), video_tocando(),
                  itens, bytes / 1048576.0, mem); }
         fflush(stdout);
@@ -4807,7 +5252,7 @@ void player_atualizar(float dt, Uint32 agora) {
         if (estado > 0) marco("abrir: ponto salvo na preparacao");
         if (estado < 0 && (retomarFonteSeg >= 0.0 || retomarPct > 0)) {
           if (retomadaNaPreparacao) {
-            printf("[player] retomada: a abertura nao aplicou o ponto salvo; seek depois do pronto\n");
+            printf("[player] resume: the open did not apply the saved point; seek after ready\n");
             fflush(stdout);
           }
           marco("abrir: seek para o ponto salvo");
@@ -4825,7 +5270,7 @@ void player_atualizar(float dt, Uint32 agora) {
     tocando = video_tocando();
     if (tocando && retomadaAplicada && medirAbertura && !tocouMedido && !ehCanal()) {
       tocouMedido = 1;
-      printf("[player] tocando em %u ms desde a abertura (retomada %d%%)\n",
+      printf("[player] playing at %u ms since the open (resume %d%%)\n",
              (unsigned)(SDL_GetTicks() - abertoEm), retomarPct);
       fflush(stdout);
     }
@@ -4877,7 +5322,7 @@ void player_atualizar(float dt, Uint32 agora) {
       double m = monoSeg();
       if (tocando && m - ultRel >= 10.0) {
         ultRel = m;
-        printf("[relogio] pipeline=%.3f legenda=%.3f (%+.0f ms; amostra de %.0f ms atras)\n",
+        printf("[relogio] pipeline=%.3f subtitle=%.3f (%+.0f ms; amostra of %.0f ms atras)\n",
                video_pos(), relogio_ler(&relLeg, m), (relogio_ler(&relLeg, m) - video_pos()) * 1000.0,
                (m - relLeg.ultAgora) * 1000.0);
       } }
@@ -5005,7 +5450,7 @@ void player_atualizar(float dt, Uint32 agora) {
         snprintf(epsPedidoDe, sizeof epsPedidoDe, "%s", ci->imdb);
       } else if (!desc_episodios_carregando(ix)) {
         snprintf(epsPedidoDe, sizeof epsPedidoDe, "%s", ci->imdb);
-        printf("[posplay] sem lista de episodios de %s no player: pedindo de novo\n", ci->imdb);
+        printf("[posplay] without list of episodes of %s in the player: asking of new\n", ci->imdb);
         fflush(stdout);
         desc_episodios(ix, epT);
       }
@@ -5034,7 +5479,7 @@ void player_atualizar(float dt, Uint32 agora) {
       video_buscar(posSeg);
       player_toast(tipoT == INTRO_RESUMO ? i18n("Resumo pulado") :
                    tipoT == INTRO_CREDITOS ? i18n("Créditos pulados") : i18n("Abertura pulada"), 2200);
-      printf("[intro] pulo automatico: tipo=%d ate %.0fs\n", tipoT, fimT); fflush(stdout);
+      printf("[intro] pulo automatic: type=%d until %.0fs\n", tipoT, fimT); fflush(stdout);
     }
   }
 
@@ -5131,7 +5576,10 @@ void player_atualizar(float dt, Uint32 agora) {
                    // "comeca pausado" do Dolby Vision em MKV (video_iniciando).
                    !video_iniciando() && !dvtela_visivel() &&
                    !episodios_aberto() && !stream_folha_aberta() &&
-                   !faixas_aberta() && !player_janela_proximo(0) && !posplay_visivel();
+                   !faixas_aberta() && !player_janela_proximo(0) && !posplay_visivel() &&
+                   // v2.25: com o painel de informacoes aberto o video pode estar
+                   // pausado sem o cartao da ficha subir por cima e tirar o painel.
+                   !infoAberto;
     pausao_atualizar(dt, agora, podeSubir,
                    idxAtual(), item() ? item()->imdb : "", epT, epE, linhaEp,
                    podeSubir && ajustes_pausa_overlay() ? sinopseEpisodioAtual() : "");
@@ -5345,6 +5793,8 @@ static const char *iconeBotao(int i) {
     case PLR_PROXIMO:   return "pl_chevron-right";
     case PLR_REINICIAR: return "pl_rotate-ccw";
     case PLR_NESTE:     return "pl_users";
+    case PLR_INFO:      return "pl_info";
+    case PLR_TELACHEIA: return "aj_maximize-2";
     default:            return epE > 0 ? "pl_list-video" : "pl_film";
   }
 }
@@ -5358,6 +5808,8 @@ static const char *rotuloBotao(int i) {
     case PLR_PROXIMO:   return "Próximo episódio";
     case PLR_REINICIAR: return "Assistir do começo";
     case PLR_NESTE:     return "Neste episódio";
+    case PLR_INFO:      return "Informações";
+    case PLR_TELACHEIA: return "Tela cheia";
     default:            return ehCanal() ? "Guia" : epE > 0 ? "Epis\xc3\xb3""dios" : "Relacionados";
   }
 }
@@ -6148,7 +6600,7 @@ static void corpoErro(GfxRect r, float a, void *u) {
 
 static void corpoDurFonte(GfxRect r, float a, void *u) {
   float x = r.x + 28, y = r.y + 12;
-  float w = plrui_botao_video(x, y, durFonteManter ? "Manter esta fonte (OK)" : "Tentar próxima fonte (OK)",
+  float w = plrui_botao_video(x, y, durFonteManter ? i18n("Manter esta fonte (OK)") : i18n("Tentar próxima fonte (OK)"),
                         durFonteManter ? "aj_check" : "pl_layers", 1, a);
   (void)u;
   if (durFonteManter && durFonteSkipEm) {
@@ -6425,7 +6877,7 @@ void player_desenhar(Uint32 agora) {
       if (video_pos() >= 0.25 ||
           (tocandoEm && SDL_GetTicks() - tocandoEm >= NV_PLR_TPK_FURO_PRAZO_MS)) {
         vista = 1;
-        printf("[player] tpk: furo aberto (posicao %.2fs)\n", video_pos());
+        printf("[player] tpk: furo open (position %.2fs)\n", video_pos());
         fflush(stdout);
       } else furar = 0;
     } }
@@ -6698,7 +7150,11 @@ void player_desenhar(Uint32 agora) {
       }
     } else {
       int m, n = 0, k = 0;
+#ifdef NV_LINUX_DESKTOP
+      for (m = 0; m < NV_ASP_N; m++) { if (m == aspecto) k = n; n++; }
+#else
       for (m = 0; m < PLR_ASP_N; m++) if (modoDisponivel(m)) { if (m == aspecto) k = n; n++; }
+#endif
       pd.texto = i18n(player_aspecto_rotulo(aspecto));
       pd.icone = "pl_ratio";
       pd.pontos = n > 1 ? n : 0; pd.ponto = k;
@@ -6812,14 +7268,14 @@ void player_desenhar(Uint32 agora) {
     // abertura e uma por fechamento, nunca por quadro.
     if (np > 0 && tg >= 0.0f && !pgDesde && tg < PG_LIMITE_SEG) {
       pgDesde = agora;
-      printf("[pg] abriu: %d selos, %.1fs depois da imagem\n", np, tg);
+      printf("[pg] opened: %d selos, %.1fs after the picture\n", np, tg);
       fflush(stdout);
     }
     if (np < 1 && pgDesde) {
       // Caiu a zero COM O PAINEL NO AR. So parental_pedir zera nLinhas, e ele
       // so zera quando o imdb pedido muda — ou seja, alguem trocou de titulo
       // por baixo desta reproducao.
-      printf("[pg] derrubado: a guia zerou com o painel no ar (%.1fs de %.1f)\n",
+      printf("[pg] taken down: the tab went to zero with the panel up (%.1fs of %.1f)\n",
              (float)(agora - pgDesde) / 1000.0f, PG_SEG_TOTAL);
       fflush(stdout);
     }
@@ -6948,6 +7404,12 @@ void player_desenhar(Uint32 agora) {
    */
   desenharLegendaExterna();
   desenharOsd(agora, a, ac, c);
+  // Painel de informacoes por cima do video (o video segue tocando).
+  if (infoAberto && entrada > 0.01f) {
+    ESCALA_INI();
+    desenharInfo(entrada);
+    ESCALA_FIM();
+  }
 }
 
 // O CORPO DO OSD (barra, titulo, Seekr, botoes, tempo, selos e o botao de

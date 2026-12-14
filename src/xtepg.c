@@ -130,7 +130,7 @@ static void *fio(void *u) {
         nFila++;
       }
       pthread_mutex_unlock(&trava);
-      printf("[xtepg] HTTP %d do painel: pausa de %d s%s, intervalo %d ms\n", r.st, espera,
+      printf("[xtepg] HTTP %d of the painel: pause of %d s%s, interval %d ms\n", r.st, espera,
              ra > 0 ? " (Retry-After)" : "", gap);
       fflush(stdout);
       pausar((unsigned)espera * 1000, g, sessao);
@@ -242,9 +242,9 @@ void xtepg_passo(void) {
           ent[i].estado = XE_FALHOU; ent[i].quando = agora; }
     } }
   if (n && (logPedidos == 1 || logPedidos % 25 == 0)) {
-    printf("[xtepg] grade curta: %d pedido(s), %d com programa, %d sem, %d falha(s), %d 429 recolocado(s)%s",
+    printf("[xtepg] grid curta: %d request(s), %d with programa, %d without, %d fails(s), %d 429 recolocado(s)%s",
            logPedidos, logComGrade, logSem, logFalhas, log429, logFalhas ? "" : "\n");
-    if (logFalhas) printf(" (ultimo HTTP %d)\n", logUltimoHttp);
+    if (logFalhas) printf(" (last HTTP %d)\n", logUltimoHttp);
     fflush(stdout);
   }
 }

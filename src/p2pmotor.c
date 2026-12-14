@@ -47,6 +47,8 @@ static int vigiaViva, vigiaSair;
 static int ondeFoiPendente;    // vigia pediu o inventario; pararFio roda depois dos escritores (#297)
 static pthread_t fioVigia;
 static char tidAtual[65], sidAtual[65], hashAtual[41], prefixoUrl[96];
+// v2.23: nome do arquivo escolhido, para o painel de informacoes do player.
+static char nomeArquivoAtual[256];
 static int metaPronta;
 static char pastaRaiz[600], pastaMae[600];
 static int pastaFat;           // File limit bound to the active motor root.
@@ -481,7 +483,7 @@ static int usbEscanear(char *raiz, unsigned nr, int criar) {
         if (livreReal(dirs[i], &livre) != 0) livre = 0;
         if (strcmp(usbAndroidLogado, dirs[i])) {
           snprintf(usbAndroidLogado, sizeof usbAndroidLogado, "%s", dirs[i]);
-          printf("[p2p] usb android: %s %s livre=%.1f\n", dirs[i], fs, (double)livre / 1073741824.0);
+          printf("[p2p] usb Android: %s %s free=%.1f\n", dirs[i], fs, (double)livre / 1073741824.0);
         }
       }
     }
@@ -509,7 +511,7 @@ static int usbEscanear(char *raiz, unsigned nr, int criar) {
     entry = *p;
     if (!entry->seen) { *p = entry->next; free(entry); continue; }
     if (entry->reason != entry->previous || entry->error != entry->previousError) {
-      if (entry->reason == P2PM_USB_NO_BASE) printf("[p2p] usb: no base\n");
+      if (entry->reason == P2PM_USB_NO_BASE) printf("[p2p] usb: in the base\n");
       else if (entry->reason == P2PM_USB_NONE) printf("[p2p] usb: %s accepted\n", entry->path);
       else printf("[p2p] usb: %s rejeitado: %s (errno=%d)\n",
                   entry->path, names[entry->reason], entry->error);
@@ -813,7 +815,7 @@ static void ondeFoi(const char *mae) {
     if (mb && k < sizeof linha - 80)
       k += (size_t)snprintf(linha + k, sizeof linha - k, " %s=%llu", outros[i], (unsigned long long)mb);
   }
-  printf("[p2p-motor] onde (MB) em %s:%s%s\n", app, linha[0] ? linha : " nada acima de 1 MB",
+  printf("[p2p-motor] where (MB) in %s:%s%s\n", app, linha[0] ? linha : " nada acima de 1 MB",
          lim.estourou ? " (parcial: limite)" : "");
   fflush(stdout);
 }
@@ -890,7 +892,7 @@ static void *limparFio(void *x) {
     struct stat st;
     if (stat(no->raiz, &st) == 0 && st.st_dev == no->identidade.st_dev &&
         st.st_ino == no->identidade.st_ino) percorrer(no->raiz, 1, 0);
-    printf("[p2p-motor] inicio: sobra de %.0f MB apagada em %s\n", (double)b / 1048576.0, no->raiz);
+    printf("[p2p-motor] start: sobra of %.0f MB deleted in %s\n", (double)b / 1048576.0, no->raiz);
     fflush(stdout);
     free(no->raiz);
   }
@@ -1039,6 +1041,24 @@ int p2pmotor_ativo(void) {
 
 int p2pmotor_motivo_parada(void) { return atomic_exchange(&motivoParada, 0); }
 
+// A chamada so enfileira um comando no motor (curta, sem I/O), por isso roda
+// com a trava presa: o `motor` nao pode ser destruido debaixo dela.
+void p2pmotor_seguir(uint64_t offset, uint64_t janela) {
+  const P2pmOps *o = ops();
+  if (!o || !o->seguir) return;
+  pthread_mutex_lock(&trava);
+  if (motor && sidAtual[0]) o->seguir(motor, sidAtual, offset, janela);
+  pthread_mutex_unlock(&trava);
+}
+
+void p2pmotor_nome_arquivo(char *out, unsigned n) {
+  if (!out || !n) return;
+  out[0] = 0;
+  pthread_mutex_lock(&trava);
+  snprintf(out, n, "%s", nomeArquivoAtual);
+  pthread_mutex_unlock(&trava);
+}
+
 void p2pmotor_estado(P2pmEstado *e) {
   if (!e) return;
   pthread_mutex_lock(&trava);
@@ -1126,7 +1146,7 @@ static void *pararFio(void *x) {
     P2pmStats st;
     memset(&st, 0, sizeof st);
     if (o->stats && o->stats(m, &st) == 0)
-      printf("[p2p-motor] parando: disco do motor %.0f MB, RAM %.1f MB, %u pares\n",
+      printf("[p2p-motor] parando: disk of the engine %.0f MB, RAM %.1f MB, %u pares\n",
              (double)st.disco_motor / 1048576.0, (double)st.ram_usada / 1048576.0, st.pares);
     if (sid[0] && o->parar_stream) o->parar_stream(m, sid);
     if (tid[0] && o->remover) o->remover(m, tid);
@@ -1138,12 +1158,13 @@ static void *pararFio(void *x) {
   if (raiz[0]) percorrer(raiz, 1, 0);
   pthread_mutex_lock(&trava);
   tidAtual[0] = sidAtual[0] = hashAtual[0] = 0;
+  nomeArquivoAtual[0] = 0;
   metaPronta = 0;
   memset(&estado, 0, sizeof estado);
   parando = 0;   // tamArquivo/livreSubida ficam: a tela le depois da parada (#334)
   pthread_cond_broadcast(&sinal);
   pthread_mutex_unlock(&trava);
-  printf("[p2p-motor] desligado e cache apagado em %.1f s\n", agora() - t0);
+  printf("[p2p-motor] off and cache deleted in %.1f s\n", agora() - t0);
   fflush(stdout);
   return NULL;
 }
@@ -1198,7 +1219,7 @@ void p2pmotor_saida(void) {
   pthread_mutex_unlock(&trava);
   // Nao terminou: NAO apaga a pasta com o libtorrent escrevendo nela. O
   // proximo subir (sem motor vivo) apaga a sobra.
-  if (!pronto) printf("[p2p-motor] saida: destroy ainda em curso; a sobra fica para o proximo inicio\n");
+  if (!pronto) printf("[p2p-motor] exit: destroy still in running; the sobra stays to the next start\n");
 }
 
 // ------------------------------------------------------------------ vigia
@@ -1250,7 +1271,7 @@ static void *vigiaFio(void *x) {
     // parada aponta para fora do motor.
     if (++volta * vigiaMs >= 60000u) {
       volta = 0;
-      printf("[p2p-motor] disco: pasta %.0f MB, motor %.0f MB, baixado %.0f MB, livre %.0f MB (ao subir %.0f MB), janela apagou %.0f MB, rebaixou %llu pecas\n",
+      printf("[p2p-motor] disk: folder %.0f MB, engine %.0f MB, downloaded %.0f MB, free %.0f MB (to the subir %.0f MB), window deleted %.0f MB, rebaixou %llu pieces\n",
              (double)usado / 1048576.0, (double)st.disco_motor / 1048576.0,
              (double)st.baixado / 1048576.0, (double)livre / 1048576.0,
              (double)subida / 1048576.0, (double)st.janela_apagado / 1048576.0,
@@ -1258,7 +1279,7 @@ static void *vigiaFio(void *x) {
       fflush(stdout);
     }
     if (motivo == P2P_ERR_SEM_ESPACO) {
-      printf("[p2p-motor] sem espaco: baixado %.0f MB, livre ao subir %.0f MB, janela apagou %.0f MB%s\n",
+      printf("[p2p-motor] in the space: downloaded %.0f MB, free to the subir %.0f MB, window deleted %.0f MB%s\n",
              (double)st.baixado / 1048576.0, (double)subida / 1048576.0,
              (double)st.janela_apagado / 1048576.0,
              st.janela_sem_suporte ? " (sistema de arquivos sem buraco: janela parada)" : "");
@@ -1271,12 +1292,13 @@ static void *vigiaFio(void *x) {
     estado.livre = livre;
     estado.ram_usada = st.ram_usada;
     estado.baixando_bps = st.baixando_bps;
+    estado.enviando_bps = st.enviando_bps;   // v2.23: painel de informacoes
     estado.pares = st.pares;
     pthread_cond_broadcast(&sinal);
     if (motivo && !parando) {
       atomic_store(&motivoParada, motivo);
       if (motivo == P2P_ERR_SEM_ESPACO) ondeFoiPendente = 1;   // roda no pararFio, sem escritores
-      printf("[p2p-motor] vigia: erro %d (disco %.0f/%.0f MB, livre %.0f MB, RAM %.1f MB): parando\n",
+      printf("[p2p-motor] vigia: error %d (disk %.0f/%.0f MB, free %.0f MB, RAM %.1f MB): parando\n",
              motivo, (double)usado / 1048576.0, (double)duro / 1048576.0,
              (double)livre / 1048576.0, (double)st.ram_usada / 1048576.0);
       fflush(stdout);
@@ -1311,10 +1333,10 @@ static int subir(const P2pmOps *o, unsigned g) {
       snprintf(raiz, sizeof raiz, "/dev/shm/nuvio-p2p-%ld", (long)getpid());
       snprintf(mae, sizeof mae, "/dev/shm");
       fat = 0;
-      printf("[p2p-motor] cache na RAM: %s (%.0f MB livres)\n", raiz,
+      printf("[p2p-motor] cache in the RAM: %s (%.0f MB free)\n", raiz,
              (double)livreRam / 1048576.0);
     } else {
-      printf("[p2p-motor] cache na RAM recusado (%.0f MB livres, minimo %d MB): usando disco\n",
+      printf("[p2p-motor] cache in the RAM refused (%.0f MB free, minimum %d MB): using disk\n",
              (double)livreRam / 1048576.0, P2PM_RAM_MIN_MB);
     }
     fflush(stdout);
@@ -1334,11 +1356,11 @@ static int subir(const P2pmOps *o, unsigned g) {
       fat = 0;
       percorrer(raiz, 1, 0);
       e = orcamento(mae, &mole, &duro, &livre);
-      printf("[p2p-motor] USB indisponivel; caiu para interno\n");
+      printf("[p2p-motor] USB unavailable; fell to interno\n");
     }
   }
   if (e != P2P_OK) {
-    printf("[p2p-motor] recusado (erro %d): livre %.0f MB\n", e, (double)livre / 1048576.0);
+    printf("[p2p-motor] refused (error %d): free %.0f MB\n", e, (double)livre / 1048576.0);
     if (e == P2P_ERR_SEM_ESPACO) ondeFoi(mae);
     return e;
   }
@@ -1347,7 +1369,7 @@ static int subir(const P2pmOps *o, unsigned g) {
   if ((mkdir(raiz, 0700) != 0 && access(raiz, W_OK) != 0) ||
       (mkdir(dad, 0700) != 0 && access(dad, W_OK) != 0) ||
       (mkdir(cac, 0700) != 0 && access(cac, W_OK) != 0)) {
-    printf("[p2p-motor] nao criou a pasta do cache\n");
+    printf("[p2p-motor] not criou the folder of the cache\n");
     return P2P_ERR_DISCO;
   }
   usbMarcarDono(raiz);   // percorrer acima apagou a marca; sem ela a sobra fica
@@ -1365,7 +1387,7 @@ static int subir(const P2pmOps *o, unsigned g) {
   c.janela = p2pmotor_janela(duro);
   if (atomic_load(&geracao) != g) { percorrer(raiz, 1, 0); return P2P_ERR_CANCELADO; }
   if (o->criar(&c, &m) != 0 || !m) {
-    printf("[p2p-motor] nao subiu\n");
+    printf("[p2p-motor] not rose\n");
     percorrer(raiz, 1, 0);
     return P2P_ERR_MOTOR;
   }
@@ -1398,7 +1420,7 @@ static int subir(const P2pmOps *o, unsigned g) {
   estado.ram_duro = (uint64_t)P2PM_RAM_DURO_MB << 20;
   atomic_store(&tetoUltimoMb, (unsigned)(duro >> 20));
   pthread_mutex_unlock(&trava);
-  printf("[p2p-motor] subiu %s: disco %.0f MB (duro %.0f MB, janela %.0f MB, limite %u MB, livre %.0f MB), RAM %d MB (duro %d MB)\n",
+  printf("[p2p-motor] rose %s: disk %.0f MB (duro %.0f MB, window %.0f MB, limit %u MB, free %.0f MB), RAM %d MB (duro %d MB)\n",
          p2pmotor_versao(), (double)mole / 1048576.0, (double)duro / 1048576.0,
          (double)c.janela / 1048576.0,
          atomic_load(&limiteMb), (double)livre / 1048576.0, P2PM_RAM_MB, P2PM_RAM_DURO_MB);
@@ -1406,7 +1428,7 @@ static int subir(const P2pmOps *o, unsigned g) {
   // (listen_interfaces 0.0.0.0:0) e liga DHT com bootstrap, LSD e uTP. Fica no
   // log o que ele usa; a porta escolhida pelo sistema nao e exposta pela API.
   if (nv_log_ativo())
-    printf("[p2p-motor] ouvinte TCP+UDP aberto na porta do sistema (0.0.0.0:0); "
+    printf("[p2p-motor] ouvinte TCP+UDP open in the porta of the system (0.0.0.0:0); "
            "DHT com bootstrap, LSD e uTP ligados; aceita par TCP e UDP\n");
   return P2P_OK;
 }
@@ -1448,7 +1470,7 @@ static int esperar(Pedido *p, int tipo, uint64_t rid, const char *tid, double pr
         case P2PM_EV_ERRO:
           nosso = (tid && tid[0] && !strcmp(ev->tid, tid)) || (rid && ev->rid == rid);
           if (nosso) {
-            printf("[p2p-motor] erro do torrent: %.120s\n", ev->msg);
+            printf("[p2p-motor] error of the torrent: %.120s\n", ev->msg);
             if (espaco) *espaco = ehEspaco(ev->msg);
             return -1;
           }
@@ -1468,7 +1490,7 @@ static int esperar(Pedido *p, int tipo, uint64_t rid, const char *tid, double pr
       P2pmStats st;
       memset(&st, 0, sizeof st);
       if (p->o->stats) p->o->stats(p->m, &st);
-      printf("[p2p-motor] %.8s: esperando %s ha %.0f s: pares=%u sementes=%u "
+      printf("[p2p-motor] %.8s: waiting %s there is %.0f s: pares=%u sementes=%u "
              "trackers_ok=%u trackers_erro=%u dht_ok=%u baixado=%llu\n",
              h, tipo == P2PM_EV_META ? "metadados" : "torrent",
              agora() - (fim - prazo), st.pares, st.sementes, st.trackerOk, st.trackerErro,
@@ -1492,6 +1514,7 @@ static void soltarTorrent(Pedido *p) {
   snprintf(tid, sizeof tid, "%s", tidAtual);
   snprintf(sid, sizeof sid, "%s", sidAtual);
   tidAtual[0] = sidAtual[0] = hashAtual[0] = 0;
+  nomeArquivoAtual[0] = 0;
   metaPronta = 0;
   prefixoUrl[0] = 0;
   pthread_mutex_unlock(&trava);
@@ -1525,12 +1548,12 @@ static int resolverCom(Pedido *p, const char *h, int fileIdx, const char *fontes
     if (!p2p_magnet(h, fontes, magnet, sizeof magnet)) return P2P_ERR_HASH;
     p->metaTid[0] = 0;
     if (p->o->add_magnet(p->m, magnet, &rid) != 0) {
-      printf("[p2p-motor] %.8s: o motor recusou o magnet (erro %d, %d caracteres)\n",
+      printf("[p2p-motor] %.8s: the engine refused the magnet (error %d, %d caracteres)\n",
              h, P2P_ERR_RECUSOU, (int)strlen(magnet));
       return P2P_ERR_RECUSOU;
     }
     if (nv_log_ativo())
-      printf("[p2p-motor] %.8s: magnet de %d caracteres entregue ao motor (rid=%llu)\n",
+      printf("[p2p-motor] %.8s: magnet of %d caracteres entregue to the engine (rid=%llu)\n",
              h, (int)strlen(magnet), (unsigned long long)rid);
     r = esperar(p, P2PM_EV_ADDED, rid, NULL, 10, &ev, &espaco, h);
     if (r != 1) goto falhou;
@@ -1549,14 +1572,14 @@ static int resolverCom(Pedido *p, const char *h, int fileIdx, const char *fontes
           if (p->o->stats) p->o->stats(p->m, &st);
           // v2.1: "sem pares" so depois da espera inteira, e dizendo o que
           // falhou: ninguem conectou, o tracker respondeu, o DHT respondeu.
-          printf("[p2p-motor] %.8s: metadados nao chegaram em %d s (pares=%u sementes=%u "
+          printf("[p2p-motor] %.8s: metadata not arrived in %d s (pares=%u sementes=%u "
                  "trackers_ok=%u trackers_erro=%u dht_ok=%u baixado=%llu)\n",
                  h, P2P_PRAZO_METADADOS, st.pares, st.sementes, st.trackerOk, st.trackerErro,
                  st.dhtOk, (unsigned long long)st.baixado);
           if (!st.pares && !st.trackerOk && !st.dhtOk)
-            printf("[p2p-motor] %.8s: nenhum par, nenhum tracker respondeu e o DHT nao respondeu\n", h);
+            printf("[p2p-motor] %.8s: in the par, in the tracker answered and the DHT did not answer\n", h);
           else if (!st.pares)
-            printf("[p2p-motor] %.8s: tracker/DHT responderam, mas nenhum par conectou\n", h);
+            printf("[p2p-motor] %.8s: tracker/DHT responderam, but in the par conectou\n", h);
         }
         goto falhou;
       }
@@ -1565,14 +1588,14 @@ static int resolverCom(Pedido *p, const char *h, int fileIdx, const char *fontes
     metaPronta = 1;
     pthread_mutex_unlock(&trava);
     // #486: "lento" sem log nao separa metadados (peers) de primeiros bytes.
-    printf("[p2p-motor] %.8s: metadados em %.1f s\n", h, agora() - t0);
+    printf("[p2p-motor] %.8s: metadata in %.1f s\n", h, agora() - t0);
   }
   if (cancelado(p)) { r = -2; goto falhou; }
   // Arquivos. O teto vem ANTES de alocar: torrent com 100 mil arquivos nao
   // vira 100 mil mallocs; olhamos os primeiros P2PM_MAX_ARQ.
   if (p->o->qtd_arquivos(p->m, tid, &qtd) != 0 || qtd == 0) { soltarTorrent(p); return P2P_ERR_SEM_VIDEO; }
   if (qtd > P2PM_MAX_ARQ) {
-    printf("[p2p-motor] %.8s: %zu arquivos, olhando os primeiros %d\n", h, qtd, P2PM_MAX_ARQ);
+    printf("[p2p-motor] %.8s: %zu files, olhando the primeiros %d\n", h, qtd, P2PM_MAX_ARQ);
     qtd = P2PM_MAX_ARQ;
   }
   {
@@ -1587,12 +1610,18 @@ static int resolverCom(Pedido *p, const char *h, int fileIdx, const char *fontes
       tams[i] = (double)t;
     }
     idx = p2p_escolher_lista((const char *const *)nomes, tams, (int)qtd, fileIdx, temporada, episodio);
-    if (idx >= 0 && (size_t)idx < qtd) tamEscolhido = (uint64_t)tams[idx];
+    if (idx >= 0 && (size_t)idx < qtd) {
+      const char *base = strrchr(nomes[idx], '/');
+      tamEscolhido = (uint64_t)tams[idx];
+      pthread_mutex_lock(&trava);
+      snprintf(nomeArquivoAtual, sizeof nomeArquivoAtual, "%s", base ? base + 1 : nomes[idx]);
+      pthread_mutex_unlock(&trava);
+    }
     for (i = 0; i < qtd; i++) free(nomes[i]);
     free(nomes); free(tams);
   }
   if (idx >= 0 && usbFatExcede(tamEscolhido)) {
-    printf("[p2p-motor] %.8s: arquivo %d tem %.0f MB, FAT32/unknown backing accepts < 4096 MB: refused\n",
+    printf("[p2p-motor] %.8s: file %d has %.0f MB, FAT32/unknown backing accepts < 4096 MB: refused\n",
            h, idx, (double)tamEscolhido / 1048576.0);
     soltarTorrent(p);
     return P2P_ERR_SEM_ESPACO;
@@ -1608,19 +1637,19 @@ static int resolverCom(Pedido *p, const char *h, int fileIdx, const char *fontes
     pthread_mutex_unlock(&trava);
     if (teto && tamEscolhido > teto) {
       if (!p2pmotor_cabe(tamEscolhido, teto)) {
-        printf("[p2p-motor] %.8s: arquivo %d tem %.0f MB, teto %.0f MB, janela %.0f MB < %d MB: recusado\n",
+        printf("[p2p-motor] %.8s: file %d has %.0f MB, ceiling %.0f MB, window %.0f MB < %d MB: refused\n",
                h, idx, (double)tamEscolhido / 1048576.0, (double)teto / 1048576.0,
                (double)p2pmotor_janela(teto) / 1048576.0, P2PM_JANELA_MIN_MB);
         soltarTorrent(p);
         return P2P_ERR_SEM_ESPACO;
       }
-      printf("[p2p-motor] %.8s: arquivo %d tem %.0f MB, teto %.0f MB: janela de %.0f MB\n", h, idx,
+      printf("[p2p-motor] %.8s: file %d has %.0f MB, ceiling %.0f MB: window of %.0f MB\n", h, idx,
              (double)tamEscolhido / 1048576.0, (double)teto / 1048576.0,
              (double)p2pmotor_janela(teto) / 1048576.0);
     }
   }
   if (idx < 0) {
-    printf("[p2p-motor] %.8s: sem arquivo de video\n", h);
+    printf("[p2p-motor] %.8s: without file of video\n", h);
     soltarTorrent(p);
     return P2P_ERR_SEM_VIDEO;
   }
@@ -1628,7 +1657,7 @@ static int resolverCom(Pedido *p, const char *h, int fileIdx, const char *fontes
   r = esperar(p, P2PM_EV_PREPARADO, rid, tid, 10, &ev, &espaco, h);
   if (r != 1) goto falhou;
   if (!ev.url[0] || !urlLocal(ev.url) || strlen(ev.url) >= n) {
-    printf("[p2p-motor] %.8s: url do stream recusada\n", h);
+    printf("[p2p-motor] %.8s: url of the stream refused\n", h);
     if (ev.sid[0] && p->o->parar_stream) p->o->parar_stream(p->m, ev.sid);
     soltarTorrent(p);
     return P2P_ERR_RECUSOU;
@@ -1645,7 +1674,7 @@ static int resolverCom(Pedido *p, const char *h, int fileIdx, const char *fontes
     { P2pmStats st;
       memset(&st, 0, sizeof st);
       if (p->o->stats) p->o->stats(p->m, &st);
-      printf("[p2p-motor] %.8s: arquivo %d sem bytes (%u pares)\n", h, idx, st.pares); }
+      printf("[p2p-motor] %.8s: file %d without bytes (%u pares)\n", h, idx, st.pares); }
     soltarTorrent(p);
     return r == 0 ? P2P_ERR_SEM_PEERS : P2P_ERR_RECUSOU;
   }
@@ -1664,7 +1693,7 @@ static int resolverCom(Pedido *p, const char *h, int fileIdx, const char *fontes
     if (L < sizeof prefixoUrl) { memcpy(prefixoUrl, ev.url, L); prefixoUrl[L] = 0; }
   }
   pthread_mutex_unlock(&trava);
-  printf("[p2p-motor] %.8s: arquivo %d pronto\n", h, idx);
+  printf("[p2p-motor] %.8s: file %d ready\n", h, idx);
   return P2P_OK;
 falhou:
   soltarTorrent(p);
@@ -1702,7 +1731,7 @@ int p2pmotor_resolver(const char *hash, int fileIdx, const char *fontes,
     e = subir(o, g);
     pthread_mutex_lock(&trava);
     // #486: subida (inclui apagar sobra de cache) e espera de parada anterior.
-    printf("[p2p-motor] %.8s: motor de pe em %.1f s (erro %d)\n", h, agora() - t0, e);
+    printf("[p2p-motor] %.8s: engine of pe in %.1f s (error %d)\n", h, agora() - t0, e);
   }
   if (e != P2P_OK) {
     resolvendo = 0;
@@ -1723,7 +1752,7 @@ int p2pmotor_resolver(const char *hash, int fileIdx, const char *fontes,
   pthread_cond_broadcast(&sinal);
   pthread_mutex_unlock(&trava);
   if (e != P2P_OK) url[0] = 0;
-  printf("[p2p-motor] %.8s: %s em %.1f s (erro %d)\n", h, e == P2P_OK ? "pronto" : "falhou",
+  printf("[p2p-motor] %.8s: %s in %.1f s (error %d)\n", h, e == P2P_OK ? "pronto" : "falhou",
          agora() - t0, e);
   return e;
 }

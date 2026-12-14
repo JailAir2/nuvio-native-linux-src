@@ -234,7 +234,7 @@ void recresp_do_servidor(long long rec, int terminou, int reacao, const char *te
     if (recresp_mesclar(r, terminou, reacao, texto, respondido, (long long)time(NULL))) {
       gravar();
       revisao++;
-      printf("[recresp] rec %lld do servidor: assistida %d respondida %d reacao %d\n", rec,
+      printf("[recresp] rec %lld of the server: assistida %d respondida %d reacao %d\n", rec,
              r->assistida, r->respondida, r->reacao);
       fflush(stdout);
     } }

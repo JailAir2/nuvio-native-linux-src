@@ -500,7 +500,7 @@ int celular_abrir(const char *titulo) {
   a.sin_port = 0;                          // porta livre, do sistema
   if (bind(ouvir, (struct sockaddr *)&a, sizeof a) || listen(ouvir, 4) ||
       getsockname(ouvir, (struct sockaddr *)&a, &tam)) {
-    printf("[celular] servidor nao subiu (errno %d)\n", errno);
+    printf("[celular] server not rose (errno %d)\n", errno);
     celular_fechar();
     return 0;
   }
@@ -515,7 +515,7 @@ int celular_abrir(const char *titulo) {
   if (pthread_create(&fio, NULL, servir, NULL)) { celular_fechar(); return 0; }
   fioVivo = 1;
   // Sem IP nem token no log: so que subiu.
-  printf("[celular] servidor no ar (porta %d)\n", porta);
+  printf("[celular] server in the ar (porta %d)\n", porta);
   return 1;
 }
 #endif

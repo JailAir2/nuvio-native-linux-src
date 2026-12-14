@@ -282,12 +282,12 @@ static void escolherAudioPreferido(void) {
   if (k >= 0 && k == audioAtual) {
     // A prova de que a ordem rodou mesmo quando nada muda (BD T3: a TV esconde
     // o DTS japones e a faixa 0 dela ja e o FLAC ingles).
-    printf("[video] audio pela ordem (%s): fica %s (faixa %d de %d; a TV listou %d)\n", audioesc_origem_nome(o),
+    printf("[video] audio by the order (%s): stays %s (track %d of %d; the TV listou %d)\n", audioesc_origem_nome(o),
            faixaAudio[k].rotulo, k + 1, nAudio, faixasDaTv());
     fflush(stdout);
   }
   if (k < 0 || k == audioAtual) return;
-  printf("[video] audio pela ordem (%s): %s (faixa %d de %d)%s\n", audioesc_origem_nome(o), faixaAudio[k].rotulo,
+  printf("[video] audio by the order (%s): %s (track %d of %d)%s\n", audioesc_origem_nome(o), faixaAudio[k].rotulo,
          k + 1, nAudio, faixaAudio[k].numero < 0 ? ", DTS/TrueHD: converte" : "");
   fflush(stdout);
   video_escolher_audio(k);
@@ -305,7 +305,7 @@ void nv_tpk_video_faixa(int tipo, int idx, const char *lingua) {
   if (tipo == 0) { if (nNovasA >= MAX_FAIXAS) return; f = &novasA[nNovasA++]; }
   else           { if (nNovasL >= MAX_FAIXAS) return; f = &novasL[nNovasL++]; }
   memset(f, 0, sizeof *f);
-  printf("[video] tpk faixa %s%d idioma=%s\n", tipo ? "L" : "A", idx, l[0] ? l : "-");
+  printf("[video] tpk track %s%d language=%s\n", tipo ? "L" : "A", idx, l[0] ? l : "-");
   f->numero = idx;
   f->ordinalMkv = tipo ? idx : -1;
   if (strcmp(l, "und") && strcmp(l, "unknown")) snprintf(f->idioma, sizeof f->idioma, "%s", l);
@@ -333,7 +333,7 @@ void nv_tpk_video_faixas_fim(int selAudio, int selLeg) {
   faixasEm = SDL_GetTicks();
   audioLogado = 0; audioNaoSup = 0;   // o host rele o audio em 2 s (#165): decide de novo
   cv.recusadas = 0;                   // lista nova: as DTS/TrueHD do menu voltam no proximo bombear
-  printf("[video] faixas: %d audio, %d legenda%s\n", nAudio, nLeg, cv.ativo ? " (fluxo convertido)" : "");
+  printf("[video] tracks: %d audio, %d subtitle%s\n", nAudio, nLeg, cv.ativo ? " (fluxo convertido)" : "");
   fflush(stdout);
   // Convertido: a lista que vale e a do arquivo (sondaMkv a monta); a do player
   // e so a faixa AC3 que ele recebe.
@@ -346,7 +346,7 @@ void nv_tpk_video_faixas_fim(int selAudio, int selLeg) {
       reconFaixasPend = 0;
       if (reconAudio > 0 && reconAudio < nAudio) video_escolher_audio(reconAudio);
     }
-    printf("[video] reconexao: faixas devolvidas (audio %d, legenda %d)\n", reconAudio, reconLeg);
+    printf("[video] reconnect: tracks devolvidas (audio %d, subtitle %d)\n", reconAudio, reconLeg);
     fflush(stdout);
     return;
   }
@@ -376,7 +376,7 @@ void nv_tpk_video_legenda(const char *texto, int durMs) {
     printf("[video] tpk: first subtitle cue after %u ms, %d chars (track=%d, dur %d ms)\n",
            (unsigned)desdeEnv, chars, faixa, durMs);
   else if (primeiroSessao)
-    printf("[video] tpk: first subtitle cue of the session %u ms after open, %d chars (no track written)\n",
+    printf("[video] tpk: first subtitle cue of the session %u ms after open, %d chars (in the track written)\n",
            (unsigned)desdeAbriu, chars);
   if (primeiroEnv || primeiroSessao) fflush(stdout);
   SDL_LockMutex(travaLeg);
@@ -479,7 +479,7 @@ void nv_tpk_video_evento(int tipo, int a, int b) {
       break;
     default: break;
   }
-  if (tipo != EV_BUFFER) { printf("[video] tpk evento %d (%d, %d)\n", tipo, a, b); fflush(stdout); }
+  if (tipo != EV_BUFFER) { printf("[video] tpk event %d (%d, %d)\n", tipo, a, b); fflush(stdout); }
 }
 
 static void legendaLimpar(int bloquear) {
@@ -527,7 +527,7 @@ static void legendaVigiarSilencio(Uint32 agora) {
   if (tocando && !bufferando && dt < 1000u) legSemCueMs += dt;
   if (legSemCueMs < LEG_SEM_CUE_MS) return;
   legSemCueLogado = 1;
-  printf("[video] tpk: no subtitle cue in %u s (track=%d, lang=%s, codec=%s, mkv probe=%d)\n",
+  printf("[video] tpk: in the subtitle cue in %u s (track=%d, lang=%s, codec=%s, MKV probe=%d)\n",
          LEG_SEM_CUE_MS / 1000u, faixa, faixaLeg[l].idioma[0] ? faixaLeg[l].idioma : "-",
          faixaLeg[l].codec[0] ? faixaLeg[l].codec : "unknown", mkvEstado);
   fflush(stdout);
@@ -665,7 +665,7 @@ static void abrirSessao(void);
 // vencido). Para o app e um seek: video_pronto segue 1, a posicao fica no alvo
 // e as faixas escolhidas voltam (o mesmo caminho do recarregar da reconexao).
 static void cdnRenovar(double alvo, const char *porque) {
-  printf("[fonte-cdn] CDN link is %u min old (limit %u min): %s at %.1f s reopens with a fresh link\n",
+  printf("[fonte-cdn] CDN link is %u min old (limit %u min): %s at %.1f s reopens with the fresh link\n",
          (unsigned)(cdnIdade() / 60000u), cdnG.validade_ms ? cdnG.validade_ms() / 60000u : 0u, porque, alvo);
   fflush(stdout);
   reconAudio = audioAtual; reconLeg = legAtual; reconFaixasPend = 1;
@@ -781,7 +781,7 @@ static void mfBombear(void) {
   // A TV recusou seek e nao ha o que consertar: diz uma vez, em vez do nada.
   if (atomic_load(&mfRecusas) > 0 && !mf.ativo && !mf.avisou && (e == MKVFIX_SEM_INDICE || e == MKVFIX_NORMAL)) {
     mf.avisou = 1;
-    printf("[mkvfix] the TV refused a seek and the header has %s\n",
+    printf("[mkvfix] the TV refused the seek and the header has %s\n",
            e == MKVFIX_SEM_INDICE ? "no index to point to (nothing to fix)" : "its index listed (not the hidden-index case)");
     fflush(stdout);
     if (e == MKVFIX_SEM_INDICE) atomic_store(&mfAviso, 1);
@@ -828,7 +828,7 @@ static void abrirSessao(void) {
   temRoi = 0;
   sessao++;
   velEnviada = 100;   // Player novo no host: nasce em 1x
-  if (!hAbrir) { falhou = 1; printf("[video] tpk: host sem player\n"); return; }
+  if (!hAbrir) { falhou = 1; printf("[video] tpk: host without player\n"); return; }
   if (cv.ativo) {
     // O player le do servidor local; os cabecalhos do addon sao da fonte (o
     // servidor ja os usa), nao do 127.0.0.1.
@@ -895,7 +895,7 @@ int video_tocar(const char *u) {
       MkvFaixa *fx = calloc(MKV_MAX_FAIXAS, sizeof *fx);
       int n = fx ? mkv_faixas_do_trecho(cab, cabN, fx, MKV_MAX_FAIXAS, NULL, 0, NULL) : 0;
       if (n > 0) {
-        printf("[mkv] sonda pelo trecho da pre-busca (%ld bytes, sem rede, antes de abrir): %d faixa(s)\n", cabN, n);
+        printf("[mkv] probe by the range of the pre-search (%ld bytes, without network, before of open): %d track(s)\n", cabN, n);
         guardarMkv(fx, n); mkvEstado = 3;
       }
       free(fx); free(cab);
@@ -921,7 +921,7 @@ static void guardarMkv(const MkvFaixa *fx, int n) {
   int i;
   memcpy(mkvFx, fx, sizeof mkvFx);
   for (i = 0; i < n; i++)
-    printf("[mkv] faixa num=%d tipo=%d codec=%s idioma=%s nome=%s forcada=%d canais=%d\n",
+    printf("[mkv] track num=%d type=%d codec=%s language=%s name=%s forcada=%d channels=%d\n",
            fx[i].numero, fx[i].tipo, fx[i].codec, fx[i].idioma[0] ? fx[i].idioma : "-",
            fx[i].nome[0] ? fx[i].nome : "-", fx[i].forcado, fx[i].canais);
   fflush(stdout);
@@ -938,7 +938,7 @@ static void *fioMkv(void *arg) {
   rede_lateral(1);
   n = fx ? mkv_faixas(p->url, fx, MKV_MAX_FAIXAS) : 0;
   if (p->geracao == mkvGeracao) {
-    printf("[mkv] sonda pela rede: %d faixa(s)\n", n);
+    printf("[mkv] probe by the network: %d track(s)\n", n);
     if (n > 0) guardarMkv(fx, n);
     else mkvNaoMkv = 1;
     mkvEstado = 3;
@@ -1096,7 +1096,7 @@ static void montarListaConvertida(void) {
   audioAtual = sel; nAudio = na; nLeg = nl;
   if (legAtual >= nLeg) legAtual = -1;
   if (ordLeg >= 0) for (i = 0; i < nl; i++) if (l[i].ordinalMkv == ordLeg) legAtual = i;
-  printf("[dts-tpk] menu: %d audio e %d legenda(s) de texto do arquivo; tocando faixa %d (%s)%s\n", na, nl, cv.track,
+  printf("[dts-tpk] menu: %d audio and %d subtitle(s) of text of the file; playing track %d (%s)%s\n", na, nl, cv.track,
          na ? faixaAudio[sel].rotulo : "-", legAtual >= 0 ? i18n(", legenda escolhida mantida") : "");
   fflush(stdout);
 }
@@ -1134,7 +1134,7 @@ static void acrescentarRecusadas(void) {
     n++;
   }
   if (n) {
-    printf("[dts-tpk] menu: %d faixa(s) DTS/TrueHD do arquivo acrescentadas ao audio da TV (convertem se escolhidas)\n", n);
+    printf("[dts-tpk] menu: %d track(s) DTS/TrueHD of the file acrescentadas to the audio of the TV (convertem if escolhidas)\n", n);
     fflush(stdout);
   }
 }
@@ -1158,7 +1158,7 @@ static int convAbrirSessao(int ordinal, int modo, double pos, char *url, size_t 
   dts_remux_set_audio_offset_ms(ajustes_audio_offset_ms());
   if (dts_tpk_abrir(urlAtual, cabecalhos, ordinal, !ajustes_dts_ac3(), modo, pos, url, n))
     return 1;
-  printf("[dts-tpk] conversao nao comecou (servidor/FFmpeg indisponivel); fica o original\n");
+  printf("[dts-tpk] conversion not started (server/FFmpeg unavailable); stays the original\n");
   fflush(stdout);
   cv.desistiu = 1;
   return 0;
@@ -1171,7 +1171,7 @@ static int modoProg(int modo) { return modo == DTSTPK_PROG_TS; }
 static void convReabrir(double alvo, const char *porque) {
   if (!cv.fonteTocou) return;
   cv.reabrindo = 1; cv.posMantida = alvo; cv.reabriuEm = SDL_GetTicks();
-  printf("[dts-tpk] reabrindo o convertido em %.1f s (%s): para o app e um seek\n", alvo, porque);
+  printf("[dts-tpk] reopening the converted in %.1f s (%s): to the app and one seek\n", alvo, porque);
   fflush(stdout);
 }
 
@@ -1208,7 +1208,7 @@ static int convIniciar(int track, double pos, const char *motivo) {
   // nao reabre nada; so video_tocar comeca outra fonte.
   if (parado) return 0;
   if (!convAbrirSessao(ordinalAudio(track), modo, pos, url, sizeof url)) return 0;
-  printf("[dts-tpk] convertendo a faixa %d do MKV (audio %d; %s %d canais%s%s) a partir de %.1f s, modo %s, saida %s; motivo: %s\n",
+  printf("[dts-tpk] convertendo the track %d of the MKV (audio %d; %s %d channels%s%s) the partir of %.1f s, mode %s, exit %s; reason: %s\n",
          track, ordinalAudio(track), m ? m->codec : "?", m ? m->canais : 0, m && m->idioma[0] ? ", " : "", m ? m->idioma : "", pos,
          nomeModo(modo), saidaRotulo(m ? m->canais : 6), motivo);
   fflush(stdout);
@@ -1223,7 +1223,7 @@ static void convRefazerProg(void) {
   char url[256];
   double pos = cv.inicio;
   int track = cv.track;
-  printf("[dts-tpk] HLS nao serve para esta fonte (%s): refazendo no modo %s a partir de %.1f s\n",
+  printf("[dts-tpk] HLS not serve to this source (%s): refazendo in the mode %s the partir of %.1f s\n",
          dts_tpk_erro(), nomeModo(DTSTPK_PROG_TS), pos);
   fflush(stdout);
   dts_tpk_fechar();
@@ -1254,7 +1254,7 @@ static void convSondar(int modo, const char *motivo) {
   if (parado || cv.ativo || cv.sondando || !convPossivel() || strstr(urlAtual, ".m3u8")) return;
   if (!convAbrirSessao(-1, modo, video_pos(), cv.url, sizeof cv.url)) return;
   cv.sondando = 1; cv.modo = modo;
-  printf("[dts-tpk] %s, %s: o conversor procura DTS/TrueHD na fonte (modo %s); o original segue tocando\n",
+  printf("[dts-tpk] %s, %s: the conversor procura DTS/TrueHD in the source (mode %s); the original segue playing\n",
          semCabecalho() ? "MP4" : "MKV", motivo, nomeModo(modo));
   fflush(stdout);
 }
@@ -1265,7 +1265,7 @@ static void convDesistir(const char *motivo) {
   // Antes do primeiro quadro o player ainda nao tem posicao: vale onde o
   // convertido abriu (ou o seek pedido no meio).
   double pos = cv.jaTocou ? video_pos() : cv.seekPend ? cv.seekAlvo : cv.inicio;
-  printf("[dts-tpk] desisti da conversao: %s; voltando a fonte original (sem som) em %.1f s\n", motivo, pos);
+  printf("[dts-tpk] desisti of the conversion: %s; voltando the source original (without sound) in %.1f s\n", motivo, pos);
   fflush(stdout);
   dts_tpk_fechar();
   cv.ativo = 0; cv.desistiu = 1; cv.prog = 0; cv.deslocOk = 1;
@@ -1278,7 +1278,7 @@ static void convDesistir(const char *motivo) {
 // quando as faixas chegarem, escolhe a de mesmo rotulo (cv.rotuloVolta).
 static void convVoltar(void) {
   double pos = video_pos();
-  printf("[dts-tpk] voltando ao audio da TV (%s) em %.1f s\n", cv.rotuloVolta, pos);
+  printf("[dts-tpk] voltando to the audio of the TV (%s) in %.1f s\n", cv.rotuloVolta, pos);
   fflush(stdout);
   dts_tpk_fechar();
   cv.ativo = 0; cv.prog = 0; cv.deslocOk = 1; cv.voltar = 1;
@@ -1315,7 +1315,7 @@ static void avaliarAudioTv(void) {
   }
   audioLogado = 1;
   if (!nRec) return;
-  printf("[audio] TV recusou %s: faixas da TV=%d, no arquivo=%d [%s]%s\n", recusados, nTv, nArq, lista,
+  printf("[audio] TV refused %s: tracks of the TV=%d, in the file=%d [%s]%s\n", recusados, nTv, nArq, lista,
          nRec == nArq && nTv == 0 ? " -> sem audio tocavel" : "");
   fflush(stdout);
   if (nRec == nArq && nTv == 0) {
@@ -1323,7 +1323,7 @@ static void avaliarAudioTv(void) {
     if (t > 0 && convIniciar(t, video_pos(), i18n("a TV nao listou audio e o arquivo so tem DTS/TrueHD"))) return;
     if (!cv.offLogado && ajustes_dts_tpk_modo() == DTSTPK_DESLIGADO) {
       cv.offLogado = 1;
-      printf("[dts-tpk] teste Desligado: tocando o original (sem som), como o master\n");
+      printf("[dts-tpk] teste Off: playing the original (without sound), the master\n");
       fflush(stdout);
     }
     audioNaoSup = 1;
@@ -1340,7 +1340,7 @@ static void sondaMkv(double pos) {
     if (mkvass_cabecalho(urlAtual, NULL, NULL) && mkvass_cabecalho(urlAtual, &cab, &cabN)) {
       MkvFaixa *fx = calloc(MKV_MAX_FAIXAS, sizeof *fx);
       int n = fx ? mkv_faixas_do_trecho(cab, cabN, fx, MKV_MAX_FAIXAS, NULL, 0, NULL) : 0;
-      printf("[mkv] sonda pelo trecho da pre-busca (%ld bytes, sem rede): %d faixa(s)\n", cabN, n);
+      printf("[mkv] probe by the range of the pre-search (%ld bytes, without network): %d track(s)\n", cabN, n);
       fflush(stdout);
       if (n > 0) { guardarMkv(fx, n); mkvEstado = 3; }
       free(fx); free(cab);
@@ -1378,7 +1378,7 @@ static void sondaMkv(double pos) {
     // PGS: o player nao lista; entra no fim da lista, com o ordinal do arquivo.
     nLeg = faixasmkv_acrescentar_imagem(faixaLeg, nLeg, MAX_FAIXAS, mkvFx, mkvN);
     if (legOcultas()) legendasDoArquivo();
-    printf("[mkv] %d rotulo(s) de faixa vindos do cabecalho\n", m);
+    printf("[mkv] %d rotulo(s) of track coming of the header\n", m);
     fflush(stdout);
     // Voltando do convertido: a faixa que a pessoa escolheu, pelo rotulo.
     if (cv.voltar) {
@@ -1440,7 +1440,7 @@ static void escolhasPendentes(void) {
     // the log would show "first frame" at 2730.12s one tick into the session.
     printf("[video] tpk: first frame at %.2fs\n", video_pos());
     if (cv.ativo && !cv.tocou)
-      printf("[dts-tpk] primeiro quadro do convertido %u ms depois de abrir (modo %s, %s)\n",
+      printf("[dts-tpk] first frame of the converted %u ms after of open (mode %s, %s)\n",
              (unsigned)(agora - cv.abriuEm), nomeModo(cv.modo),
              !strncmp(cv.url, "http://127.0.0.1:", 17) ? "127.0.0.1" : "IP da rede");
     if (cv.ativo) cv.tocou = cv.jaTocou = 1;
@@ -1503,7 +1503,7 @@ static void vigiarPlayer(double pos) {
     vigiaAtiva = 1; progressoPos = pos; progressoEm = agora; return;
   }
   if (agora - progressoEm < TPK_PRESO_MS) return;
-  printf("[video] tpk preso: relogio %.3fs sem andar ha %u ms; parar e recuperar\n",
+  printf("[video] tpk preso: relogio %.3fs without andar there is %u ms; stop and recuperar\n",
          pos, (unsigned)(agora - progressoEm));
   fflush(stdout);
   // Mesma maquina limitada da reconexao: nao cria um loop paralelo infinito.
@@ -1546,7 +1546,7 @@ static void convBombear(void) {
   if (cv.sondando) {
     int e = dts_tpk_estado(), nTv = faixasDaTv();
     if (nTv > 0) {
-      printf("[dts-tpk] a TV listou %d faixa(s) de audio: sem conversao\n", nTv);
+      printf("[dts-tpk] the TV listou %d track(s) of audio: without conversion\n", nTv);
       fflush(stdout);
       dts_tpk_fechar(); cv.sondando = 0; cv.desistiu = 1;
     } else if (e == DTSTPK_FALHOU && dts_tpk_sem_indice() && !cv.refezProg) {
@@ -1555,7 +1555,7 @@ static void convBombear(void) {
       dts_tpk_fechar(); cv.sondando = 0; cv.refezProg = 1;
       convSondar(modo, i18n("sem indice de quadros-chave para o HLS"));
     } else if (e == DTSTPK_FALHOU) {
-      printf("[dts-tpk] o conversor nao converte esta fonte (%s): fica o original\n", dts_tpk_erro());
+      printf("[dts-tpk] the conversor not converte this source (%s): stays the original\n", dts_tpk_erro());
       fflush(stdout);
       dts_tpk_fechar(); cv.sondando = 0; cv.desistiu = 1;
       if (cv.naoSup) audioNaoSup = 1;
@@ -1565,7 +1565,7 @@ static void convBombear(void) {
       double pos = video_pos();
       snprintf(url, sizeof url, "%s", cv.url);
       if (modoProg(cv.modo)) dts_tpk_url_em(pos, url, sizeof url);
-      printf("[dts-tpk] convertendo o audio da fonte sem cabecalho MKV (%s) a partir de %.1f s, modo %s, saida %s; motivo: %s\n",
+      printf("[dts-tpk] convertendo the audio of the source without header MKV (%s) the partir of %.1f s, mode %s, exit %s; reason: %s\n",
              dts_tpk_caminho(), pos, nomeModo(cv.modo), saidaRotulo(6),
              cv.naoSup ? "a TV acusou NotSupportedAudioCodec" : i18n("a TV nao listou audio"));
       fflush(stdout);
@@ -1601,7 +1601,7 @@ static void convBombear(void) {
   // do Start, como no recarregar da reconexao.
   if (cv.buscarMs >= 0 && pronto && tocando) {
     if (hBuscar) hBuscar(cv.buscarMs);
-    printf("[dts-tpk] seek para %.1f s depois de abrir o convertido\n", cv.buscarMs / 1000.0);
+    printf("[dts-tpk] seek to %.1f s after of open the converted\n", cv.buscarMs / 1000.0);
     fflush(stdout);
     cv.seekPend = 1; cv.seekAlvo = cv.buscarMs / 1000.0; cv.seekEm = agora;
     cv.buscarMs = -1;
@@ -1617,7 +1617,7 @@ static void convBombear(void) {
       else if (raw < 3.0) { cv.desloc = base; como = i18n("relativa ao comeco do fluxo"); }
       else { cv.desloc = base - raw; como = "desconhecida (ajustada pelo quadro-chave)"; }
       cv.deslocOk = 1;
-      printf("[dts-tpk] progressivo: o player informou %.2f s com o fluxo comecando em %.3f s: posicao %s, desloc %+.2f s\n",
+      printf("[dts-tpk] progressivo: the player informou %.2f s with the stream comecando in %.3f s: position %s, desloc %+.2f s\n",
              raw, base, como, cv.desloc);
       fflush(stdout);
     }
@@ -1630,12 +1630,12 @@ static void convBombear(void) {
     if (baseEm != cv.seekEm) { baseEm = cv.seekEm; base = -1; }
     if (base < 0 && fabs(p - cv.seekAlvo) < 2.5 && p >= cv.seekAlvo - 0.5) base = p;
     if (base >= 0 && p >= base + 0.3) {
-      printf("[dts-tpk] seek para %.1f s: tocando de novo em %u ms (posicao %.2f s, modo %s)\n", cv.seekAlvo,
+      printf("[dts-tpk] seek to %.1f s: playing of new in %u ms (position %.2f s, mode %s)\n", cv.seekAlvo,
              (unsigned)(agora - cv.seekEm), p, nomeModo(cv.modo));
       fflush(stdout);
       cv.seekPend = 0;
     } else if ((int)(agora - cv.seekEm) > 30000) {
-      printf("[dts-tpk] seek para %.1f s: posicao %.2f s depois de 30 s\n", cv.seekAlvo, p);
+      printf("[dts-tpk] seek to %.1f s: position %.2f s after of 30 s\n", cv.seekAlvo, p);
       fflush(stdout);
       cv.seekPend = 0;
     }
@@ -1650,7 +1650,7 @@ static void reabrindoVigiar(void) {
   double p;
   if (!cv.reabrindo) return;
   if (!ativo || falhou || agora - cv.reabriuEm > 60000u) {
-    if (ativo && !falhou) { printf("[dts-tpk] reabrindo: sem quadro em 60 s, o app ve o estado real\n"); fflush(stdout); }
+    if (ativo && !falhou) { printf("[dts-tpk] reopening: without frame in 60 s, the app ve the state real\n"); fflush(stdout); }
     cv.reabrindo = 0; return;
   }
   if (!pronto || !tocando || cv.buscarMs >= 0 || reconBuscarMs >= 0 || recon.pendente ||
@@ -1661,7 +1661,7 @@ static void reabrindoVigiar(void) {
   // por 1 ms, e a conta sem sinal dava 4 bilhoes (soltava em posicao 0).
   if (p < 0.3 && (int)(agora - cv.reabTocandoEm) < 10000) return;
   if (fabs(p - cv.posMantida) > 20.0 && (int)(agora - cv.reabTocandoEm) < 10000) return;
-  printf("%s reaberto em %u ms: posicao %.2f s (alvo %.1f s)\n", cv.ativo ? "[dts-tpk]" : "[fonte-cdn]",
+  printf("%s reaberto in %u ms: position %.2f s (target %.1f s)\n", cv.ativo ? "[dts-tpk]" : "[fonte-cdn]",
          (unsigned)(agora - cv.reabriuEm), p, cv.posMantida);
   fflush(stdout);
   cv.reabrindo = 0;
@@ -1715,7 +1715,7 @@ void video_bombear(void) {
       if (cv.ativo) { cv.seekPend = 1; cv.seekAlvo = ms / 1000.0; cv.seekEm = SDL_GetTicks(); }
     }
     vigiaAtiva = 0;
-    printf("[video] reconexao: retomado em %ds\n", ms / 1000);
+    printf("[video] reconnect: retomado in %ds\n", ms / 1000);
     fflush(stdout);
   }
   if (reconPausa >= 0 && pronto && tocando && reconBuscarMs < 0 && !reconErroPend && !recon.pendente) {
@@ -1747,7 +1747,7 @@ void video_bombear(void) {
       fflush(stdout);
       reconErroPend = 0; reconLinhaRede = 0;
     } else if ((unsigned)reconErroCod == TPK_ERRO_AUDIO && !reconIniciou && convPossivel()) {
-      printf("[dts-tpk] the TV refused the audio codec: the converter takes over (not a failed source; %u s to start)\n",
+      printf("[dts-tpk] the TV refused the audio codec: the converter takes over (not the failed source; %u s to start)\n",
              RESGATE_MS / 1000u);
       fflush(stdout);
       resgateAte = (agora + RESGATE_MS) | 1u;
@@ -1762,7 +1762,7 @@ void video_bombear(void) {
     // reconexao abre de novo pelo link do addon, que da um link novo do CDN.
     if (!rede && cdn.usado && !cv.ativo && reconIniciou && !recon.tentativa) {
       rede = 1;
-      printf("[fonte-cdn] player error 0x%x after playing with a CDN link (%u min old): reconnecting with a fresh link\n",
+      printf("[fonte-cdn] player error 0x%x after playing with the CDN link (%u min old): reconnecting with the fresh link\n",
              (unsigned)reconErroCod, (unsigned)(cdnIdade() / 60000u));
       fflush(stdout);
     }
@@ -1774,19 +1774,19 @@ void video_bombear(void) {
       if (alvoMs >= 0) recon.alvo = alvoMs / 1000.0;
       if (!antes) { reconAudio = audioAtual; reconLeg = legAtual; }
       if (recon.tentativa != antes) {
-        printf("[video] conexao caiu (0x%x): tentativa %d/%d, espera %us\n",
+        printf("[video] connection fell (0x%x): attempt %d/%d, waits %us\n",
                (unsigned)reconErroCod, recon.tentativa, NV_RECON_MAX,
                nv_recon_espera_ms(recon.tentativa) / 1000u);
         fflush(stdout);
       }
       bufferando = 0;
     } else {
-      if (recon.esgotou) { printf("[video] reconexao: desistiu depois de %d tentativas\n", NV_RECON_MAX); fflush(stdout); }
+      if (recon.esgotou) { printf("[video] reconnect: desistiu after of %d attempts\n", NV_RECON_MAX); fflush(stdout); }
       falhou = 1;
     }
   }
   if (nv_recon_vencida(&recon, SDL_GetTicks())) {
-    printf("[video] reconectando: alvo %.0fs, tentativa %d\n", recon.alvo, recon.tentativa);
+    printf("[video] reconectando: target %.0fs, attempt %d\n", recon.alvo, recon.tentativa);
     fflush(stdout);
     reconFaixasPend = 1;
     reconBuscarMs = recon.alvo > 1.0 ? (int)(recon.alvo * 1000.0) : -1;
@@ -1799,7 +1799,7 @@ void video_bombear(void) {
         if (dts_tpk_url_em(alvo, cv.url, sizeof cv.url)) {
           cv.seekPend = 1; cv.seekAlvo = alvo; cv.seekEm = SDL_GetTicks();
         } else {
-          printf("[dts-tpk] reconexao: o servidor nao deu o fluxo em %.1f s; reabrindo o fluxo atual\n", alvo);
+          printf("[dts-tpk] reconnect: the server not deu the stream in %.1f s; reopening the stream current\n", alvo);
           fflush(stdout);
         }
       }
@@ -1860,14 +1860,14 @@ void video_buscar(double s) {
   if (cv.ativo && cv.prog) {
     // Progressivo: o fluxo recomeca no quadro-chave antes de `s` (?t=).
     if (dts_tpk_url_em(s, cv.url, sizeof cv.url)) {
-      printf("[dts-tpk] seek progressivo para %.1f s: fluxo novo\n", s);
+      printf("[dts-tpk] seek progressivo to %.1f s: stream new\n", s);
       fflush(stdout);
       cv.deslocOk = 0;
       convReabrir(s, "seek");
       abrirSessao();
     } else {
       // Nunca um seek cru no fluxo progressivo (o player nao sabe buscar nele).
-      printf("[dts-tpk] seek progressivo para %.1f s: o servidor nao deu o fluxo novo; fica onde esta\n", s);
+      printf("[dts-tpk] seek progressivo to %.1f s: the server not deu the stream new; stays where this\n", s);
       fflush(stdout);
       cv.seekPend = 0;
     }
@@ -2051,7 +2051,7 @@ void video_janela_fonte(int sx, int sy, int sw, int sh, int dx, int dy, int dw, 
   // O plano maior que o painel (retrato no cartao) nao tem cover possivel.
   if (cartao && (W > TPK_TELA_W || H > TPK_TELA_H)) { cartaoSemCover = 1; cartaoEncaixar(dx, dy, dw, dh, "cover maior que o painel"); return; }
 
-  printf("[video] tpk recorte %d,%d %dx%d de %.0fx%.0f -> roi %d,%d %dx%d\n",
+  printf("[video] tpk crop %d,%d %dx%d of %.0fx%.0f -> roi %d,%d %dx%d\n",
          sx, sy, sw, sh, qw, qh, X, Y, W, H);
   fflush(stdout);
   if (cartao) cartaoModo("cover", "recorte de fonte");
@@ -2076,7 +2076,7 @@ void video_janela_fonte(int sx, int sy, int sw, int sh, int dx, int dy, int dw, 
   if (!cartao && !NV_TPK_ZOOM_ROI && !NV_TPK_PLAYER_RECORTE && !zoomRoi && !roiNaTela(X, Y, W, H)) {
     if (roiForaLogado != sessao) {
       roiForaLogado = sessao;
-      printf("[video] tpk: roi fora da tela nao vai ao plano, fica o destino %d,%d %dx%d (sem zoom)\n",
+      printf("[video] tpk: roi outside of the screen not vai to the plan, stays the destino %d,%d %dx%d (without zoom)\n",
              dx, dy, dw, dh);
       fflush(stdout);
     }
@@ -2210,7 +2210,7 @@ void video_tpk_log_host(const char *linha) {
   // Video.cs loga o nome do enum PlayerError do Tizen.Multimedia, que e
   // "AudioCodecNotSupported" (log do S95C, 16/10); o outro e o nome do CAPI.
   if (!strncmp(linha, "erro NotSupportedAudioCodec", 27) || !strncmp(linha, "erro AudioCodecNotSupported", 27)) {
-    printf("[audio] TV recusou o audio da fonte: player acusou NotSupportedAudioCodec (faixas da TV=%d)\n", nAudio);
+    printf("[audio] TV refused the audio of the source: player acusou NotSupportedAudioCodec (tracks of the TV=%d)\n", nAudio);
     fflush(stdout);
     // Com a conversao possivel, o fio do app decide (convBombear); sem ela, o
     // aviso de sempre.
@@ -2229,7 +2229,7 @@ void video_tpk_log_host(const char *linha) {
   }
   if (!strstr(linha, "interrompido: ResourceConflict") || !janelaVisivel) return;
   tocando = 0;
-  if (!conflito) { printf("[video] tpk: outro app tomou o video da TV; trailers automaticos desligados nesta sessao\n"); fflush(stdout); }
+  if (!conflito) { printf("[video] tpk: other app tomou the video of the TV; trailers automaticos off in this session\n"); fflush(stdout); }
   conflito = 1;
 }
 int  video_n_audio(void) { return nAudio; }
@@ -2282,7 +2282,7 @@ void video_escolher_legenda(int i) {
   // legenda nenhuma, entao nada vai ao player.
   if (i >= 0 && cv.ativo) {
     legAtual = i; legPend = -1; legendaLimpar(1);
-    printf("[dts-tpk] legenda %d (%s, %s) sem faixa no fluxo convertido: so o overlay do app desenha texto\n",
+    printf("[dts-tpk] subtitle %d (%s, %s) without track in the stream converted: only the overlay of the app desenha text\n",
            i, faixaLeg[i].rotulo, faixaLeg[i].codec[0] ? faixaLeg[i].codec : "?");
     fflush(stdout);
     return;

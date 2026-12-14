@@ -422,7 +422,7 @@ static void montar(void) {
     }
     l = navL(A_P_FOTO, "aj_image", "Mostrar minha foto", NULL); if (l) l->sw = rasc.foto ? 1 : 0;
     l = navL(A_P_REC, "aj_eye", "Mostrar o que assisti recentemente", NULL); if (l) l->sw = rasc.recentes ? 1 : 0;
-    navL(A_P_ATIV, "aj_activity", "Atividade para amigos", rotuloAtiv(rasc.ativ));
+    navL(A_P_ATIV, "aj_activity", i18n("Atividade para amigos"), rotuloAtiv(rasc.ativ));
     l = navL(A_P_APAGAR, "aj_delete", confirmando >= 0 ? "Apagar tudo? OK confirma" : "Apagar meus dados sociais", NULL);
     if (l) l->perigo = 1;
   } else if (pagina == PG_GEN) {

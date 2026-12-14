@@ -154,7 +154,7 @@ static void *fioFn(void *u) {
   pthread_mutex_unlock(&trava);
   if (corpo) {
     if (vivo && !curadoria_receber(corpo))
-      printf("[curadoria] corpo sem recomendacao\n");
+      printf("[curadoria] body without recomendacao\n");
     free(corpo);
   }
   fflush(stdout);

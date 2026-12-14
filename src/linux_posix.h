@@ -40,6 +40,11 @@ void nv_posix_gamepad_iniciar(void);
 // Rewrite a controller event into the key event the app already handles.
 // 1 = the event was rewritten, 0 = leave it alone.
 int  nv_posix_gamepad_evento(union SDL_Event *e);
+#include <stddef.h>
+// Open an http(s) link outside the app: desktop portal, xdg-open, the default
+// browser, then the known browsers. 1 = opened; `metodo` gets the name of the
+// one that worked. Every attempt goes to /tmp/nuvio.log with its exit code.
+int  nv_posix_abrir_url(const char *url, char *metodo, size_t n);
 
 #endif /* NV_LINUX_DESKTOP && !_WIN32 */
 #endif /* NV_LINUX_POSIX_H */

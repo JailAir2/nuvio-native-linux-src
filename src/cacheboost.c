@@ -3,7 +3,12 @@
 #include <math.h>
 #include <pthread.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#ifdef NV_LINUX_DESKTOP
+#include "dados.h"    // v2.21: o volume fica salvo entre sessoes
+#include "video.h"    // v2.21: volume de verdade no mpv embutido
+#endif
 
 // Reports arrive from the Android main thread (JNI); the UI reads on the SDL
 // thread. One short mutex, never held across a call out of this file.
@@ -17,7 +22,10 @@ static int simulado = -1;
 
 int cacheboost_suportado(void) {
   if (simulado >= 0) return simulado;
-#ifdef NV_ANDROID
+  // v2.21: o build de Linux tambem tem controle de volume (mpv embutido).
+  // Antes so o Android respondia 1, e a folha de audio dizia "volume nao
+  // disponivel neste build".
+#if defined(NV_ANDROID) || defined(NV_LINUX_DESKTOP)
   return 1;
 #else
   return 0;
@@ -79,11 +87,36 @@ void cacheboost_cache_texto(char *b, size_t n) {
   }
 }
 
+// v2.21: o volume salvo da ultima vez. Ler uma vez, no comeco da sessao.
+static int volumeLido;
+static void carregarVolume(void) {
+  if (volumeLido) return;
+  volumeLido = 1;
+#ifdef NV_LINUX_DESKTOP
+  {
+    char *t = dados_ler("volume.txt");
+    if (t) {
+      int v = atoi(t);
+      free(t);
+      if (v < CB_VOL_MIN) v = CB_VOL_MIN;
+      if (v > CB_VOL_MAX) v = CB_VOL_MAX;
+      volume = v;
+      video_volume(volume);
+      printf("[volume] read %d%%\n", volume);
+      fflush(stdout);
+    }
+  }
+#endif
+}
+
 void cacheboost_sessao(void) {
   pthread_mutex_lock(&trava);
   memset(&cache, 0, sizeof cache);
   avisoPendente = avisoMostrado = 0;
   volume = CB_VOL_NORMAL;
+  pthread_mutex_unlock(&trava);
+  carregarVolume();
+  pthread_mutex_lock(&trava);
   ganho = CB_GANHO_DESCONHECIDO;
   pthread_mutex_unlock(&trava);
 }
@@ -120,6 +153,20 @@ int cacheboost_volume_passo(int dir) {
   return v;
 }
 
+// v2.25: passo do player (L1/R1): 5 em 5, de 0 a 100. Nao usa o teto de
+// passthrough: o player so anda na faixa normal do volume.
+int cacheboost_volume_player_passo(int dir) {
+  int v;
+  pthread_mutex_lock(&trava);
+  v = volume + (dir > 0 ? CB_VOL_PLAYER_PASSO : dir < 0 ? -CB_VOL_PLAYER_PASSO : 0);
+  v = (v / CB_VOL_PLAYER_PASSO) * CB_VOL_PLAYER_PASSO;
+  if (v < 0) v = 0;
+  if (v > CB_VOL_NORMAL) v = CB_VOL_NORMAL;
+  volume = v;
+  pthread_mutex_unlock(&trava);
+  return v;
+}
+
 int cacheboost_volume_acima(void) { return cacheboost_volume() > CB_VOL_NORMAL; }
 
 void cacheboost_ganho_relato(int estado) {
@@ -148,12 +195,26 @@ int cacheboost_buffer_mb(int opcao, long livreMb) {
   // DTS keeps one active 4 MiB range in addition to the queued buffer.
   while (mb && (livreMb < 0 || livreMb - mb - 4 < CB_BUFFER_PISO_MB)) mb = mb > 64 ? mb / 2 : 0;
   if (mb != pedido)
-    printf("[buffer] %d MiB pedido, %d MiB usado (livre %ld MiB, piso %d)\n", pedido, mb, livreMb, CB_BUFFER_PISO_MB);
+    printf("[buffer] %d MiB request, %d MiB usado (free %ld MiB, piso %d)\n", pedido, mb, livreMb, CB_BUFFER_PISO_MB);
   return mb;
 }
 
+#ifdef NV_LINUX_DESKTOP
+// v2.21: volume de verdade no player embutido, e o valor fica salvo.
+void cacheboost_backend_ganho(int pct) {
+  char b[16];
+  video_volume(pct);
+  snprintf(b, sizeof b, "%d\n", pct);
+  dados_gravar("volume.txt", b);
+  printf("[volume] %d%%\n", pct);
+  fflush(stdout);
+}
+#endif
+
 #ifndef NV_ANDROID
+#ifndef NV_LINUX_DESKTOP
 void cacheboost_backend_ganho(int pct) { (void)pct; }
+#endif
 void cacheboost_backend_cache(int mb) { (void)mb; }
 void cacheboost_backend_titulo(const char *id) { (void)id; }
 void cacheboost_backend_descartar(void) { }

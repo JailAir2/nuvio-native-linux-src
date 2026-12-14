@@ -630,7 +630,7 @@ static void *buscar(void *arg) {
     pthread_mutex_unlock(&trava);
     free(bruto);
     if (achou) {
-      printf("[frases] %s: cache (%d frases, %d fatos), 0 pedidos\n",
+      printf("[frases] %s: cache (%d sentences, %d facts), 0 requests\n",
              imdb, nFrases, nFatos);
       fflush(stdout);
       finalizar(imdb);
@@ -743,7 +743,7 @@ static void *buscar(void *arg) {
   // gravou o vazio. O Wikidata e um servico publico com limite de uso; isto vai
   // acontecer de novo.
   if (!strcmp(imdb, imdbPedido) && respondeu) gravarCache();
-  printf("[frases] %s: %d frases, %d fatos\n", imdb, nFrases, nFatos);
+  printf("[frases] %s: %d sentences, %d facts\n", imdb, nFrases, nFatos);
   fflush(stdout);
   pthread_mutex_unlock(&trava);
   finalizar(imdb);

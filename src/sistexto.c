@@ -117,7 +117,7 @@ int st_ime_abrir(int d, const char *inicial, int max) {
 #endif
   estado = ok ? ST_DIGITANDO : ST_PARADO;
   if (!ok) aviso = "O teclado do sistema não abriu.";
-  printf("[texto] teclado do sistema: %s (dono %d)\n", ok ? "aberto" : "falhou", d);
+  printf("[texto] keyboard of the system: %s (dono %d)\n", ok ? "aberto" : "falhou", d);
   fflush(stdout);
   return ok;
 }
@@ -127,7 +127,7 @@ int st_voz_iniciar(int d) {
   if (!st_voz_disponivel()) {
     dono = d; estado = ST_PARADO;
     aviso = "Esta TV não tem reconhecimento de voz. Use o microfone do teclado do sistema.";
-    printf("[voice] unavailable: no registered voice backend (owner=%d)\n", d);
+    printf("[voice] unavailable: in the registered voice backend (owner=%d)\n", d);
     fflush(stdout);
     return 0;
   }
@@ -240,10 +240,10 @@ int st_ler_valor(int d, char *dst, size_t n, int *valorRecebido) {
       case 'R': nivel = (float)atoi(v) / 100.0f; break;
       case 'S':
         mudouEstado(v);
-        printf("[texto] estado: %s\n", v); fflush(stdout);
+        printf("[texto] state: %s\n", v); fflush(stdout);
         if (pedeTeclado) { pedeTeclado = 0; quedaTeclado = 1; return ST_PEDE_TECLADO; }
         break;
-      case 'I': printf("[texto] android: %s\n", v); fflush(stdout); break;
+      case 'I': printf("[texto] Android: %s\n", v); fflush(stdout); break;
       case 'E':
         micTeclado = 0;
         printf("[voice] failed: %s\n", !strcmp(v, "nada") ? "no speech recognized"

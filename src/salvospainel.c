@@ -45,6 +45,7 @@
 #include "botoes.h"
 #include "socialvis.h"
 #include "svdesenho.h"
+#include "postercomum.h"
 #include "recresp.h"
 #include "reacao.h"
 #define NV_ESCALA_TELA   // o arquivo inteiro mede pela tela virtual (escala.h)
@@ -216,6 +217,10 @@ typedef struct {
   // `cat` a categoria da pessoa (0 = nenhuma), `orig` a posicao na ordem de
   // sempre — o desempate de toda ordenacao, para a lista nunca dancar.
   char  fundo[512];
+  // O ID PARA O CARTAZ (v2.32): o caminho unico (postercomum.h) precisa do id
+  // e do tipo. Vem da linha local (salvos_arte_campos) ou do catalogo.
+  char  idArte[96];
+  long  tmdb;
   int   ano, tipoG, cat, orig;
   // ONDE A CELULA MORA, relativo ao topo do conteudo e a esquerda da coluna.
   // Calculado na reconstrucao (montarLayout), nunca por quadro: o desenho, a
@@ -688,6 +693,8 @@ static void vistosAgora(void) {
       memset(l, 0, sizeof *l);
       snprintf(l->id, sizeof l->id, "%s", c->imdb);
       snprintf(l->titulo, sizeof l->titulo, "%s", c->titulo);
+      snprintf(l->idArte, sizeof l->idArte, "%s", c->imdb);
+      l->tmdb = (long)c->tmdb;
       preencherDoCat(l, c);
       l->tipoG = tipoGrupo(c->tipo, l->id, l->serie);
       l->ano = anoDe(l->meta);
@@ -732,12 +739,15 @@ static void reconstruir(void) {
       l->nota   = s->nota;
       l->quandoS = s->quandoS;
       l->serie  = ehSerie(s->tipo, 0);
+      salvos_arte_campos(s, l->idArte, sizeof l->idArte, &l->tmdb);
     } else {
       snprintf(l->id, sizeof l->id, "%s", c->imdb);
       snprintf(l->titulo, sizeof l->titulo, "%s", c->titulo);
       snprintf(l->poster, sizeof l->poster, "%s", c->poster);
       snprintf(l->meta, sizeof l->meta, "%s", c->meta);
       l->nota   = c->nota;
+      snprintf(l->idArte, sizeof l->idArte, "%s", c->imdb);
+      l->tmdb   = (long)c->tmdb;
     }
     // O PROGRESSO SO EXISTE NO CATALOGO. A lista local guarda o que e dela
     // (titulo, poster, quando entrou); posicao de retomada e de progresso.c e
@@ -1826,7 +1836,7 @@ void spainel_abrir(void) {
   animSw = -1.0f;
   reconstruir();
   // AUDITORIA (tools/auditoria-release.sh): o smoke do Mac le esta linha.
-  printf("[spainel] aberto: %d salvos (lista local %d)\n", nLinhas, salvos_n());
+  printf("[spainel] open: %d saved (list local %d)\n", nLinhas, salvos_n());
   fflush(stdout);
   reconstruirSocial();
   reconstruirAgenda();
@@ -2137,7 +2147,7 @@ static void okSocial(void) {
               nPedFeito--;
             }
             snprintf(pedFeito[nPedFeito++], sizeof pedFeito[0], "%s", p->pub);
-            printf("[amigos] pedido %s na aba Amigos\n", pedCol ? "recusado" : "aceito");
+            printf("[amigos] request %s in the aba Amigos\n", pedCol ? "recusado" : "aceito");
             pedCol = 0;
             reconstruirSocial();
             if (foco >= nSocial) foco = nSocial > 0 ? nSocial - 1 : 0;
@@ -2990,7 +3000,8 @@ static void capaArte(GfxRect r, const char *url, float raioPx, float a) {
 // A arte DEITADA de uma recomendacao: o fundo do titulo no catalogo, ou o da
 // metahub pelo id do IMDb (a mesma regra de artemetahub.h). Se ela falhar, o
 // cartaz recortado no mesmo quadro — o cartao continua deitado, de proposito.
-static void capaDeitadaIlha(float dx, float y, float h, const char *imdb, const char *poster, float a) {
+static void capaDeitadaIlha(float dx, float y, float h, const char *imdb, const char *tipo,
+                            const char *poster, float a) {
   GfxRect c = { SP_X + dx + SP_LINHA_X + SP_LINHA_W - SP_LINHA_PADX - SPI_CAPD_W,
                 y + (h - SPI_CAP_H) * 0.5f, SPI_CAPD_W, SPI_CAP_H };
   char arte[512] = "";
@@ -2999,7 +3010,11 @@ static void capaDeitadaIlha(float dx, float y, float h, const char *imdb, const 
   if (it && it->backdrop[0]) snprintf(arte, sizeof arte, "%s", it->backdrop);
   else if (imdb && !strncmp(imdb, "tt", 2))
     snprintf(arte, sizeof arte, "https://images.metahub.space/background/medium/%s/img", imdb);
-  capaArte(c, arte[0] && !tex_falhou(arte) ? arte : poster, SPI_CAP_RAIO, a);
+  // A recomendacao continua DEITADA; so o cartaz de reserva passa pelo
+  // caminho unico, com o id do titulo (v2.32).
+  if (arte[0] && !tex_falhou(arte)) capaArte(c, arte, SPI_CAP_RAIO, a);
+  else capaArte(c, postercomum_campos(NULL, imdb, 0, tipo, poster, NULL, NULL),
+                SPI_CAP_RAIO, a);
 }
 static void capaIlha(float dx, float y, float h, const char *url, float a) {
   GfxRect c = { SP_X + dx + SP_LINHA_X + SP_LINHA_W - SP_LINHA_PADX - SPI_CAP_W,
@@ -3023,6 +3038,15 @@ static void juntar(char *dst, size_t tam, const char *parte) {
 // linhas sao desenhadas em coordenada absoluta, e sem somar o mesmo `dx` do
 // painel elas ficariam paradas no lugar final enquanto a moldura ainda desliza
 // — o conteudo apareceria antes da caixa que o contem.
+// O CARTAZ DA LINHA PELO CAMINHO UNICO (v2.32). Todo cartaz RETRATO do painel
+// pede aqui: addon de arte, depois o cartaz guardado e, por fim, o fundo. A
+// arte DEITADA nao passa por aqui — continua a do catalogo, como sempre.
+static const char *arteLinha(const SPLinha *l) {
+  return postercomum_campos(NULL, l->idArte, l->tmdb,
+                            l->serie ? "series" : "movie",
+                            l->poster, l->fundo, NULL);
+}
+
 static const char *tipoRotulo(const SPLinha *l) {
   switch (l->tipoG) {
     case SPT_CANAL:   return "Canal";
@@ -3084,7 +3108,7 @@ static void desenhaBlocoAberto(int i, float dx, float y, float a) {
   GfxRect row = { lx, y, SP_LINHA_W, hc * e }, faixa = { lx + 18.0f, y + 18.0f, SP_LINHA_W - 36.0f, SP_FAIXA_H };
   superficieItem(row, SP_LINHA_RAIO / row.h, 1.0f, a * (e < 0.3f ? e / 0.3f : 1.0f));
   if (ca > 0.0f) {
-    capaArte(faixa, l->fundo[0] ? l->fundo : l->poster, 22.0f, a * ca);
+    capaArte(faixa, l->fundo[0] ? l->fundo : arteLinha(l), 22.0f, a * ca);
     gfx_veu_base(faixa, 22.0f / faixa.h, 0.62f, 0.7f * a * ca);
 #ifdef NV_TOUCH_UI
     if (telefoneui_ativo()) ctx_inline_recorte((GfxRect){SP_X + dx, listaTopo(), SP_W, SP_LISTA_BASE - listaTopo()});
@@ -3114,7 +3138,7 @@ static void desenhaLinhaAberta(int i, float dx, float y, float a) {
     txt_desenhar_alpha(t, SP_X + dx + SP_TEXTO_X, y + SP_LINHA_PADY + 8.0f, a * (1.0f - e * 2.0f));
     (void)meta;
   }
-  capaArte(r, l->fundo[0] && e > 0.4f ? l->fundo : l->poster, 10.0f + 12.0f * e, a);
+  capaArte(r, l->fundo[0] && e > 0.4f ? l->fundo : arteLinha(l), 10.0f + 12.0f * e, a);
   if (e > 0.3f) gfx_veu_base(r, (10.0f + 12.0f * e) / r.h, 0.62f, 0.7f * a * e);
 #ifdef NV_TOUCH_UI
   if (telefoneui_ativo()) ctx_inline_recorte((GfxRect){SP_X + dx, listaTopo(), SP_W, SP_LISTA_BASE - listaTopo()});
@@ -3134,7 +3158,7 @@ static void desenhaCelulaGrade(int i, float dx, float y, float a) {
     GfxRect r = { x - 10.0f, y - 10.0f, l->lw + 20.0f, l->lh + 14.0f };
     superficieItem(r, SP_LINHA_RAIO / r.h, f, a);
   }
-  arteCelula(poster, l->poster, 0.06f, a);
+  arteCelula(poster, arteLinha(l), 0.06f, a);
   barraSobreArte(poster, l->progresso, a);
   // O titulo na tinta da ilha: 19 a 88 %, branco cheio no foco.
   { TxtLinha r = txtIlha(TXT_ILHA_SUB, l->titulo, l->lw);
@@ -3159,7 +3183,7 @@ static void desenhaCelulaPaisagem(int i, float dx, float y, float a) {
     GfxRect r = { x - 10.0f, y - 10.0f, l->lw + 20.0f, l->lh + 14.0f };
     superficieItem(r, SP_LINHA_RAIO / r.h, f, a);
   }
-  arteCelula(img, l->fundo[0] ? l->fundo : l->poster, 0.07f, a);
+  arteCelula(img, l->fundo[0] ? l->fundo : arteLinha(l), 0.07f, a);
   barraSobreArte(img, l->progresso, a);
   if (l->progresso > 0 && l->txtRestante[0]) snprintf(apoio, sizeof apoio, "%s", l->txtRestante);
   else if (l->ano > 0) snprintf(apoio, sizeof apoio, "%s · %d", i18n(tipoRotulo(l)), l->ano);
@@ -3199,7 +3223,7 @@ static void desenhaLinha(int i, float dx, float y, float a) {
   // tex_obter em qualquer arte de lista".
   // Esqueleto VISIVEL (#2C2C2C) enquanto nao chega, o mesmo da home: um
   // retangulo da cor do fundo le como card quebrado, nao como carregando.
-  capaArte(poster, l->poster, 10.0f, a);
+  capaArte(poster, arteLinha(l), 10.0f, a);
 
   meta[0] = 0;
   juntar(meta, sizeof meta, i18n(tipoRotulo(l)));
@@ -3285,7 +3309,7 @@ static void desenhaRecLinha(int linha, int idx, float dx, float y, float a, Uint
   // diz a frase do feed — "Gustavo te mandou" — como a primeira do mockup.
   rostoIlha((GfxRect){ px, y + (SPI_H - SPI_AV) * 0.5f, SPI_AV, SPI_AV },
             r->deAvatar, r->deNome, r->de, 0, a, agora);
-  capaDeitadaIlha(dx, y, SPI_H, r->imdb, r->poster, a);
+  capaDeitadaIlha(dx, y, SPI_H, r->imdb, r->tipo, r->poster, a);
   // TITULO · FILME OU SERIE · NOTA: o tipo e a nota continuam (a linha nao
   // dizia se era um filme de duas horas ou oito temporadas), agora em texto.
   // A nota vem do proprio RecItem: o titulo recomendado costuma NAO estar no
@@ -3838,7 +3862,7 @@ static void desenhaAlcancePergunta(float dx, float y0, float a) {
   if (telefoneui_ativo()) { socialPerguntaTelefone(dx, y0, a, 1); return; }
 #endif
   float x = SP_X + dx + SP_PAD, y = y0 + 8.0f;
-  { TxtLinha t = txt_linha(TXT_ILHA_NOME, "Quem vê o que você assiste?", 243, 242, 239, 255);
+  { TxtLinha t = txt_linha(TXT_ILHA_NOME, i18n("Quem vê o que você assiste?"), 243, 242, 239, 255);
     txt_desenhar_alpha(t, x, y, a); y += t.h + 18.0f; }
   y += txt_bloco(TXT_ILHA_SUB,
       "Seus amigos podem ver o que você está assistindo, o que terminou e do que gostou. Nada sai desta TV antes de você escolher.",
@@ -3846,7 +3870,7 @@ static void desenhaAlcancePergunta(float dx, float y0, float a) {
   y += txt_bloco(TXT_ILHA_SUB,
       "Amigos dos seus amigos veem só o título e a ação, sem a sua foto.",
       243, 242, 239, x, y, SP_INTERNO, 27.0f, a * 0.5f, 2) + 14.0f;
-  txt_bloco(TXT_ILHA_SUB, "Dá para mudar quando quiser, no fim desta aba.",
+  txt_bloco(TXT_ILHA_SUB, i18n("Dá para mudar quando quiser, no fim desta aba."),
             243, 242, 239, x, y, SP_INTERNO, 27.0f, a * 0.42f, 2);
 }
 
@@ -3854,7 +3878,7 @@ __attribute__((unused)) static void desenhaSocialVazio(float dx, float y0, float
   float x = SP_X + dx + SP_PAD;
   float y = y0 + 8.0f;
   const char *cod = recomenda_meu_codigo();
-  { TxtLinha t = txt_linha(TXT_ILHA_NOME, "Nenhuma recomendação ainda",
+  { TxtLinha t = txt_linha(TXT_ILHA_NOME, i18n("Nenhuma recomendação ainda"),
                            243, 242, 239, 255);
     txt_desenhar_alpha(t, x, y, a); y += t.h + 14.0f; }
   // EM BLOCO: a coluna do painel tem 688px e a frase tem duas oracoes; numa
@@ -3866,7 +3890,7 @@ __attribute__((unused)) static void desenhaSocialVazio(float dx, float y0, float
     // O CODIGO TAMBEM AQUI, e nao so na tela de amigos: este e o painel que o
     // dono abre com uma tecla, e ditar seis caracteres ao telefone e a acao que
     // resolve uma lista vazia sem depender de ninguem ter aceitado aparecer.
-    TxtLinha r = txt_linha(TXT_ILHA_SUB, "Seu código", 243, 242, 239, 255);
+    TxtLinha r = txt_linha(TXT_ILHA_SUB, i18n("Seu código"), 243, 242, 239, 255);
     TxtLinha c = txt_linha(TXT_TITULO2, cod, 243, 242, 239, 255);
     txt_desenhar_alpha(r, x, y, a * 0.45f);
     y += r.h + 6.0f;
@@ -3898,7 +3922,7 @@ static void desenhaConsentimento(float dx, float y0, float a) {
   // captura como "Aparecer para outras pessoa" — 688px de coluna nao cabem uma
   // frase de 29 caracteres naquele corpo, e um enunciado cortado ao meio e
   // pior que um enunciado menor.
-  { TxtLinha t = txt_linha(TXT_ILHA_NOME, "Aparecer para outras pessoas?",
+  { TxtLinha t = txt_linha(TXT_ILHA_NOME, i18n("Aparecer para outras pessoas?"),
                            243, 242, 239, 255);
     txt_desenhar_alpha(t, x, y, a); y += t.h + 18.0f; }
   y += txt_bloco(TXT_ILHA_SUB,
@@ -3927,7 +3951,7 @@ static float socialPerguntaTelefone(float dx, float y0, float a, int alcance) {
     "Dá para mudar quando quiser, no fim desta aba."};
   float x = a > 0 ? SP_X + dx + SP_PAD : -1, y = y0 + 8;
   float lead = txt_linha(TXT_ILHA_NOME, "Ag", 0, 0, 0, 255).h + 2;
-  y += txt_bloco(TXT_ILHA_NOME, alcance ? "Quem vê o que você assiste?" : "Aparecer para outras pessoas?",
+  y += txt_bloco(TXT_ILHA_NOME, alcance ? i18n("Quem vê o que você assiste?") : i18n("Aparecer para outras pessoas?"),
                  243, 242, 239, x, y, SP_INTERNO, lead, a, 0) + 18;
   int n = alcance ? 3 : 4;
   for (int i = 0; i < n; i++) {
@@ -4209,7 +4233,7 @@ static void desenhaPrevia(int i, float dx, float y, float alt, float a, Uint32 a
   char nome[96], l2[160];
   ajustes_acento(&ar, &ag, &ab);
   superficieCaixa(r, SP_LINHA_RAIO / r.h, 0.0f, a);
-  caixaAltaIlha("Como você aparece", (int)(ar * 255), (int)(ag * 255), (int)(ab * 255),
+  caixaAltaIlha(i18n("Como você aparece"), (int)(ar * 255), (int)(ag * 255), (int)(ab * 255),
                 r.x + SP_LINHA_PADX, r.y + 18.0f, a);
   if (v > 0.5f) {
     TxtLinha h = txtIlha(TXT_ILHA_HORA, "OK para mudar o nome", 300.0f);
@@ -4251,7 +4275,7 @@ static void desenhaAlcanceSeg(int i, float dx, float y, float alt, float a) {
     GfxRect c = { r.x, y - SPS_H_PREVIA + 6.0f, r.w, SPS_H_PREVIA + alt - 12.0f };
     superficieCaixa(c, SP_LINHA_RAIO / c.h, 0.0f, a);
   }
-  txt_desenhar_alpha(txtIlha(TXT_ILHA_NOME, "Quem vê o que você assiste?", r.w * 0.62f),
+  txt_desenhar_alpha(txtIlha(TXT_ILHA_NOME, i18n("Quem vê o que você assiste?"), r.w * 0.62f),
                      r.x + SP_LINHA_PADX, y - 2.0f, a);
   if (v > 0.5f) {
     TxtLinha h = txtIlha(TXT_ILHA_HORA, "← → escolhe · OK confirma", 260.0f);
@@ -4562,8 +4586,13 @@ static void desenhaAmigoLinha(int i, int idx, float dx, float y, float a, Uint32
   rostoIlha((GfxRect){ px, y + (alt - SPI_AV) * 0.5f, SPI_AV, SPI_AV },
             am ? am->avatar : c->avatar, c->nome, c->id, vivo, a, agora);
   if (am && am->nTit > 0) {
+    const SvEvento *ev = &am->tit[0];
     larg -= SPI_CAP_W + 18.0f;
-    capaIlha(dx, y, alt, am->tit[0].poster[0] ? am->tit[0].poster : am->tit[0].arte, a);
+    // O car­taz do TITULO que ele esta vendo, nao o rosto dele: o rosto fica
+    // acima, em rostoIlha. Foto de pessoa nunca entra aqui.
+    capaIlha(dx, y, alt,
+             postercomum_campos(NULL, ev->imdb, 0, ev->tipo, ev->poster, ev->arte, NULL),
+             a);
   }
   // O QUE ELE ESTA FAZENDO (tela A, 02/10/2026), do modelo do social: "Agora ·
   // The Bear · T3E4 · faltam 12 min", ou "Project Hail Mary · Terminou e
@@ -4861,7 +4890,7 @@ void spainel_fundo(int podeParar, unsigned rev, void (*fundo)(void *), void *ctx
   // a copia da home de tras foi refeita e se saiu inteira (faltou=0).
   if (parado && motivo[0] && (motivo[0] != 'a' || motivo[1] != 'r' || tentativas == 1 ||
                               tentativas == SP_FUNDO_FALTA_MAX)) {
-    printf("[spainel] fundo repintado: motivo=%s rev=%u faltou=%d por-tempo=%d tentativas=%d%s\n",
+    printf("[spainel] background repintado: reason=%s rev=%u faltou=%d by-tempo=%d attempts=%d%s\n",
            motivo, rev, faltou, refeitas, tentativas,
            tentativas == SP_FUNDO_FALTA_MAX && faltou ? " (DESISTIU: arte ainda faltando)" : "");
     fflush(stdout);
@@ -4872,7 +4901,7 @@ void spainel_fundo(int podeParar, unsigned rev, void (*fundo)(void *), void *ctx
     gfx_sem_recorte();
     if (gfx_snap_vazio(&mx)) {
       copiaPreta = 1;
-      printf("[spainel] copia parada saiu PRETA (max=%d): desenhando a home direto\n", mx);
+      printf("[spainel] copy stopped left PRETA (max=%d): desenhando the home direct\n", mx);
       fflush(stdout);
     }
     gfx_snap_terminar();

@@ -586,16 +586,16 @@ static void abrir(void) {
     "libwebp.so.7", "libwebp.so", "libwebp.7.dylib", "/opt/homebrew/lib/libwebp.7.dylib", NULL };
   void *h = NULL; int i;
   for (i = 0; nomes[i] && !h; i++) h = dlopen(nomes[i], RTLD_NOW);
-  if (!h) { printf("[webp] libwebp ausente; .webp nao vai decodificar\n"); return; }
+  if (!h) { printf("[webp] libwebp missing; .WebP not vai decodificar\n"); return; }
   pInfo = (FnInfo)dlsym(h, "WebPGetInfo");
   pRgba = (FnRgba)dlsym(h, "WebPDecodeRGBA");
   pFree = (FnFree)dlsym(h, "WebPFree");   // ausente em libwebp antiga: free() serve
-  if (!pInfo || !pRgba) { printf("[webp] libwebp sem WebPDecodeRGBA\n"); pInfo = NULL; pRgba = NULL; }
+  if (!pInfo || !pRgba) { printf("[webp] libwebp without WebPDecodeRGBA\n"); pInfo = NULL; pRgba = NULL; }
   pCfgInit = (FnCfgInit)dlsym(h, "WebPInitDecoderConfigInternal");
   pDecode  = (FnDecode)dlsym(h, "WebPDecode");
   pFreeBuf = (FnFreeBuf)dlsym(h, "WebPFreeDecBuffer");
   if (!pCfgInit || !pDecode || !pFreeBuf) {
-    printf("[webp] libwebp sem API avancada: WebP grande decodifica em tamanho cheio\n");
+    printf("[webp] libwebp without advanced API: large WebP decodes at full size\n");
     pCfgInit = NULL;
   }
 }
@@ -612,7 +612,7 @@ static uint8_t *decodificarEscalado(const unsigned char *dados, size_t n, int w,
   memset(&cfg, 0, sizeof cfg);
   if (!pCfgInit(&cfg, WP_ABI)) {
     if (__sync_bool_compare_and_swap(&escalaAvisada, 0, 1))
-      printf("[webp] libwebp recusou o ABI %#x: sem escala no decoder\n", WP_ABI);
+      printf("[webp] libwebp refused the ABI %#x: without escala in the decoder\n", WP_ABI);
     return NULL;
   }
   cfg.options.use_scaling   = 1;

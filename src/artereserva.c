@@ -370,7 +370,7 @@ static int reservaStill(const char *chave, const char *id, int temp, int ep,
     }
     if (r < 0 && temInfo) {
       r = stillPorAbsoluto(chave, id, idTv, absoluto, dia, caminho, sizeof caminho);
-      if (r > 0) { printf("[tex] still de %s S%dE%d casado pelo absoluto %d / data\n", id, temp, ep, absoluto); fflush(stdout); }
+      if (r > 0) { printf("[tex] still of %s S%of%d casado by the absoluto %d / data\n", id, temp, ep, absoluto); fflush(stdout); }
       if (r == -2) return 0;                          // sem resposta: nao guarda nada
     }
     arfGravar(mem, r > 0 ? caminho : NULL);
@@ -385,7 +385,7 @@ static int reservaStill(const char *chave, const char *id, int temp, int ep,
 #else
   snprintf(saida, tam, "https://image.tmdb.org/t/p/original%s", caminho);
 #endif
-  printf("[tex] reserva do TMDB para still de %s S%dE%d\n", id, temp, ep);
+  printf("[tex] reserve of the TMDB to still of %s S%of%d\n", id, temp, ep);
   fflush(stdout);
   return 1;
 }
@@ -513,7 +513,7 @@ int arte_reserva_url(const char *url, char *saida, size_t tam) {
     // UMA VEZ: e o unico jeito de saber pelo log que a reserva existe e nao
     // pode agir (#67: "the fallback didn't help" sem uma linha para provar).
     static int avisou;
-    if (!avisou) { avisou = 1; printf("[tex] reserva do TMDB indisponivel: sem chave do TMDB neste pacote\n"); fflush(stdout); }
+    if (!avisou) { avisou = 1; printf("[tex] reserve of the TMDB unavailable: without key of the TMDB in this package\n"); fflush(stdout); }
     return 0;
   }
   if (lerStill(url, id, sizeof id, &temp, &ep)) return reservaStill(chave, id, temp, ep, saida, tam);
@@ -541,7 +541,7 @@ int arte_reserva_url(const char *url, char *saida, size_t tam) {
   // escalado do card.
   snprintf(saida, tam, "https://image.tmdb.org/t/p/w%d%s",
            poster ? arte_tamanho_poster_w() : 1280, caminho);
-  printf("[tex] reserva do TMDB para %s de %s\n", tipo, id);
+  printf("[tex] reserve of the TMDB to %s of %s\n", tipo, id);
   fflush(stdout);
   return 1;
 }
@@ -1049,7 +1049,7 @@ int arte_fonte_resolver(const char *url, char *saida, size_t tam) {
     // A tmdb ja grava as duas celulas (padrao e outro) por conta propria.
     if (strcmp(p.fonte, "tmdb") && strcmp(p.fonte, "tmdbalt")) arfGravar(chave, r > 0 ? valor : NULL);
     if (r < 0) return -1;
-    { char lb[160]; printf("[tex] fundo %s de %s: %s\n", p.fonte, p.id, rede_url_log(valor, lb, sizeof lb)); }
+    { char lb[160]; printf("[tex] background %s of %s: %s\n", p.fonte, p.id, rede_url_log(valor, lb, sizeof lb)); }
     fflush(stdout);
   }
   return montarFinal(&p, valor, saida, tam) ? 1 : -1;

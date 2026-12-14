@@ -47,7 +47,7 @@ int tpkteclas_evento(const char *nome, int apertou, SDL_Event *e) {
     if (!strcmp(nome, T[i].n)) { k = T[i].k; break; }
   if (k == SDLK_UNKNOWN && nome[0] >= '0' && nome[0] <= '9' && !nome[1]) k = (SDL_Keycode)nome[0];
   if (k == SDLK_UNKNOWN) {
-    printf("[tecla] tpk sem mapa: %s\n", nome);
+    printf("[tecla] tpk without map: %s\n", nome);
     fflush(stdout);
     return 0;
   }

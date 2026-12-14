@@ -838,12 +838,12 @@ static void falhou(Fio *f, Off ini, long n, int st, int erro, int resto) {
   int def;
   f->falhas++;
   f->ultSt = st; f->ultErro = erro;
-  printf("[mkvass] Range %lld+%ld falhou: HTTP %d, curl %d (%d seguida(s), %d conexao(oes) extra(s), url %s, %s)\n",
+  printf("[mkvass] Range %lld+%ld failed: HTTP %d, curl %d (%d seguida(s), %d connection(oes) extra(s), url %s, %s)\n",
          ini, n, st, erro, f->falhas, f->paralelos, strcmp(f->url, f->urlOrig) ? "final" : "original",
          momentoVideo(f));
   if (resto && !f->restoRecusado) {
     f->restoRecusado = 1;
-    printf("[mkvass] servidor recusou o resto do Range %lld+%ld (0 bytes depois do corte, %s): "
+    printf("[mkvass] server refused the rest of the Range %lld+%ld (0 bytes after of the corte, %s): "
            "esta tentativa para\n", ini, n, momentoVideo(f));
   }
   def = httpDefinitivo(st, ini) || (st == 403 && f->paralelos <= 1 && f->freios > 0);
@@ -853,11 +853,11 @@ static void falhou(Fio *f, Off ini, long n, int st, int erro, int resto) {
       snprintf(f->url, sizeof f->url, "%s", f->urlOrig);
       f->falhas = 0;
       f->finalVisto = 0;     // a proxima resposta traz o link novo
-      printf("[mkvass] HTTP %d na url final: de volta a url original (o link pode ter vencido)\n", st);
+      printf("[mkvass] HTTP %d in the url final: back the url original (the link can have vencido)\n", st);
     } else {
       f->definitivo = st;
       f->falhas = MKVASS_FALHAS_MAX;
-      printf("[mkvass] HTTP %d: recusa definitiva, nao adianta tentar de novo\n", st);
+      printf("[mkvass] HTTP %d: recusa definitiva, not adianta tentar of new\n", st);
     }
   } else if (conexaoRecusada(erro)) {
     // #385: o host do video RECUSOU a conexao (no registro do .tpk, o no do
@@ -869,7 +869,7 @@ static void falhou(Fio *f, Off ini, long n, int st, int erro, int resto) {
     // lateral abre conexao a ele.
     f->falhas = MKVASS_FALHAS_MAX;
     f->paralelos = 1;
-    printf("[mkvass] host do video recusou conexao (curl %d, %s): sem nova tentativa agora, "
+    printf("[mkvass] host of the video refused connection (curl %d, %s): in the new attempt now, "
            "leitura da legenda em pausa\n", erro, momentoVideo(f));
   } else {
     if (httpFreio(st)) f->freios++;
@@ -878,12 +878,12 @@ static void falhou(Fio *f, Off ini, long n, int st, int erro, int resto) {
     if ((httpFreio(st) || erro == 18 || erro == 56 || (erro == 28 && f->falhas >= 2)) &&
         f->paralelos > 1) {
       f->paralelos = 1;
-      printf("[mkvass] freio do servidor (HTTP %d, curl %d): 1 conexao extra daqui em diante\n", st, erro);
+      printf("[mkvass] freio of the server (HTTP %d, curl %d): 1 connection extra daqui in diante\n", st, erro);
     }
     if (erro == 28 && f->varreCh > MKVASS_VARRE_CH_MIN) {
       f->varreCh /= 2;
       if (f->varreCh < MKVASS_VARRE_CH_MIN) f->varreCh = MKVASS_VARRE_CH_MIN;
-      printf("[mkvass] prazo estourado: janela da varredura agora %ld KB\n", f->varreCh / 1024);
+      printf("[mkvass] deadline estourado: window of the scan now %ld KB\n", f->varreCh / 1024);
     }
   }
   fflush(stdout);
@@ -900,7 +900,7 @@ static void conferirCorte(Fio *f) {
   if (teto <= 0 && strcmp(f->url, f->urlOrig)) teto = rede_corte_host(f->urlOrig);
   if (teto <= 0) return;
   f->paralelos = 1;
-  printf("[mkvass] o servidor corta Range (pedidos de ate %ld KB): 1 conexao extra daqui em diante\n",
+  printf("[mkvass] the server corta Range (requests of until %ld KB): 1 connection extra daqui in diante\n",
          teto / 1024);
   fflush(stdout);
   publicarAprendido(f);
@@ -957,7 +957,7 @@ static unsigned char *colherJobDe(Fio *f, Job *j, long *tam, int fontes) {
   if (!atual) { free(r); *tam = 0; return NULL; }
   if (!r && fontes) {
     f->ultSt = st; f->ultErro = erro;
-    printf("[mkvass] Range %lld+%ld (fontes anexadas) falhou: HTTP %d, curl %d (%s%s) — nao conta "
+    printf("[mkvass] Range %lld+%ld (sources attached) failed: HTTP %d, curl %d (%s%s) — not account "
            "como falha da legenda\n", ini, n, st, erro, momentoVideo(f), resto ? ", resto recusado" : "");
     fflush(stdout);
     return NULL;
@@ -1064,7 +1064,7 @@ static int corpoAnexar(Fio *f, const char *s, size_t n) {
       // "completo"; agora fica marcado (ver corpoCortou na struct).
       if (!f->corpoCortou) {
         f->corpoCortou = 1;
-        printf("[mkvass] corpo no teto de %ld KB com %zu KB colhidos: uma fala de %zu bytes ficou de fora "
+        printf("[mkvass] body in the ceiling of %ld KB with %zu KB collected: one fala of %zu bytes stayed of outside "
                "(a faixa nao fecha completa)\n", (long)(MKVASS_CORPO_MAX / 1024), f->corpoTam / 1024, n);
         fflush(stdout);
       }
@@ -1374,7 +1374,7 @@ static const char *sidecarCompleto(const char *sc) {
   for (p = corpo; n < MARCA_V3_EVENTOS && (p = strstr(p, "\nDialogue: ")) != NULL; p += 11) n++;
   for (p = corpo; n < MARCA_V3_EVENTOS && (p = strstr(p, " --> ")) != NULL; p += 5) n++;
   if (n >= MARCA_V3_EVENTOS) {
-    printf("[mkvass] sidecar completo antigo com %d+ eventos: pode estar cortado no teto de 8000, "
+    printf("[mkvass] old complete sidecar with %d+ events: may be cut at the 8000 ceiling, "
            "a faixa e colhida de novo\n", n);
     fflush(stdout);
     return NULL;
@@ -1527,7 +1527,7 @@ static void gravarSidecar(Fio *f, int completo, int saindo) {
   }
   free(tudo);
   if (!gravou) return;
-  printf("[mkvass] sidecar %s gravado (%s, %d/%d blocos, %zu bytes)\n",
+  printf("[mkvass] sidecar %s written (%s, %d/%d blocks, %zu bytes)\n",
          f->sidecar, completo ? "completo" : "parcial", f->nColhidos, f->nPontos,
          f->corpoTam);
   fflush(stdout);
@@ -1612,13 +1612,13 @@ static int escolherNoCabecalho(Fio *f, const unsigned char *p, long n) {
       ? f->escolherCom(vetor, nLeg, f->contextoEscolha)
       : nLeg && f->escolher ? f->escolher(vetor, nLeg) : -1;
   if (ord < 0 || ord >= nLeg) {
-    printf("[mkvass] pre-busca: %d legenda(s) no arquivo, nenhuma no idioma preferido\n", nLeg);
+    printf("[mkvass] pre-search: %d subtitle(s) in the file, in the in the language preferido\n", nLeg);
     fflush(stdout);
     return -1;
   }
   f->ordinal = ord;
   f->faixa = -ord - 1;
-  printf("[mkvass] pre-busca: legenda de ordinal %d (%s) escolhida no cabecalho, de %d\n",
+  printf("[mkvass] pre-search: subtitle of ordinal %d (%s) chosen in the header, of %d\n",
          ord, idiomas[ord], nLeg);
   fflush(stdout);
   return 0;
@@ -1674,7 +1674,7 @@ static int lerTracks(Fio *f, const unsigned char *p, long n) {
       f->corpoTam = 0;
       if (!corpoAnexar(f, "", 0)) return -1;
       if (f->prebusca) prebuscaTextoSoltar(f);
-      printf("[mkvass] faixa %d e texto simples (SubRip pelo overlay do app)\n", f->faixa);
+      printf("[mkvass] track %d and text simples (SubRip by the overlay of the app)\n", f->faixa);
       fflush(stdout);
       return 1;
     }
@@ -1685,7 +1685,7 @@ static int lerTracks(Fio *f, const unsigned char *p, long n) {
       f->corpoTam = 0;
       if (!corpoAnexar(f, "", 0)) return -1;
       if (f->prebusca) prebuscaTextoSoltar(f);
-      printf("[mkvass] faixa %d e PGS (bitmap decodificado pelo app)\n", f->faixa);
+      printf("[mkvass] track %d and PGS (bitmap decodificado by the app)\n", f->faixa);
       fflush(stdout);
       return 1;
     }
@@ -1883,14 +1883,14 @@ static int avancarFontes(Fio *f, int esperar) {
       if (esperar < 2 && !fontesEmParalelo(f)) {
         f->fontesPasso = passo == 1 ? 4 : 5;
         f->fontesDadosIni = ji; f->fontesCabN = passo == 1 ? f->fontesCabN : jn;
-        printf("[mkvass] fontes anexadas: adiadas para quando a janela estiver colhida (%d/3)\n",
+        printf("[mkvass] sources attached: adiadas to when the window estiver colhida (%d/3)\n",
                f->fontesRepetidas);
         fflush(stdout);
         return 0;
       }
       f->jobFontes = submeter(f, ji, jn);
       if (f->jobFontes) {
-        printf("[mkvass] fontes anexadas: pedido de novo (%d/3)\n", f->fontesRepetidas);
+        printf("[mkvass] sources attached: request of new (%d/3)\n", f->fontesRepetidas);
         fflush(stdout);
         // Com esperar 1 (range() com uma conexao so) espera-se SO o pedido
         // que estava no ar; o novo corre em paralelo so se isso e permitido.
@@ -1935,7 +1935,7 @@ static int avancarFontes(Fio *f, int esperar) {
     pthread_mutex_lock(&estadoDoFio(f)->trava); temFontes = estadoDoFio(f)->fontesLegG && estadoDoFio(f)->fontesLegG == f->legG; pthread_mutex_unlock(&estadoDoFio(f)->trava);
     if (f->nFontes && !temFontes) f->herdar = 0; }
   f->sujo = 1;
-  printf("[mkvass] fontes anexadas: %d, %ld ms desde a escolha\n", f->nFontes, agoraMs() - f->t0);
+  printf("[mkvass] sources attached: %d, %ld ms since the choice\n", f->nFontes, agoraMs() - f->t0);
   fflush(stdout);
   return 1;
 falhou:
@@ -1944,7 +1944,7 @@ falhou:
   // nada mudava de dono aqui; o que devolvia a faixa a TV era a contagem de
   // falhas, que agora nao inclui as fontes).
   f->fontesFalharam = 1;
-  printf("[mkvass] fontes anexadas indisponiveis: usando as do app (HTTP %d, curl %d, %s)\n",
+  printf("[mkvass] sources attached unavailable: using the of the app (HTTP %d, curl %d, %s)\n",
          f->ultSt, f->ultErro, momentoVideo(f));
   fflush(stdout);
   return 0;
@@ -1958,7 +1958,7 @@ static int buscarFontesAdiadas(Fio *f) {
   if (f->fontesPasso == 4) { f->jobFontes = submeter(f, f->posAttachments, 64); f->fontesPasso = 1; }
   else { f->jobFontes = submeter(f, f->fontesDadosIni, f->fontesCabN); f->fontesPasso = 2; }
   if (!f->jobFontes) { f->fontesPasso = 3; return 0; }
-  printf("[mkvass] fontes anexadas: pedidas agora, com a janela da legenda ja colhida (uma conexao so)\n");
+  printf("[mkvass] sources attached: pedidas now, with the window of the subtitle already colhida (one connection only)\n");
   fflush(stdout);
   return avancarFontes(f, 2);
 }
@@ -2062,7 +2062,7 @@ static int cuesPorVarredura(Fio *f, const char *porque) {
   long teto = tetoHost(f);
   if (f->definitivo || !minhaVez(f)) return MKVASS_NOGO_REDE;
   if (!f->restoRecusado && teto <= 0) return MKVASS_NOGO_REDE;
-  printf("[mkvass] Cues ilegivel (%s, %s): varrendo os Clusters perto do playhead "
+  printf("[mkvass] Cues ilegivel (%s, %s): varrendo the Clusters perto of the playhead "
          "(salto por bitrate, pedidos de ate %ld KB)\n", porque, momentoVideo(f),
          (teto > 0 ? teto : MKVASS_VARRE_CH) / 1024);
   fflush(stdout);
@@ -2095,7 +2095,7 @@ static int lerCues(Fio *f) {
     Off antes = f->posSeek2;
     if (t2 > 0 && u1 + u2 + t2 <= n2) lerSeekHead(f, q + u1 + u2, t2);
     f->posSeek2 = -1;   // nunca encadeia de novo
-    printf("[mkvass] faixa %d: segundo SeekHead em %lld (%s): Cues %s\n", f->faixa, (long long)antes,
+    printf("[mkvass] track %d: second SeekHead in %lld (%s): Cues %s\n", f->faixa, (long long)antes,
            id2 == ID_SEEKHEAD ? "lido" : "ilegivel", f->posCues >= 0 ? "achado" : "nao listado");
     fflush(stdout);
     free(q);
@@ -2192,12 +2192,12 @@ static int lerCues(Fio *f) {
     qsort(f->pontos, (size_t)f->nPontos, sizeof *f->pontos, cmpPonto);
     f->semRel = semRel;
     if (f->indiceCortado) {
-      printf("[mkvass] faixa %d: o indice tem mais de %d pontos — o que passa disso fica de fora "
+      printf("[mkvass] track %d: the index has more of %d pontos — the that passes disso stays of outside "
              "e a faixa nao fecha completa\n", f->faixa, MKVASS_MAX_PONTOS);
       fflush(stdout);
     }
     if (semRel)
-      printf("[mkvass] faixa %d: %d de %d CuePoints sem CueRelativePosition — "
+      printf("[mkvass] track %d: %d of %d CuePoints without CueRelativePosition — "
              "o Cluster deles e lido inteiro, na janela do playhead\n", f->faixa, semRel, f->nPontos);
     return 0;
   }
@@ -2353,7 +2353,7 @@ static long lerBloco(Fio *f, const unsigned char *p, long n, const ClCache *cl,
           else if (f->posRef > 0 && ini < f->posRef) {
             f->atrasados++;
             if (f->atrasados <= 20)
-              printf("[mkvass] fala %.3f-%.3f colhida TARDE: playhead %.3f (%+.0f ms)\n",
+              printf("[mkvass] fala %.3f-%.3f colhida Late: playhead %.3f (%+.0f ms)\n",
                      ini, fim, f->posRef, (f->posRef - ini) * 1000.0);
           }
         }
@@ -2398,7 +2398,7 @@ static int colherDoBuffer(Fio *f, int i, int j, unsigned char *p, long n, Off bu
       // ser lido inteiro (colherCluster).
       f->pontos[k].rel = -1; f->pontos[k].colhido = 0;
       if (++f->relRuins <= 3)
-        printf("[mkvass] CueRelativePosition nao aponta um bloco da faixa (%.3f s): "
+        printf("[mkvass] CueRelativePosition not aponta one block of the track (%.3f s): "
                "o Cluster sera lido inteiro\n", segundosDe(f, f->pontos[k].tempo));
       continue;
     }
@@ -2654,7 +2654,7 @@ static void posicionarVarredura(Fio *f, double pos) {
   else   { p->cursor = b; f->varreTs = ts; }
   p->cursorTs = -1.0;
   f->varreSaltou = 1;
-  printf("[mkvass] varredura saltou para %.0f s (byte %lld, alvo %.0f s, playhead %.0f s)\n",
+  printf("[mkvass] scan saltou to %.0f s (byte %lld, target %.0f s, playhead %.0f s)\n",
          f->varreTs, p->cursor, alvo, pos);
   fflush(stdout);
 }
@@ -2795,7 +2795,7 @@ sair:
   if (terminou) {
     f->pontos[i].colhido = 1; f->nColhidos++;
     if (f->nColhidos <= 3 || blocos)
-      printf("[mkvass] trecho %d/%d varrido: %d Cluster(s), %d bloco(s) da faixa, %ld ms\n",
+      printf("[mkvass] range %d/%d varrido: %d Cluster(s), %d block(s) of the track, %ld ms\n",
              i + 1, f->nPontos, clusters, blocos, agoraMs() - t0);
   }
   return r;
@@ -2845,7 +2845,7 @@ static void prebuscaFase(Fio *f, int fase) {
 // os cues chegam em segundo plano. A colheita segue normalmente.
 static void prebuscaTextoSoltar(Fio *f) {
   prebuscaFase(f, 2);
-  printf("[mkvass] pre-busca de texto: video solto, colheita segue em segundo plano\n");
+  printf("[mkvass] pre-search of text: video solto, colheita segue in second plan\n");
   fflush(stdout);
 }
 
@@ -2866,7 +2866,7 @@ static void verAdocao(Fio *f) {
   pthread_mutex_unlock(&estadoDoFio(f)->trava);
   if (!adotou) return;
   if (!f->texto) assrender_preaquecer();
-  printf("[mkvass] pre-busca ADOTADA (ordinal %d): %d/%d blocos ja colhidos, %zu bytes de corpo, "
+  printf("[mkvass] pre-search ADOTADA (ordinal %d): %d/%d blocks already collected, %zu bytes of body, "
          "%ld ms desde a pre-busca\n", f->ordinal, f->nColhidos, f->nPontos, f->corpoTam, agoraMs() - f->t0);
   fflush(stdout);
   // "Desde a escolha" passa a contar da adocao: e o que a pessoa ve.
@@ -2910,7 +2910,7 @@ static int varrerLaco(Fio *f) {
     if (folga >= 0.0 && folga < MKVASS_VARRE_FOLGA_SEG) {
       if (!pausado) {
         pausado = 1; pausas++;
-        printf("[mkvass] varredura PAUSADA: buffer de video %.0f s a frente (< %.0f s)\n",
+        printf("[mkvass] scan PAUSADA: buffer of video %.0f s the frente (< %.0f s)\n",
                folga, MKVASS_VARRE_FOLGA_SEG);
         fflush(stdout);
       }
@@ -2918,7 +2918,7 @@ static int varrerLaco(Fio *f) {
     } else {
       if (pausado) {
         pausado = 0;
-        printf("[mkvass] varredura retomada: buffer de video %.0f s a frente\n", folga);
+        printf("[mkvass] scan resume: buffer of video %.0f s the frente\n", folga);
         fflush(stdout);
       }
       if (f->varreInteira) posicionarVarredura(f, pos);
@@ -2927,7 +2927,7 @@ static int varrerLaco(Fio *f) {
       if (f->prebusca && (i < 0 || (f->pontos[i].cursorTs >= 0.0 &&
                                     f->pontos[i].cursorTs > pos + alcanceFrente(f)))) {
         entregar(f);
-        printf("[mkvass] pre-busca pronta (varredura): cursor %.0f s, %ld ms\n", f->varreTs, agoraMs() - f->t0);
+        printf("[mkvass] pre-search ready (scan): cursor %.0f s, %ld ms\n", f->varreTs, agoraMs() - f->t0);
         fflush(stdout);
         if (!esperarAdocao(f)) return 0;
         entregar(f);
@@ -2942,14 +2942,14 @@ static int varrerLaco(Fio *f) {
         r = varrerTrecho(f, i, pos + (f->lateral ? MKVASS_LATERAL_SEG : f->prebusca ? MKVASS_PREBUSCA_SEG : MKVASS_VARRE_JANELA_SEG));
         if (r == -2) {
           if (definirEstadoSeAtual(f, MKVASS_NOGO_REDE)) {
-            printf("[mkvass] Range curto na varredura: desistindo\n"); fflush(stdout);
+            printf("[mkvass] Range curto in the scan: desistindo\n"); fflush(stdout);
           }
           return 0;
         }
         if (r == 0) {
           if (f->restoRecusado) {
             if (definirEstadoSeAtual(f, MKVASS_NOGO_RESTO)) {
-              printf("[mkvass] varredura: o servidor recusou o resto (HTTP %d, curl %d, %s)\n",
+              printf("[mkvass] scan: the server refused the rest (HTTP %d, curl %d, %s)\n",
                      f->ultSt, f->ultErro, momentoVideo(f));
               fflush(stdout);
             }
@@ -2957,7 +2957,7 @@ static int varrerLaco(Fio *f) {
           }
           if (f->falhas >= MKVASS_FALHAS_MAX) {
             if (definirEstadoSeAtual(f, f->definitivo ? MKVASS_NOGO_HTTP : MKVASS_NOGO_REDE)) {
-              printf("[mkvass] %d Ranges falhados seguidos na varredura: parando esta tentativa "
+              printf("[mkvass] %d Ranges falhados in the row in the scan: parando this attempt "
                      "(HTTP %d, curl %d)\n", f->falhas, f->ultSt, f->ultErro);
               fflush(stdout);
             }
@@ -2973,7 +2973,7 @@ static int varrerLaco(Fio *f) {
     if (agoraMs() - ultLog >= 60000L) {
       long bytes;
       pthread_mutex_lock(&estadoDoFio(f)->trava); bytes = estadoDoFio(f)->bytes; pthread_mutex_unlock(&estadoDoFio(f)->trava);
-      printf("[mkvass] varredura: %ld KB no ultimo minuto, cursor %.0f s, playhead %.0f s, "
+      printf("[mkvass] scan: %ld KB in the last minute, cursor %.0f s, playhead %.0f s, "
              "buffer %.0f s, %d/%d trechos, pausas %ld\n",
              (bytes - bytesMarca) / 1024, f->varreTs, pos, folga, f->nColhidos, f->nPontos, pausas);
       fflush(stdout);
@@ -2991,7 +2991,7 @@ static int varrerLaco(Fio *f) {
       if (f->g == estadoDoFio(f)->geracao) estadoDoFio(f)->nColhidos = f->nColhidos;
       pthread_mutex_unlock(&estadoDoFio(f)->trava);
       if (!definirEstadoSeAtual(f, MKVASS_COMPLETO)) return 0;
-      printf("[mkvass] varredura completa: %d trecho(s), %ld Ranges, %ld ms desde a escolha (pausas %ld)\n",
+      printf("[mkvass] scan completa: %d range(s), %ld Ranges, %ld ms since the choice (pausas %ld)\n",
              f->nPontos, estadoDoFio(f)->pedidos, agoraMs() - f->t0, pausas);
       fflush(stdout);
       return 1;
@@ -3115,7 +3115,7 @@ static int entregarCorpoSeAtual(Fio *f, const char *corpo) {
     }
     if (ok) f->entregas++;
     else if (f->entregas >= 0) {
-      printf("[mkvass] lote da faixa %d DESCARTADO: a legenda trocou de dono (geracao %u)\n",
+      printf("[mkvass] lote of the track %d Dropped: the subtitle swapped of dono (geracao %u)\n",
              f->faixa, f->legG);
       fflush(stdout);
       f->entregas = -1000000;     // loga uma vez; nunca volta a ser a primeira
@@ -3232,7 +3232,7 @@ static void entregar(Fio *f) {
   n = contarEventos(f);
   if (n > 0 && !f->primeiraFala) {
     f->primeiraFala = 1;
-    printf("[mkvass] primeira entrega com fala: %d eventos, %ld ms desde a escolha (playhead %.1f s, %ld Ranges)\n",
+    printf("[mkvass] first entrega with fala: %d events, %ld ms since the choice (playhead %.1f s, %ld Ranges)\n",
            n, f->ultEntrega - f->t0, f->posRef, estadoDoFio(f)->pedidos);
     fflush(stdout);
   }
@@ -3372,7 +3372,7 @@ static void despejar(Fio *f, double pos) {
   // As dez primeiras e depois uma a cada dez: tocando uma abertura densa o
   // despejo se repete a cada minuto ou dois.
   if (f->despejos <= 10 || f->despejos % 10 == 0) {
-    printf("[mkvass] corpo em janela (despejo %ld, playhead %.0f s): de %zu para %zu KB, ficam %d/%d blocos "
+    printf("[mkvass] body in window (despejo %ld, playhead %.0f s): of %zu to %zu KB, stay %d/%d blocks "
            "entre %.0f e %.0f s — o resto da faixa volta quando o playhead chegar\n",
            f->despejos, pos, antes / 1024, f->corpoTam / 1024, f->nColhidos, f->nPontos,
            i0 < f->nPontos ? segundosDe(f, f->pontos[i0].tempo) : 0.0,
@@ -3499,7 +3499,7 @@ static void *trabalhar(void *arg) {
     if (fontesConfirmadas) {
       if (!entregarCorpoSeAtual(f, sidecarCompleto(sc))) { free(sc); goto fim; }
       if (!definirEstadoSeAtual(f, MKVASS_COMPLETO)) { free(sc); goto fim; }
-      printf("[mkvass] sidecar completo %s: sem rede\n", f->sidecar);
+      printf("[mkvass] sidecar complete %s: without network\n", f->sidecar);
       fflush(stdout);
       free(sc);
       goto fim;
@@ -3536,7 +3536,7 @@ static void *trabalhar(void *arg) {
     c = lerSidecar(f, &fontesConfirmadas);
     const char *cc;
     if ((cc = sidecarCompleto(c)) != NULL && fontesConfirmadas) {
-      printf("[mkvass] pre-busca: sidecar completo %s, sem mais rede\n", f->sidecar);
+      printf("[mkvass] pre-search: sidecar complete %s, without more network\n", f->sidecar);
       fflush(stdout);
       if (!esperarAdocao(f) || !entregarCorpoSeAtual(f, cc) ||
           !definirEstadoSeAtual(f, MKVASS_COMPLETO)) { free(c); goto fim; }
@@ -3553,7 +3553,7 @@ static void *trabalhar(void *arg) {
   // ASS, nao e MKV) ou que falhou: nao e no-go de ninguem — faixas.c ainda nao
   // escolheu nada. Volta a ocioso; a escolha de verdade comeca do zero.
   if (r && f->prebusca) {
-    printf("[mkvass] pre-busca sem colheita: %s (HTTP %d, curl %d, %ld ms)\n",
+    printf("[mkvass] pre-search without colheita: %s (HTTP %d, curl %d, %ld ms)\n",
            r == MKVASS_NOGO_NAO_MKV ? "nao e MKV" : r == MKVASS_NOGO_FAIXA ? "nenhuma faixa de texto a colher"
            : r == MKVASS_NOGO_RESTO ? "o servidor recusou o resto" : "rede ou indice",
            f->ultSt, f->ultErro, agoraMs() - f->t0);
@@ -3564,7 +3564,7 @@ static void *trabalhar(void *arg) {
   }
   if (r) {
     if (!definirEstadoSeAtual(f, r)) { free(sc); goto fim; }
-    printf("[mkvass] no-go %d (faixa %d): %s (HTTP %d, curl %d)\n", r, f->faixa,
+    printf("[mkvass] in the-go %d (track %d): %s (HTTP %d, curl %d)\n", r, f->faixa,
            r == MKVASS_NOGO_NAO_MKV ? "nao e MKV" :
            r == MKVASS_NOGO_SEM_RANGE ? "servidor sem Range" :
            r == MKVASS_NOGO_FAIXA ? "faixa nao e ASS" :
@@ -3585,14 +3585,14 @@ static void *trabalhar(void *arg) {
     // o app NAO entregou a faixa a TV, esta varrendo.
     // Sem ';' dentro do formato: a varredura-i18n anda para tras ate o ';'
     // anterior para achar o printf, e um ';' no texto a deixava sem contexto.
-    printf("[mkvass] faixa %d: o indice nao aponta os blocos desta faixa — VARREDURA de %d trecho(s) "
+    printf("[mkvass] track %d: the index not aponta the blocks of this track — Scan of %d range(s) "
            "(lista=%s, baixa os Clusters e nao so as falas, Segment ate %lld)\n",
            f->faixa, f->nPontos, f->varreEncadeia ? "cues-do-video" : "cues-da-faixa", f->segFim);
     fflush(stdout);
   }
 
   if (sc && !strncmp(sc, MARCA_PARCIAL, strlen(MARCA_PARCIAL)) && restaurarParcial(f, sc))
-    printf("[mkvass] sidecar parcial: %d/%d blocos ja colhidos\n", f->nColhidos, f->nPontos);
+    printf("[mkvass] sidecar parcial: %d/%d blocks already collected\n", f->nColhidos, f->nPontos);
   f->colhidosIni = f->nColhidos;
   free(sc);
   // #384: faixa maior que o que a 2.0.2 colhia inteira. So a janela do
@@ -3601,12 +3601,12 @@ static void *trabalhar(void *arg) {
   if (!f->varredura && f->nPontos > MKVASS_PONTOS_INTEIRA) {
     f->janela = 1; f->manterFrente = MKVASS_MANTER_FRENTE_SEG;
     pthread_mutex_lock(&estadoDoFio(f)->trava); f->despejoPos = estadoDoFio(f)->pos; pthread_mutex_unlock(&estadoDoFio(f)->trava);
-    printf("[mkvass] faixa %d: %d blocos, mais que os %d colhidos inteiros — colheita SO na janela do playhead "
+    printf("[mkvass] track %d: %d blocks, more that the %d collected inteiros — colheita only in the window of the playhead "
            "(sem faixa inteira em segundo plano, sem sidecar completo)\n",
            f->faixa, f->nPontos, MKVASS_PONTOS_INTEIRA);
     fflush(stdout);
   }
-  printf("[mkvass] faixa %d: %d blocos indexados, escala %lu ns, cabecalho %zu bytes "
+  printf("[mkvass] track %d: %d blocks indexados, escala %lu ns, header %zu bytes "
          "(%ld ms desde a escolha, %ld Ranges, medio %ld ms, max %ld; fontes=%d)\n",
          f->faixa, f->nPontos, f->escala, f->corpoTam, agoraMs() - f->t0, f->redeN,
          f->redeN ? f->redeMs / f->redeN : 0, f->redeMaxMs,
@@ -3657,7 +3657,7 @@ static void *trabalhar(void *arg) {
       // Pre-busca: a janela dos primeiros minutos esta colhida. Solta o video
       // e espera a adocao sem rede; o resto da faixa vem depois, adotada.
       if (f->prebusca && (i < 0 || !noJanela)) {
-        printf("[mkvass] pre-busca pronta: janela %.0f-%.0f s, %d/%d blocos, %ld Ranges, %ld ms "
+        printf("[mkvass] pre-search ready: window %.0f-%.0f s, %d/%d blocks, %ld Ranges, %ld ms "
                "(fontes: %s)\n", ini, fim, f->nColhidos, f->nPontos, f->redeN, agoraMs() - f->t0,
                f->fontesCompletas ? "lidas" : f->fontesFalharam ? "indisponiveis"
                : f->fontesPasso >= 4 ? "adiadas" : "a caminho");
@@ -3669,7 +3669,7 @@ static void *trabalhar(void *arg) {
       if (i < 0) break;
       if (!noJanela && (!janelaCheia || janelaDe != pos)) {
         janelaCheia = 1; janelaDe = pos;
-        printf("[mkvass] janela %.0f-%.0f s colhida: %ld ms desde a escolha, %d/%d blocos, %ld Ranges "
+        printf("[mkvass] window %.0f-%.0f s colhida: %ld ms since the choice, %d/%d blocks, %ld Ranges "
                "(medio %ld ms, max %ld), palpites %d (falhos %d), tarde %d, antes do playhead %d\n",
                ini, fim, agoraMs() - f->t0, f->nColhidos, f->nPontos, estadoDoFio(f)->pedidos,
                f->redeN ? f->redeMs / f->redeN : 0, f->redeMaxMs,
@@ -3690,7 +3690,7 @@ static void *trabalhar(void *arg) {
       { int colheu = colherGrupo(f, i, j);
       if (colheu == -2) {
         if (definirEstadoSeAtual(f, MKVASS_NOGO_REDE)) {
-          printf("[mkvass] Range curto: desistindo sem completar a faixa\n");
+          printf("[mkvass] Range curto: desistindo without completar the track\n");
           fflush(stdout);
         }
         goto sair;
@@ -3698,7 +3698,7 @@ static void *trabalhar(void *arg) {
       if (!colheu) {
         if (f->restoRecusado) {
           if (definirEstadoSeAtual(f, MKVASS_NOGO_RESTO)) {
-            printf("[mkvass] o servidor recusou o resto: parando esta tentativa (HTTP %d, curl %d, %s)\n",
+            printf("[mkvass] the server refused the rest: parando this attempt (HTTP %d, curl %d, %s)\n",
                    f->ultSt, f->ultErro, momentoVideo(f));
             fflush(stdout);
           }
@@ -3712,7 +3712,7 @@ static void *trabalhar(void *arg) {
             (f->ultErro == 28 || f->ultSt == 429 || f->ultSt >= 500 || conexaoRecusada(f->ultErro))) {
           f->pausaMs = f->pausaMs ? (f->pausaMs * 2 > MKVASS_PAUSA_CDN_MAX_MS ? MKVASS_PAUSA_CDN_MAX_MS : f->pausaMs * 2) : MKVASS_PAUSA_CDN_INI_MS;
           __atomic_add_fetch(&pausasCdn, 1, __ATOMIC_RELAXED);
-          printf("[mkvass] CDN pediu calma (HTTP %d, curl %d): leitura da legenda em pausa %ld ms\n",
+          printf("[mkvass] CDN asked calma (HTTP %d, curl %d): read of the subtitle in pause %ld ms\n",
                  f->ultSt, f->ultErro, f->pausaMs);
           fflush(stdout);
           f->falhas = 1;
@@ -3721,7 +3721,7 @@ static void *trabalhar(void *arg) {
         }
         if (f->falhas >= MKVASS_FALHAS_MAX) {
           if (definirEstadoSeAtual(f, f->definitivo ? MKVASS_NOGO_HTTP : MKVASS_NOGO_REDE)) {
-            printf("[mkvass] %d Ranges falhados seguidos: parando esta tentativa (HTTP %d, curl %d)\n",
+            printf("[mkvass] %d Ranges falhados in the row: parando this attempt (HTTP %d, curl %d)\n",
                    f->falhas, f->ultSt, f->ultErro);
             fflush(stdout);
           }
@@ -3763,7 +3763,7 @@ static void *trabalhar(void *arg) {
       // indice apontava para algo que nao era um bloco desta faixa.
       gravarSidecar(f, 1, 0);
       if (!definirEstadoSeAtual(f, MKVASS_COMPLETO)) goto fim;
-      printf("[mkvass] completo: %d/%d blocos, %ld Ranges, %ld ms desde a escolha "
+      printf("[mkvass] complete: %d/%d blocks, %ld Ranges, %ld ms since the choice "
              "(palpites %d, falhos %d; tarde %d, antes do playhead %d)\n",
              f->nColhidos, f->nPontos, estadoDoFio(f)->pedidos, agoraMs() - f->t0,
              f->palpites, f->palpitesFalhos, f->atrasados, f->perdidos);
@@ -3838,7 +3838,7 @@ static int iniciarFioDe(MkvassPreparo *s, const char *url, int numeroFaixa, int 
     }
     pthread_mutex_unlock(&s->trava);
     if (adotou) {
-      printf("[mkvass] ordinal %d pedido: adota a pre-busca em curso (%d/%d blocos, %ld Ranges ja feitos)\n",
+      printf("[mkvass] ordinal %d request: adota the pre-search in running (%d/%d blocks, %ld Ranges already feitos)\n",
              -numeroFaixa - 1, col, tot, ped);
       fflush(stdout);
       return 1;
@@ -3940,7 +3940,7 @@ void mkvass_iniciar_ordinal(const char *url, int ordinalFaixa) {
 
 int mkvass_prebuscar(const char *url, MkvassEscolher escolher, double fracInicio) {
   if (!url || !*url || !escolher) return 0;
-  printf("[mkvass] leitura lateral: cabecalho, fontes, Cues e janela de 12 s "
+  printf("[mkvass] read lateral: header, sources, Cues and window of 12 s "
          "(inicio em %.0f %%)\n", fracInicio * 100.0);
   fflush(stdout);
   return iniciarFio(url, 0, 0, 0, escolher, fracInicio);

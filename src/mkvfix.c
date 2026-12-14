@@ -396,7 +396,7 @@ static void sondaLegendas(Sess *s, const unsigned char *b, long n, const MkvfixC
   unsigned char *q = NULL;
   const unsigned char *t;
   if (tp < 0 || total <= 0 || tp >= total) {
-    printf("[mkvfix] subtitles: no Tracks element found, subtitle tracks left to the TV\n"); fflush(stdout); return;
+    printf("[mkvfix] subtitles: in the Tracks element found, subtitle tracks left to the TV\n"); fflush(stdout); return;
   }
   // O Tracks quase sempre ja veio no primeiro trecho; senao, um Range so dele.
   if (tp + 12 <= n && lerId(b + tp, n - tp, &ui) == ID_TRACKS &&
@@ -681,7 +681,7 @@ static int renovar(Sess *s) {
   snprintf(s->up, sizeof s->up, "%s", fin);
   s->upSemCab = cross;
   pthread_mutex_unlock(&s->m);
-  printf("[mkvfix] the CDN link was refused: a fresh one came from the source link\n");
+  printf("[mkvfix] the CDN link was refused: the fresh one came from the source link\n");
   fflush(stdout);
   return 1;
 }

@@ -153,7 +153,7 @@ static void carregar(void) {
     }
   }
   free(buf);
-  if (!novo && nRegs) printf("[progresso] %d linhas migradas do formato antigo\n", nRegs);
+  if (!novo && nRegs) printf("[progresso] %d lines migradas of the format old\n", nRegs);
   if (reparados) gravar();
 }
 

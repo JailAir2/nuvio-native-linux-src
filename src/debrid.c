@@ -249,14 +249,14 @@ void debrid_definir_chave(const char *servico, const char *k) {
   if (!servico || !k || !*k) return;
   q = idServico(servico);
   if (q < 0) {
-    printf("[debrid] %s: servico sem resolvedor aqui, ignorado\n", servico);
+    printf("[debrid] %s: servico without resolvedor here, ignored\n", servico);
     return;
   }
   pthread_mutex_lock(&chaveTrava);
   snprintf(chaveConta[q], sizeof chaveConta[q], "%s", k);
   efetiva(q);
   pthread_mutex_unlock(&chaveTrava);
-  printf("[debrid] chave do %s vinda da conta\n", nomeServ[q]);
+  printf("[debrid] key of the %s vinda of the account\n", nomeServ[q]);
 }
 
 // Chave digitada nesta TV. Vazia apaga (volta a valer a da conta, se houver).
@@ -268,7 +268,7 @@ void debrid_definir_chave_local(const char *servico, const char *k) {
   snprintf(chaveLocal[q], sizeof chaveLocal[q], "%s", k ? k : "");
   efetiva(q);
   pthread_mutex_unlock(&chaveTrava);
-  printf("[debrid] chave local do %s %s\n", nomeServ[q], k && *k ? "definida" : "apagada");
+  printf("[debrid] key local of the %s %s\n", nomeServ[q], k && *k ? "definida" : "apagada");
 }
 int debrid_origem(const char *servico) {
   int r, q = servico ? idServico(servico) : -1;
@@ -597,7 +597,7 @@ static int falha(int q, const char *rota, int st, const char *r) {
   char txt[CORPO_LOG + 1];
   if (!contextoVale()) return 0;
   if (!r) {
-    printf("[debrid] %s %s: HTTP %d sem corpo\n", nomeServ[q], rota, st);
+    printf("[debrid] %s %s: HTTP %d without body\n", nomeServ[q], rota, st);
   } else if (st < 200 || st >= 300) {
     corpoSeguro(r, txt, sizeof txt);
     printf("[debrid] %s %s: HTTP %d (%u bytes) %s\n", nomeServ[q], rota, st,
@@ -610,19 +610,19 @@ static int falha(int q, const char *rota, int st, const char *r) {
     if (js_texto(r, NULL, "detail", campo, sizeof campo)
         || js_texto(r, NULL, "message", campo, sizeof campo))
       corpoSeguro(campo, d, sizeof d);
-    printf("[debrid] %s %s: HTTP %d sem o esperado; error=%s detail=%s\n",
+    printf("[debrid] %s %s: HTTP %d without the expected; error=%s detail=%s\n",
            nomeServ[q], rota, st, e[0] ? e : "-", d[0] ? d : "-");
   }
   if (debrid_eh_sem_plano(st, r)) {
     if (semPlanoMarcar(q, 1))
-      printf("[debrid] %s: conta sem plano para a API; fora pelo resto da sessao\n",
+      printf("[debrid] %s: account without plan to the API; outside by the rest of the session\n",
              nomeServ[q]);
   }
   if (q == SAD) {
     // chave recusada e diferente de plano (ver debrid_sem_plano_frase)
     if (r && (strstr(r, "AUTH_BAD_APIKEY") || strstr(r, "AUTH_MISSING_APIKEY"))) {
       if (semPlanoMarcar(q, 2))
-        printf("[debrid] AllDebrid: chave recusada; fora pelo resto da sessao\n");
+        printf("[debrid] AllDebrid: key refused; outside by the rest of the session\n");
     }
     if (st >= 200 && st < 300) st = adStatusSintetico(st, r);
   }
@@ -720,7 +720,7 @@ static int resolverRD(const char *infoHash, int fileIdx, char *url, unsigned n,
   el = escolherArquivo(files, fileIdx, "path", "bytes");
   id = el ? (int)js_num(el, js_fim(el), "id", -1) : -1;
   free(r);
-  if (id < 0) { printf("[debrid] torrent sem video utilizavel\n"); return 0; }
+  if (id < 0) { printf("[debrid] torrent without video usable\n"); return 0; }
 
   snprintf(rota, sizeof rota, "torrents/selectFiles/%s", tid);
   snprintf(corpo, sizeof corpo, "files=%d", id);
@@ -752,7 +752,7 @@ static int resolverRD(const char *infoHash, int fileIdx, char *url, unsigned n,
     if (!link[0]) sleep(1);
   }
   if (!link[0]) {
-    printf("[debrid] %s nao esta em cache no Real-Debrid\n", infoHash);
+    printf("[debrid] %s not this in cache in the Real-Debrid\n", infoHash);
     // ponytail: o torrent fica na lista do RD. Apagar exige DELETE
     // /torrents/delete/<id>, e rede_apagar ja existe — mas remover aqui muda o
     // comportamento visivel da conta de quem usa, e isso e decisao de quem
@@ -843,7 +843,7 @@ static int resolverTB(const char *infoHash, int fileIdx, char *url, unsigned n,
   // recusada (401/403) aparecia no log como se o conteudo so nao estivesse la.
   if (!ok2xx(r, st)) { int v = falha(STB, "checkcached", st, r); free(r); return v; }
   if (!js_array(r, NULL, "data")) {
-    printf("[debrid] TorBox: %s fora de cache (HTTP %d)\n", h, st);
+    printf("[debrid] TorBox: %s outside of cache (HTTP %d)\n", h, st);
     free(r); return FORA;
   }
   free(r);
@@ -867,7 +867,7 @@ criar:
   // documentacao, NAO conferido contra uma resposta real). Nao e falha: e
   // "baixando", so que ainda na fila.
   if (tid < 0 && baixar && ok2xx(r, st) && js_num(r, NULL, "queued_id", -1) >= 0) {
-    printf("[debrid] TorBox: %s na fila de downloads do TorBox; fica na conta\n", h);
+    printf("[debrid] TorBox: %s in the fila of downloads of the TorBox; stays in the account\n", h);
     if (pct) *pct = -1;
     free(r); return DEBRID_BAIXANDO;
   }
@@ -911,12 +911,12 @@ criar:
       // progress do TorBox e fracao 0-1; algum cliente antigo mandava 0-100
       int p = prog < 0 ? -1 : prog <= 1.0 ? (int)(prog * 100 + 0.5) : (int)prog;
       if (pct) *pct = p;
-      printf("[debrid] TorBox: %s baixando no TorBox (%d%%, estado=%s); fica na conta, "
+      printf("[debrid] TorBox: %s downloading in the TorBox (%d%%, state=%s); stays in the account, "
              "a proxima escolha toca quando terminar\n", h, p, estado[0] ? estado : "-");
       return DEBRID_BAIXANDO;
     }
   }
-  if (fid < 0) { printf("[debrid] TorBox: sem video utilizavel em %s\n", h); return 0; }
+  if (fid < 0) { printf("[debrid] TorBox: without video usable in %s\n", h); return 0; }
 
   // 4) ESTA E A UNICA ROTA QUE LEVA A CHAVE NA QUERY, e nao por escolha nossa:
   //    request_download_link poe `token` em add_query, nao em cabecalho. Logo,
@@ -975,7 +975,7 @@ static int resolverPM(const char *infoHash, int fileIdx, char *url, unsigned n) 
   }
   free(r);
   if (!emCache) {
-    printf("[debrid] Premiumize: %s fora de cache (HTTP %d)\n", infoHash, st);
+    printf("[debrid] Premiumize: %s outside of cache (HTTP %d)\n", infoHash, st);
     return FORA;
   }
 
@@ -988,7 +988,7 @@ static int resolverPM(const char *infoHash, int fileIdx, char *url, unsigned n) 
   // "link" e nao "stream_link": o segundo e a versao transcodificada, que nem
   // sempre existe e nem sempre e o arquivo que se pediu.
   if (!el || !js_texto(el, js_fim(el), "link", url, n)) {
-    printf("[debrid] Premiumize: sem video utilizavel em %s\n", infoHash);
+    printf("[debrid] Premiumize: without video usable in %s\n", infoHash);
     free(r); return 0;
   }
   free(r);
@@ -1123,7 +1123,7 @@ static int resolverAD(const char *infoHash, int fileIdx, char *url, unsigned n,
     if (adOk(r, st)) { sc0 = (int)js_num(r, NULL, "statusCode", -1); baixado = js_num(r, NULL, "downloaded", 0); }
     free(r);
     if (sc0 >= 0 && sc0 <= 1 && baixado <= 0) adDescartar(id);
-    printf("[debrid] AllDebrid: %s fora de cache\n", infoHash);
+    printf("[debrid] AllDebrid: %s outside of cache\n", infoHash);
     return FORA;
   }
 
@@ -1142,14 +1142,14 @@ static int resolverAD(const char *infoHash, int fileIdx, char *url, unsigned n,
     free(r);
     if (sc == 4) break;
     if (sc >= 5) {
-      printf("[debrid] AllDebrid: %s falhou no servico (statusCode %d)\n", infoHash, sc);
+      printf("[debrid] AllDebrid: %s failed in the servico (statusCode %d)\n", infoHash, sc);
       return 0;
     }
     if (tent < 2) sleep(1);
   }
   if (sc != 4) {
     if (!manual) return FORA;
-    printf("[debrid] AllDebrid: %s baixando (%d%%, statusCode %d); fica na conta, "
+    printf("[debrid] AllDebrid: %s downloading (%d%%, statusCode %d); stays in the account, "
            "a proxima escolha toca quando terminar\n", infoHash, pct ? *pct : -1, sc);
     return DEBRID_BAIXANDO;
   }
@@ -1167,7 +1167,7 @@ static int resolverAD(const char *infoHash, int fileIdx, char *url, unsigned n,
   adAdd(&b, "]", 1);
   el = escolherArquivo(b.p + 1, fileIdx, "path", "size");
   if (!el || !js_texto(el, js_fim(el), "link", lnk, sizeof lnk)) {
-    printf("[debrid] AllDebrid: sem video utilizavel em %s\n", infoHash);
+    printf("[debrid] AllDebrid: without video usable in %s\n", infoHash);
     free(b.p); return 0;
   }
   free(b.p);
@@ -1365,7 +1365,7 @@ static int volta(const char *infoHash, int fileIdx, char *url, unsigned n,
           && atomic_compare_exchange_strong(&recusado[q], &zero, -deu);
       pthread_mutex_unlock(&chaveTrava);
       if (recusou)
-        printf("[debrid] %s: recusa da conta (HTTP %d), fora do resto desta busca\n",
+        printf("[debrid] %s: recusa of the account (HTTP %d), outside of the rest of this search\n",
                nomeServ[q], -deu);
       url[0] = 0;
       continue;
@@ -1454,7 +1454,7 @@ int debrid_resolver_escolhido(const char *infoHash, int fileIdx, char *url,
   if (url && n) url[0] = 0;
   if (!infoHash || !*infoHash || !url || n == 0) return 0;
   abriu = contextoAbrir(&c);
-  printf("[debrid] escolha manual do torrent %s: em cache primeiro, depois baixar\n", infoHash);
+  printf("[debrid] choice manual of the torrent %s: in cache first, after baixar\n", infoHash);
   r = volta(infoHash, fileIdx, url, n, 0, -1, &qb, &p, &fora, &winner);
   if (r != 1 && (fora & (1 << STB)) && contextoVale()) {
     int qb2 = -1, p2 = -1;
@@ -1556,7 +1556,7 @@ int debrid_tb_adicionar(const char *hash) {
   if (tid < 0) {
     char erro[96] = "", det[160] = "";
     if (r) { js_texto_raiz(r, "error", erro, sizeof erro); js_texto_raiz(r, "detail", det, sizeof det); }
-    printf("[partes] TorBox createtorrent (so em cache): HTTP %d%s%s%s%s\n", st,
+    printf("[partes] TorBox createtorrent (only in cache): HTTP %d%s%s%s%s\n", st,
            erro[0] ? ", error=" : "", erro, det[0] ? ", detail=" : "", det);
   }
   free(r);

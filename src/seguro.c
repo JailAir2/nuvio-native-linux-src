@@ -97,10 +97,10 @@ const SegDecisao *seguro_iniciar(int anteriorCaiu, long agora, SegAplicar aplica
       prov++;
       if (!aplicar || aplicar(mud[i].chave, mud[i].novo, mud[i].ant)) {
         if (dec.nRevertidas < SEG_MAX_MUD) dec.revertidas[dec.nRevertidas++] = mud[i];
-        printf("[seguro] revertido %s %d -> %d (sessao anterior caiu t=%us)\n",
+        printf("[seguro] revertido %s %d -> %d (session previous fell t=%us)\n",
                mud[i].chave, mud[i].novo, mud[i].ant, dec.ultimoT);
       } else {
-        printf("[seguro] %s ja nao vale %d (sessao anterior caiu t=%us): nada a desfazer\n",
+        printf("[seguro] %s already not vale %d (session previous fell t=%us): nothing the desfazer\n",
                mud[i].chave, mud[i].novo, dec.ultimoT);
       }
       mud[i].estado = SEG_REVERTIDA;
@@ -133,7 +133,7 @@ const SegDecisao *seguro_iniciar(int anteriorCaiu, long agora, SegAplicar aplica
   iniciado = 1;
   ultimaBatida = 0;
   salvar(0);
-  printf("[seguro] sessao %d: anterior %s (t=%us), %d mudanca(s) em prova, quedas rapidas %d -> %s\n",
+  printf("[seguro] session %d: previous %s (t=%us), %d mudanca(s) in proof, quedas rapidas %d -> %s\n",
          S.sessao, anteriorCaiu ? "caiu" : "saiu limpo", dec.ultimoT, prov, dec.rapidas,
          dec.modo == SEG_PERFIL_SEGURO ? "PERFIL SEGURO nesta sessao"
          : dec.modo == SEG_PERSISTIR_SEGURO ? "valores seguros gravados"
@@ -174,7 +174,7 @@ void seguro_mudou(const char *chave, int ant, int novo, long agora, unsigned upt
   mud[nMud].sessao = S.sessao; mud[nMud].quando = agora; mud[nMud].desde = uptimeS;
   nMud++;
   salvar(0);
-  printf("[seguro] em prova %s %d -> %d (confirma em %d s ou na saida limpa)\n",
+  printf("[seguro] in proof %s %d -> %d (confirmed in %d s or cleared on exit)\n",
          chave, ant, novo, SEG_CONFIRMA_S);
   fflush(stdout);
 }
@@ -205,7 +205,7 @@ void seguro_batida(unsigned uptimeS) {
         uptimeS >= mud[i].desde + SEG_CONFIRMA_S) {
       mud[i].estado = SEG_CONFIRMADA;
       duravel = 1;
-      printf("[seguro] confirmado %s %d (aberto %u s depois da mudanca)\n",
+      printf("[seguro] confirmado %s %d (open %u s after of the mudanca)\n",
              mud[i].chave, mud[i].novo, uptimeS - mud[i].desde);
       fflush(stdout);
     }

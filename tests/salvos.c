@@ -411,6 +411,78 @@ int main(void) {
     (void)k;
   }
 
+  // v2.32: o id de arte ("<tipo>:<valor>") e o ULTIMO campo da linha. O
+  // arquivo antigo NAO tem esse campo, e tem de ler igual, sem perder linha.
+  printf("\narquivo antigo sem id de arte: le inteiro e regrava sem perder nada:\n");
+  { char aid[64]; long tm;
+    salvos_esquecer();
+    dados_gravar("salvos-p1.txt",
+                 "# nuvio salvos v1\n"
+                 "tt0000101\tmovie\t1700000000\t78\t2002\thttps://exemplo/p1.jpg\tUm Filme\n"
+                 "tt0000102\tseries\t1700000001\t0\t2022 · 3 temporadas\t\tserie\tcom\ttab\n");
+    salvos_iniciar();
+    confere("duas linhas", salvos_n(), 2);
+    confere("o poster da antiga ficou",
+            strcmp(salvos_item(0)->poster, "https://exemplo/p1.jpg") == 0, 1);
+    confere("a nota ficou", salvos_item(0)->nota, 78);
+    confere("o quando ficou", salvos_item(0)->quandoS == 1700000000LL, 1);
+    confere("o titulo com TAB ficou inteiro",
+            strcmp(salvos_item(1)->titulo, "serie\tcom\ttab") == 0, 1);
+    confere("linha antiga sem id de arte", salvos_item(0)->idArte[0], 0);
+    salvos_arte_campos(salvos_item(0), aid, sizeof aid, &tm);
+    confere("o cartaz cai no id guardado", strcmp(aid, "tt0000101") == 0, 1);
+    confere("e sem TMDB", tm, 0);
+
+    confere("salvar outro titulo", salvos_definir(comId("tt0000103", "Novo"), 1), 1);
+    confere("nenhuma linha se perde", salvos_n(), 3);
+    confere("a antiga fica na mesma posicao e com o mesmo poster",
+            strcmp(salvos_item(0)->id, "tt0000101") == 0 &&
+            strcmp(salvos_item(0)->poster, "https://exemplo/p1.jpg") == 0, 1);
+    confere("a antiga continua sem id de arte", salvos_item(0)->idArte[0], 0);
+    confere("a nova grava o id do IMDb",
+            strcmp(salvos_item(2)->idArte, "imdb:tt0000103") == 0, 1);
+    { const char *t = arq("salvos-p1.txt");
+      confere("o arquivo novo e v2", t && strstr(t, "# nuvio salvos v2") != NULL, 1);
+      confere("e o id de arte esta na linha nova",
+              t && strstr(t, "imdb:tt0000103\n") != NULL, 1); }
+
+    // Ler o arquivo REGRAVADO: mesmas linhas, mesma ordem, mesmos valores.
+    salvos_perfil(2);
+    salvos_perfil(1);
+    confere("o arquivo novo le as mesmas tres linhas", salvos_n(), 3);
+    confere("ordem igual", strcmp(salvos_item(0)->id, "tt0000101") == 0 &&
+                            strcmp(salvos_item(2)->id, "tt0000103") == 0, 1);
+    confere("o titulo com TAB sobreviveu a regravacao",
+            strcmp(salvos_item(1)->titulo, "serie\tcom\ttab") == 0, 1);
+    confere("o poster sobreviveu",
+            strcmp(salvos_item(0)->poster, "https://exemplo/p1.jpg") == 0, 1);
+    confere("o id de arte novo sobreviveu",
+            strcmp(salvos_item(2)->idArte, "imdb:tt0000103") == 0, 1);
+    { // A PROVA REDONDA: a linha antiga, regravada sem id de arte, e a mesma.
+      const char *a = arq("salvos-p1.txt");
+      confere("a linha antiga foi regravada com o campo vazio, e nao com id inventado",
+              a && strstr(a, "tt0000101\tmovie\t1700000000\t78\t2002\t"
+                             "https://exemplo/p1.jpg\tUm Filme\t\n") != NULL, 1);
+    }
+  }
+
+  printf("\nlinha nova sem IMDb, com id do TMDB:\n");
+  { char aid[64]; long tm;
+    salvos_esquecer();
+    dados_gravar("salvos-p1.txt",
+                 "# nuvio salvos v2\n"
+                 "tmdb:278\tmovie\t1700000002\t0\t1994\thttps://exemplo/p278.jpg\t"
+                 "Um Sonho de Liberdade\ttmdb:278\n");
+    salvos_iniciar();
+    confere("a linha do TMDB entra (antes seria descartada)", salvos_n(), 1);
+    confere("o id guardado", strcmp(salvos_item(0)->id, "tmdb:278") == 0, 1);
+    confere("o id de arte", strcmp(salvos_item(0)->idArte, "tmdb:278") == 0, 1);
+    salvos_arte_campos(salvos_item(0), aid, sizeof aid, &tm);
+    confere("o caminho do cartaz recebe o numero do TMDB", tm, 278);
+    confere("e o id na forma que o provedor entende", strcmp(aid, "tmdb:278") == 0, 1);
+    salvos_esquecer();
+  }
+
   printf("\n%s\n", falhas ? "FALHOU" : "PASSOU");
   return falhas ? 1 : 0;
 }

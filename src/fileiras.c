@@ -460,7 +460,7 @@ static void carregar(void) {
     }
   }
   fclose(f);
-  printf("[fileiras] escolha local: limite %d, %d fileira(s) conhecida(s)%s\n",
+  printf("[fileiras] choice local: limit %d, %d row(s) conhecida(s)%s\n",
          limite, nLinhas, ordemLocal ? ", ordem propria" : "");
   fflush(stdout);
 }
@@ -913,7 +913,7 @@ static void logarOrfas(void) {   // com a trava
   for (i = 0; i < nLinhas; i++)
     if (fil_origem_de(linhas[i].chave) == FIL_ORIGEM_CATALOGO &&
         (linhas[i].semDecl || linhas[i].semAddon) && escolhaExplicita(&linhas[i])) mantidas++;
-  printf("[fileiras] liberadas %u vagas de catalogos que nenhum addon declara "
+  printf("[fileiras] liberadas %u vagas of catalogs that in the add-on declara "
          "(mantidas %d escolhas da pessoa)\n", orfasLiberadas, mantidas);
   fflush(stdout);
   orfasLiberadas = 0;
@@ -962,7 +962,7 @@ static int podarCatalogos(const char *const *ids, const char *const *bases, int 
   garantir();
   if (perfilDaLista <= 0 || perfilDaLista != perfil) {
     pthread_mutex_unlock(&trava);
-    printf("[fileiras] poda adiada: lista de addons %s\n",
+    printf("[fileiras] poda postponed: list of add-ons %s\n",
            perfilDaLista <= 0 ? "nao veio da conta (pacote/arquivo)" : "e de outro perfil");
     return 0;
   }
@@ -999,7 +999,7 @@ static int podarCatalogos(const char *const *ids, const char *const *bases, int 
     nLinhas = w; gravar(); registroSujo = 0;
   } else if (mudouLista) revisao++; // colecoes tambem precisam limpar suas fontes
   pthread_mutex_unlock(&trava);
-  if (fora) { printf("[fileiras] %d catalogo(s) de addon desinstalado apagados\n", fora); fflush(stdout); }
+  if (fora) { printf("[fileiras] %d catalog(s) of add-on desinstalado apagados\n", fora); fflush(stdout); }
   return fora;
 }
 
@@ -1067,7 +1067,7 @@ int fil_marcar_sem_addon(const char *const *ids, const char *const *bases,
   if (mudou || limpeza) { revisao++; if (limpeza) gravar(); }
   pthread_mutex_unlock(&trava);
   if (limpeza) {
-    printf("[fileiras] #365: %d catalogo(s) sem escolha de addon removido "
+    printf("[fileiras] #365: %d catalog(s) without choice of add-on removed "
            "sairam da aba Fora da Home\n", limpeza);
     fflush(stdout);
   }
@@ -1292,7 +1292,7 @@ static void registrar(const FilPassada *passada, const char *chave,
             v = k;
       if (v < 0) {
         pthread_mutex_unlock(&trava);
-        printf("[fileiras] tabela cheia (%d) e nada dispensavel: \"%s\" ficou "
+        printf("[fileiras] table full (%d) and nothing dispensavel: \"%s\" stayed "
                "fora da lista de fileiras\n", FIL_MAX, chave);
         fflush(stdout);
         return;
@@ -1304,11 +1304,11 @@ static void registrar(const FilPassada *passada, const char *chave,
       { static unsigned despejos;
         despejos++;
         if (despejos <= 5)
-          printf("[fileiras] tabela cheia (%d): \"%s\" saiu para \"%s\" entrar\n",
+          printf("[fileiras] table full (%d): \"%s\" left to \"%s\" enter\n",
                  FIL_MAX, linhas[v].titulo[0] ? linhas[v].titulo : linhas[v].chave,
                  chave);
         else if (despejos % 100 == 0)
-          printf("[fileiras] tabela cheia (%d): %u fileiras ja sairam para outras entrarem\n",
+          printf("[fileiras] table full (%d): %u rows already sairam to other entrarem\n",
                  FIL_MAX, despejos);
         fflush(stdout); }
       if (v < nLinhas - 1)
@@ -2292,11 +2292,11 @@ int fil_migrar_197(const char *const *contaLigadas, int n) {
       if (restauravel(i, contaLigadas, n)) { linhas[i].oculta = 0; feito++; }
       else if (intruso(i, contaLigadas, n)) { linhas[i].oculta = OC_SUGESTAO; feito++; }
     }
-    printf("[fileiras] limpeza #197: %d fileira(s) da conta voltaram para a home, "
+    printf("[fileiras] limpeza #197: %d row(s) of the account voltaram to the home, "
            "%d catalogo(s) fora da cota foram para Fora da Home (%d linhas, %d ocultas, limite %d)\n",
            volta, saem, nLinhas, ocultas, limite);
   } else {
-    printf("[fileiras] limpeza #197: arquivo sem o padrao do defeito, nada mudou "
+    printf("[fileiras] limpeza #197: file without the default of the defeito, nothing changed "
            "(%d linhas, %d ocultas, limite %d, %d da conta ocultas, %d intrusos)\n",
            nLinhas, ocultas, limite, volta, saem);
   }

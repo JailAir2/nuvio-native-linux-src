@@ -126,7 +126,7 @@ void arteesc_iniciar(void) {
     free(b);
   }
   reindexar();
-  if (nTab) { printf("[arte] %d arte(s) escolhida(s) no perfil %d\n", nTab, perfil); fflush(stdout); }
+  if (nTab) { printf("[arte] %d art(s) chosen(s) in the profile %d\n", nTab, perfil); fflush(stdout); }
 }
 
 void arteesc_definir_perfil(int p) {

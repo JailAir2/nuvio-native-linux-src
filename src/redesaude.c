@@ -57,7 +57,7 @@ int rede_saude_passo_dns(RedeSaude *s, unsigned host, unsigned agora) {
 // Chamado com trava; stdout faz parte do registro enviado.
 static void transicao(int mudou, unsigned agora) {
   if (!mudou) return;
-  printf("[rede] saude=%s falhas=%d hosts=%d janela=%u ms\n",
+  printf("[rede] saude=%s failures=%d hosts=%d window=%u ms\n",
          global.offline ? "offline" : "online", global.falhas, global.nHosts,
          global.offline ? agora - global.primeira : 0);
   fflush(stdout);

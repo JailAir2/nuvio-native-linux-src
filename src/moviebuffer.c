@@ -123,7 +123,7 @@ static void serve(MovieBuffer *s,int fd) {
     /* No authenticated, finite HTTP range stream: let webOS handle the source.
      * Redirect before emitting any media bytes; never forward partial data. */
     __atomic_store_n(&s->fallback,1,__ATOMIC_RELAXED);
-    printf("[movie-buffer] fallback: no finite supported range stream\n");fflush(stdout);
+    printf("[movie-buffer] fallback: in the finite supported range stream\n");fflush(stdout);
     char redirect[8704];
     int n=snprintf(redirect,sizeof redirect,"HTTP/1.1 302 Found\r\nLocation: %s\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",s->source);
     if(n>0 && (size_t)n<sizeof redirect) send_all(s,fd,redirect,(size_t)n);

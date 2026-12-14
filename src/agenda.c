@@ -1537,7 +1537,7 @@ static void buscarSerie(const char *imdb, const char *titulo, const char *poster
   // UMA LINHA POR SERIE, e e o que o proximo registro da Samsung tem de
   // mostrar: de onde saiu a data e qual foi. `fonte=nenhuma` = as tres
   // falharam (sem rede, ou serie que nenhuma conhece).
-  printf("[agenda] %s: fonte=%s prox=%s ult=%s\n", imdb,
+  printf("[agenda] %s: source=%s prox=%s ult=%s\n", imdb,
          b.fonte ? b.fonte : "nenhuma",
          b.dataProx[0] ? b.dataProx : "nenhum",
          b.dataUlt[0] ? b.dataUlt : "nenhum");
@@ -1774,7 +1774,7 @@ static void *fioHistorico(void *arg) {
       snprintf(p->imdb, sizeof p->imdb, "%s", histImdb);
     }
     pthread_mutex_unlock(&trava);
-    printf("[agenda] historico %s: %d episodio(s)%s%s\n", feito, n, corpo ? "" : " (rede falhou)",
+    printf("[agenda] history %s: %d episode(s)%s%s\n", feito, n, corpo ? "" : " (rede falhou)",
            outra ? " (descartado: outra serie pedida)" : "");
     fflush(stdout);
     free(corpo);

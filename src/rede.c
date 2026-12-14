@@ -728,7 +728,7 @@ static char *pedir2(const char *metodo, const char *url, int segundos, const cha
       } else if (r2) {
         char host[128];
         vidaaHostDe(url, host, sizeof host);
-        printf("[rede] proxy nao buscou %s (HTTP %d do worker)\n", host, http2);
+        printf("[rede] proxy not buscou %s (HTTP %d of the worker)\n", host, http2);
         free(r2);
       }
       free(urlP);
@@ -749,7 +749,7 @@ static char *pedir2(const char *metodo, const char *url, int segundos, const cha
   if (http == 401 && aviso401) aviso401(url);
   negcache_nota(url, corpoResp || http ? 0 : 6, http, (long)time(NULL));
   if (!corpoResp) { char seg[120];
-    printf("[rede] falhou em %s\n", rede_url_publica(url, seg, sizeof seg));
+    printf("[rede] failed in %s\n", rede_url_publica(url, seg, sizeof seg));
     return NULL; }
 
   if (redeCancelLocal && *redeCancelLocal) {
@@ -783,7 +783,7 @@ static char *pedir2(const char *metodo, const char *url, int segundos, const cha
   if (http >= 400 && !status) {
     free(corpoResp);
     { char seg[120];
-      printf("[rede] HTTP %d em %s\n", http, rede_url_publica(url, seg, sizeof seg)); }
+      printf("[rede] HTTP %d in %s\n", http, rede_url_publica(url, seg, sizeof seg)); }
     fflush(stdout);
     return NULL;
   }
@@ -874,7 +874,7 @@ static char *trechoUmaVez(const char *url, int segundos, long long ini, long lon
   // Com `status` o pedir devolve o corpo do erro; aqui o corpo so vale em 2xx.
   if (r && (st < 200 || st >= 300)) {
     char seg[120];
-    printf("[rede] HTTP %d em %s\n", st, rede_url_publica(url, seg, sizeof seg));
+    printf("[rede] HTTP %d in %s\n", st, rede_url_publica(url, seg, sizeof seg));
     fflush(stdout);
     free(r); r = NULL;
     if (tam) *tam = 0;
@@ -1259,7 +1259,7 @@ static char *tmdbUrl(const char *url) {
 }
 static void tmdbLigou(void) {
   if (!__atomic_exchange_n(&tmdbAlternativo, 1, __ATOMIC_ACQ_REL)) {
-    printf("[rede] api.themoviedb.org bloqueado aqui; usando api.tmdb.org\n");
+    printf("[rede] api.themoviedb.org bloqueado here; using api.TMDB.org\n");
     fflush(stdout);
   }
 }
@@ -1607,7 +1607,7 @@ static void soltarHandleDesde(void *c, int r, const char *url, unsigned primeira
       curl_getinfo(c, INFO_TEMPO_TLS, &tls); curl_getinfo(c, INFO_TEMPO_TOTAL, &tot);
       curl_getinfo(c, INFO_RESPONSE_CODE, &http); curl_getinfo(c, INFO_NUM_CONNECTS, &novas);
       hostDaUrl(url, h, sizeof h);
-      printf("[rede] tempo #%d %s curl=%d http=%ld dns=%.0f tcp=%.0f tls=%.0f total=%.0f ms conexoes_novas=%ld\n",
+      printf("[rede] time #%d %s curl=%d http=%ld dns=%.0f tcp=%.0f tls=%.0f total=%.0f ms conexoes_novas=%ld\n",
              n, h[0] ? h : "?", r, http, dns * 1000, tcp * 1000, tls * 1000, tot * 1000, novas);
       fflush(stdout);
     }
@@ -1627,7 +1627,7 @@ static void soltarHandleR(void *c, int r, const char *url) {
 // nomeia o codigo para a proxima falha no Deck nao virar um numero sem nome.
 static void optLog(int op, int r) {
   if (!r) return;
-  printf("[rede] setopt %d recusado pela libcurl: %d\n", op, r);
+  printf("[rede] setopt %d refused by the libcurl: %d\n", op, r);
   fflush(stdout);
 }
 
@@ -1904,7 +1904,7 @@ static void prepararOpenSSL(void) {
   for (i = 0; i < nSslTravas; i++) pthread_mutex_init(&sslTravas[i], NULL);
   setLocking(sslTravar);
   if (setId) setId(sslIdDoFio);
-  printf("[rede] OpenSSL 1.0 travado para %d regioes\n", nSslTravas);
+  printf("[rede] OpenSSL 1.0 travado to %d regioes\n", nSslTravas);
   fflush(stdout);
 }
 
@@ -1973,12 +1973,12 @@ static int abrirReal(void) {
 #ifdef NV_ANDROID
   // Android: o sistema nao oferece libcurl a apps; ela vai no APK (jniLibs) com
   // o nome "libcurl.so", e o dlopen por nome acha na pasta nativa do app.
-  printf("[rede] dlopen libcurl.so\n"); fflush(stdout);
+  printf("[rede] dlopen libcurl.only\n"); fflush(stdout);
   { unsigned long t0 = redeAgoraMs();
     const char *e;
     h = dlopen("libcurl.so", RTLD_NOW);
     e = h ? "" : dlerror();
-    printf("[rede] dlopen libcurl.so %s em %lu ms%s%s\n", h ? "ok" : "FALHOU", redeAgoraMs() - t0,
+    printf("[rede] dlopen libcurl.only %s in %lu ms%s%s\n", h ? "ok" : "FALHOU", redeAgoraMs() - t0,
            h ? "" : ": ", e ? e : "?");
     fflush(stdout); }
   if (!h)
@@ -2005,7 +2005,7 @@ static int abrirReal(void) {
   if (!h) h = dlopen("libcurl.4.dylib", RTLD_NOW);   // Mac
   if (!h) h = dlopen("libcurl.dylib", RTLD_NOW);
 #endif
-  if (!h) { printf("[rede] sem libcurl: %s\n", dlerror());
+  if (!h) { printf("[rede] without libcurl: %s\n", dlerror());
             __atomic_store_n(&pronto, -1, __ATOMIC_RELEASE); pthread_mutex_unlock(&abrirTrava); return 0; }
   *(void **)(&curl_init)    = dlsym(h, "curl_easy_init");
   *(void **)(&curl_setopt_f)  = dlsym(h, "curl_easy_setopt");
@@ -2033,10 +2033,10 @@ static int abrirReal(void) {
   { const char *o = getenv("NUVIO_REDE_OCIOSO_MS");
     if (o && *o) ociosoMaxMs = strtoul(o, NULL, 10); }
   if (libcurlAberto && curl_init)
-    printf("[rede] libcurl aberta por %s\n", libcurlAberto);
+    printf("[rede] libcurl open by %s\n", libcurlAberto);
   fflush(stdout);
   if (!curl_init || !curl_setopt_f || !curl_perform) {
-    printf("[rede] libcurl sem os simbolos esperados\n");
+    printf("[rede] libcurl without the simbolos esperados\n");
     __atomic_store_n(&pronto, -1, __ATOMIC_RELEASE);
     pthread_mutex_unlock(&abrirTrava);
     return 0;
@@ -2048,7 +2048,7 @@ static int abrirReal(void) {
   printf("[rede] curl_global_init\n"); fflush(stdout);
   { unsigned long t0 = redeAgoraMs();
     int gi = curl_global ? curl_global(3 /* CURL_GLOBAL_DEFAULT */) : -1;
-    printf("[rede] curl_global_init ok (r=%d) em %lu ms\n", gi, redeAgoraMs() - t0);
+    printf("[rede] curl_global_init ok (r=%d) in %lu ms\n", gi, redeAgoraMs() - t0);
     fflush(stdout); }
 #else
   if (curl_global) curl_global(3 /* CURL_GLOBAL_DEFAULT */);
@@ -2078,7 +2078,7 @@ static int abrirReal(void) {
                   v->age >= 1 && v->ares ? "c-ares/" :
                   (v->features & (1 << 7)) ? "threaded" : "no (synchronous)",
                   v->age >= 1 && v->ares ? v->ares : "");
-    else printf("[rede] curl_version_info indisponivel\n");
+    else printf("[rede] curl_version_info unavailable\n");
 #ifdef NV_TPK
     prepararDns(h, v && v->age >= 1 ? v->ares : NULL);
 #endif
@@ -2107,7 +2107,7 @@ static void *fioCurl(void *a) {
   clock_gettime(CLOCK_MONOTONIC, &t0);
   abrirReal();
   clock_gettime(CLOCK_MONOTONIC, &t1);
-  printf("[rede] libcurl pronta em %ld ms (pronto=%d)\n",
+  printf("[rede] libcurl ready in %ld ms (ready=%d)\n",
          (long)((t1.tv_sec - t0.tv_sec) * 1000 + (t1.tv_nsec - t0.tv_nsec) / 1000000),
          __atomic_load_n(&pronto, __ATOMIC_ACQUIRE));
   fflush(stdout);
@@ -2136,7 +2136,7 @@ static int abrirAte(unsigned long ms) {
     if (r == 1 || r == -1) return r > 0;
     if (redeAgoraMs() - t0 >= ms) {
       if (ms && !__atomic_exchange_n(&esgotou, 1, __ATOMIC_ACQ_REL)) {
-        printf("[rede] libcurl nao ficou pronta em %lu ms (pronto=%d); pedidos simples vao pelo Android\n", ms, r);
+        printf("[rede] libcurl not stayed ready in %lu ms (ready=%d); requests simples vao by the Android\n", ms, r);
         fflush(stdout);
       }
       return 0;
@@ -2186,7 +2186,7 @@ static char *viaAndroid(const char *verbo, const char *url, int segundos,
   free(alias); free(cabs);
   hostDaUrl(url, h, sizeof h);
   if (__atomic_add_fetch(&logados, 1, __ATOMIC_RELAXED) <= 12 || !r) {
-    printf("[rede] via Android (%s) %s %s: http=%d em %lu ms%s%s\n", porque, verbo,
+    printf("[rede] via Android (%s) %s %s: http=%d in %lu ms%s%s\n", porque, verbo,
            h[0] ? h : "?", st, redeAgoraMs() - t0, r ? "" : " FALHOU: ", r ? "" : erro);
     fflush(stdout);
   }
@@ -2302,7 +2302,7 @@ static char *trechoUmaVez(const char *url, int segundos, long long ini, long lon
   if (erro) *erro = redeCurlLocal;
   if (r && (st < 200 || st >= 300)) {
     char seg[120];
-    printf("[rede] HTTP %d em %s\n", st, rede_url_publica(url, seg, sizeof seg));
+    printf("[rede] HTTP %d in %s\n", st, rede_url_publica(url, seg, sizeof seg));
     fflush(stdout);
     free(r); r = NULL;
     if (tam) *tam = 0;
@@ -2405,7 +2405,7 @@ static char *rede_baixar_interno3(const char *url, int segundos, long *tam,
   if (!abrir()) {
     if (getenv("NUVIO_REDE_LOG")) {
       char seg[120];
-      printf("[rede] GET sem libcurl (%s) em %s\n",
+      printf("[rede] GET without libcurl (%s) in %s\n",
              libcurlErro[0] ? libcurlErro : "biblioteca nao carregou",
              rede_url_publica(url, seg, sizeof seg));
       fflush(stdout);
@@ -2463,7 +2463,7 @@ static char *rede_baixar_interno3(const char *url, int segundos, long *tam,
     if (tentativa == 0 && r != 0 && valeRepetir(r, &vigia, b.n) &&
         gasto + 1000 < prazoMs) {
       char seg[120];
-      printf("[rede] curl %d em %s (conexao %s, %ld bytes, %lu ms): de novo em conexao nova\n",
+      printf("[rede] curl %d in %s (connection %s, %ld bytes, %lu ms): of new in connection new\n",
              r, rede_url_publica(url, seg, sizeof seg), reusada ? "reusada" : "nova",
              (long)b.n, gasto);
       fflush(stdout);
@@ -2511,7 +2511,7 @@ static char *rede_baixar_interno3(const char *url, int segundos, long *tam,
       soltarHandleDesde(c, r, url, primeiraMs);
       free(b.p);
       { char seg[120];
-        printf("[rede] HTTP %ld em %s\n", http, rede_url_publica(url, seg, sizeof seg)); }
+        printf("[rede] HTTP %ld in %s\n", http, rede_url_publica(url, seg, sizeof seg)); }
       fflush(stdout);
       return NULL;
     } }
@@ -2533,7 +2533,7 @@ static char *rede_baixar_interno3(const char *url, int segundos, long *tam,
   // descartado acima (r != 0), junto com a conexao morta.
   if ((r == 18 || r == 56) && redeParcialOk && b.n > 0 && status && *status == 206) {
     char seg[120];
-    printf("[rede] corte %d em %s (conexao %s, %ld bytes, %lu ms): fica o que veio\n", r,
+    printf("[rede] corte %d in %s (connection %s, %ld bytes, %lu ms): stays the that came\n", r,
            rede_url_publica(url, seg, sizeof seg), reusada ? "reusada" : "nova",
            (long)b.n, gasto);
     fflush(stdout);
@@ -2546,7 +2546,7 @@ static char *rede_baixar_interno3(const char *url, int segundos, long *tam,
   // rede lenta (bytes > 0, prazo inteiro) e DNS/conexao que nao abriu (nova,
   // 0 bytes). O comeco da linha fica igual para quem ja procura por ele.
   if (r != 0) { char seg[120]; free(b.p);
-    printf("[rede] falha %d em %s (conexao %s, %ld bytes, %lu ms%s)\n", r,
+    printf("[rede] fails %d in %s (connection %s, %ld bytes, %lu ms%s)\n", r,
            rede_url_publica(url, seg, sizeof seg), reusada ? "reusada" : "nova",
            (long)b.n, gasto, tentativa ? ", 2a tentativa" : "");
     fflush(stdout);
@@ -2636,7 +2636,7 @@ int rede_url_final_tipo(const char *url, int segundos, const char *const *cab,
   // adivinhacao — e foi exatamente onde este ficou parado.
   if (!ok) {
     char seg[120];
-    printf("[rede] url final falhou: curl %d, HTTP %ld em %s\n", r, http,
+    printf("[rede] url final failed: curl %d, HTTP %ld in %s\n", r, http,
            rede_url_publica(url, seg, sizeof seg));
     fflush(stdout);
   }
@@ -2815,7 +2815,7 @@ int rede_baixar_fluxo(const char *url, int segundos, const char *const *cab,
   if (r == 23 && f.cortou) r = 0;            // o cb cortou de proposito
   if (r != 0 || http < 200 || http >= 300) {
     char seg[120];
-    printf("[rede] fluxo: curl %d, HTTP %ld, %lld bytes em %s%s\n", r, http, f.n,
+    printf("[rede] stream: curl %d, HTTP %ld, %lld bytes in %s%s\n", r, http, f.n,
            rede_url_publica(url, seg, sizeof seg), f.limitou ? " (teto)" : "");
     fflush(stdout);
     return 0;
@@ -2845,7 +2845,7 @@ static char *postarNativo(const char *url, int segundos, const char *const *cab,
     // Sem libcurl o POST nem chega a existir. O codigo 2 e o do proprio curl
     // (FAILED_INIT) e o log diz o motivo do dlopen — ver abrirReal.
     char seg[120];
-    printf("[rede] POST sem libcurl (%s) em %s\n",
+    printf("[rede] POST without libcurl (%s) in %s\n",
            libcurlErro[0] ? libcurlErro : "biblioteca nao carregou",
            rede_url_publica(url, seg, sizeof seg));
     fflush(stdout);
@@ -2885,7 +2885,7 @@ static char *postarNativo(const char *url, int segundos, const char *const *cab,
   redeCurlLocal = r;
   anotarErro(r);
   if (r != 0) { char seg[120];
-    printf("[rede] POST falhou em %s: %s\n", rede_url_publica(url, seg, sizeof seg), redeErroTxt);
+    printf("[rede] POST failed in %s: %s\n", rede_url_publica(url, seg, sizeof seg), redeErroTxt);
     fflush(stdout); }
   // O codigo sai ANTES do cleanup: depois dele a alca nao existe mais.
   { long codigo = 0;
@@ -3213,7 +3213,7 @@ RedeTls *rede_tls_abrir(const char *url, int segundos) {
   r = performTmdb(c, url);
   if (r == 0 && curl_getinfo) curl_getinfo(c, INFO_LASTSOCKET, &fd);
   if (r != 0 || fd < 0) {
-    printf("[rede] tls: falhou (curl %d)\n", r);
+    printf("[rede] tls: failed (curl %d)\n", r);
     curl_cleanup(c);
     return NULL;
   }
@@ -3900,7 +3900,7 @@ static void corteAprender(const char *url, long veio) {
   } else if (teto < corteHost[achou].teto) { corteHost[achou].teto = teto; mudou = 1; }
   pthread_mutex_unlock(&corteTrava);
   if (mudou) {
-    printf("[rede] %s corta Range em %ld bytes: pedidos de ate %ld KB neste host daqui em diante\n",
+    printf("[rede] %s corta Range in %ld bytes: requests of until %ld KB in this host daqui in diante\n",
            rede_url_publica(url, seg, sizeof seg), veio, teto / 1024);
     fflush(stdout);
   }
@@ -3931,7 +3931,7 @@ char *rede_baixar_trecho_st(const char *url, int segundos, long long ini, long l
       if (avisar) {
         char h[96];
         corteHostDe(url, h, sizeof h);
-        printf("[rede] %s em pausa (recusou conexao, curl %d): Range lateral sem conexao por mais %lu ms\n",
+        printf("[rede] %s in pause (refused connection, curl %d): Range lateral without connection by more %lu ms\n",
                h, e0, falta);
         fflush(stdout);
       }
@@ -3969,7 +3969,7 @@ char *rede_baixar_trecho_st(const char *url, int segundos, long long ini, long l
         corteHostDe(fin, hf, sizeof hf); corteHostDe(atual, ha, sizeof ha);
         if (hf[0] && strcmp(hf, ha)) calmaAbrir(fin, e); }
       corteHostDe(atual, h, sizeof h);
-      printf("[rede] %s recusou conexao (curl %d, Range lateral ao video): sem conexao nova a este host por %lu ms\n",
+      printf("[rede] %s refused connection (curl %d, Range lateral to the video): without connection new the this host by %lu ms\n",
              h, e, p);
       fflush(stdout);
     }
@@ -3990,7 +3990,7 @@ char *rede_baixar_trecho_st(const char *url, int segundos, long long ini, long l
       cortes++;
       corteAprender(atual, n);
       if (strcmp(atual, url)) corteAprender(url, n);
-      printf("[rede] Range %lld+%ld: %ld de %ld bytes ate aqui, pedindo o resto (pedaco %d)\n",
+      printf("[rede] Range %lld+%ld: %ld of %ld bytes until here, asking the rest (piece %d)\n",
              ini, pedido, veio, pedido, pedacos);
       fflush(stdout);
     }
@@ -4007,7 +4007,7 @@ falhou:
   // Sem progresso: o que ja veio se perde (quem chama pede o trecho de novo,
   // e o teto aprendido faz o pedido seguinte caber).
   if (veio > 0) {
-    printf("[rede] Range %lld+%ld sem progresso depois de %ld bytes em %d pedaco(s) (HTTP %d, curl %d%s)\n",
+    printf("[rede] Range %lld+%ld without progress after of %ld bytes in %d piece(s) (HTTP %d, curl %d%s)\n",
            ini, pedido, veio, pedacos, st, e,
            redeRestoRecusado ? ", o servidor recusou o resto" : "");
     fflush(stdout);

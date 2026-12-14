@@ -149,7 +149,7 @@ static void lerLogAnterior(void) {
   }, AV_REGISTRO_MAX);
   logAnterior = js;
   if (logAnterior && !logAnterior[0]) { free(logAnterior); logAnterior = NULL; }
-  printf("[avisos] log da sessao anterior: %u bytes\n",
+  printf("[avisos] log of the session previous: %u bytes\n",
          logAnterior ? (unsigned)strlen(logAnterior) : 0u);
 }
 #endif
@@ -448,7 +448,7 @@ int avisos_enviar_diagnostico(const char *execucao_id, const char *relatorio,
   resp = rede_postar_st(url, 30, cab, corpo, &status);
   if (status >= 200 && status < 300 && resp &&
       extrairRegistroId(resp, registro_id, tam_registro_id)) ok = 1;
-  printf("[diagnostico] envio %s: HTTP %d%s\n", ok ? "confirmado" : "falhou", status,
+  printf("[diagnostico] upload %s: HTTP %d%s\n", ok ? "confirmado" : "falhou", status,
          ok ? "" : " (sem recibo desta execucao)");
   fflush(stdout);
 fim:
@@ -709,7 +709,7 @@ static void *fioCanalFn(void *u) {
     }
     pthread_mutex_unlock(&trava);
     toast(novos);
-    printf("[avisos] canal lido: %d aviso(s) novo(s)\n", novos);
+    printf("[avisos] channel read: %d notice(s) new(s)\n", novos);
     fflush(stdout);
   }
   free(corpo);
@@ -791,7 +791,7 @@ int avisos_enviar_arranque(const char *relato, const char *tv, int segundos) {
   snprintf(url, sizeof url, "%s/v1/registro/arranque", NV_REC_URL);
   resp = rede_postar_st(url, segundos, cab, corpo, &status);
   ok = status >= 200 && status < 300;
-  printf("[arranque] relato de falha de arranque: HTTP %d\n", status);
+  printf("[arranque] relato of fails of startup: HTTP %d\n", status);
   fflush(stdout);
   free(resp); free(corpo); free(esc);
   return ok;
@@ -819,7 +819,7 @@ void avisos_iniciar(void) {
   // app escondido (Home, Exit, desligar) nao e o app cair.
   { int desp = dados_despedida_ler();
     if (m && desp) {
-      printf("[avisos] marca da sessao anterior presente, mas ela se despediu (%s): nao e crash\n",
+      printf("[avisos] mark of the session previous present, but it if despediu (%s): not and crash\n",
              desp == 1 ? "saida pelo app" : "pagina escondida, a TV fechou em segundo plano");
       fflush(stdout);
       free(m); m = NULL;
@@ -830,7 +830,7 @@ void avisos_iniciar(void) {
   // recentes (saidaandroid.h). Sem isto essas saidas acendiam o aviso de queda
   // e, abaixo de 60 s, empurravam o modo seguro.
   if (m && saida_android_nao_foi_queda(getenv("NUVIO_SAIDA_ANTERIOR"))) {
-    printf("[avisos] marca da sessao anterior presente, mas o Android a encerrou sem queda: nao e crash\n");
+    printf("[avisos] mark of the session previous present, but the Android the encerrou without queda: not and crash\n");
     fflush(stdout);
     free(m); m = NULL;
   }
@@ -845,7 +845,7 @@ void avisos_iniciar(void) {
     if (nl && nl[1]) sscanf(nl + 1, "%95[^\n]", sinal);
     crashDetectado = 1;
     free(m);
-    printf("[avisos] a sessao anterior (%s, %s) nao se despediu: marca presente; %s\n",
+    printf("[avisos] the session previous (%s, %s) not if despediu: mark present; %s\n",
            v, crashQuando, sinal[0] ? sinal : "no last signal (old mark)");
     fflush(stdout);
 #ifdef __EMSCRIPTEN__

@@ -601,7 +601,7 @@ float notasui_fontes_desenhar(const NotasSecao *s, float x, float y, float a,
     char value[24];
     ajustes_acento(&ar, &ag, &ab);
     gfx_cor(tile, 18 / TILE_H, .094f, .098f, .11f, aa);
-    TxtLinha label = txt_linha(TXT_G18M, "Sua nota", 174, 179, 186, 255);
+    TxtLinha label = txt_linha(TXT_G18M, i18n("Sua nota"), 174, 179, 186, 255);
     txt_desenhar_alpha(label, px + 24, py + 16, aa);
     if (s->notaPessoal > 0) {
       snprintf(value, sizeof value, "%d.%d", s->notaPessoal / 2, s->notaPessoal % 2 * 5);
@@ -636,7 +636,7 @@ void notasui_mapa_card(const NotasSecao *s, GfxRect c, int selT, int selI, float
   lt = texto(TXT_G26B, "Notas por episódio", 245);
   txt_desenhar_alpha(lt, px, py, aa);
   py += (float)lt.h + 6.0f;
-  { TxtLinha l = txt_linha_corta(TXT_ILHA_SUB, "Cada quadrado é um episódio; a cor é a nota.",
+  { TxtLinha l = txt_linha_corta(TXT_ILHA_SUB, i18n("Cada quadrado é um episódio; a cor é a nota."),
                                  180, 184, 192, 255, pw);
     txt_desenhar_alpha(l, px, py, aa); py += (float)l.h + 22.0f; }
   if (s && s->nTemp > 0 && s->nEps && s->epNota) {

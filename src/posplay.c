@@ -8,6 +8,7 @@
 #include "catalogo.h"
 #include "extras.h"
 #include "posterprov.h"
+#include "postercomum.h"
 #include "gfx.h"
 #include "text.h"
 #include "sinopse.h"
@@ -481,7 +482,7 @@ void posplay_atualizar(float dt, Uint32 agora, double posSeg, double durSeg,
 
   if (deveAparecer && !visivel && !dispensado) {
     if (!ehSerie)
-      printf("[posplay] relacionados em %.0fs de %.0fs (%s)\n", posSeg, durSeg,
+      printf("[posplay] relacionados in %.0fs of %.0fs (%s)\n", posSeg, durSeg,
              credAceito(durSeg, creditosSeg) ? "marcador de creditos"
              : creditosSeg > 1.0 ? "estimativa, marcador recusado"
              : "estimativa, sem marcador");
@@ -701,7 +702,7 @@ static void posplay_desenharCorpo_(Uint32 agora, float baseY) {
     gfx_rect((GfxRect){ 0.0f, NV_TELA_H - 400.0f, NV_TELA_W, 400.0f }, 0, GFX_VEU_BAIXO,
              0, 0, 0, 0.0f, 0.0f, 0.0f, 0.0f, 0.62f * a);
     plrui_material_video(ilha, 36.0f, a);
-    bw = plrui_botao_video(ilha.x + 28.0f, by, "Cena pós-créditos — continuar assistindo", "pl_play-f", 1.0f, a);
+    bw = plrui_botao_video(ilha.x + 28.0f, by, i18n("Cena pós-créditos — continuar assistindo"), "pl_play-f", 1.0f, a);
     if (visivel && a > 0.99f && a < 1.01f)
       ponteiro_alvo(ilha.x + 28.0f, by, bw, 60.0f, ponteiroComecar, NULL, 0, 0);
     plrui_dicas_video(dicasTeclas, dicasRotulos, 2,
@@ -774,14 +775,14 @@ static void posplay_desenharCorpo_(Uint32 agora, float baseY) {
       { float by = ilha.y + ilha.h - 28.0f - 60.0f - (wrap ? 52 : 0);
         if (aguardaCena && temProximo()) {   // continuar | proximo episodio, foco no OK
           float b0 = plrui_botao_video(tx, by, "Continuar assistindo", "pl_play-f", foco == 0 ? 1.0f : 0.0f, a);
-          float b1 = plrui_botao_video(tx + b0 + 16.0f, by, "Próximo episódio", NULL, foco == 1 ? 1.0f : 0.0f, a);
+          float b1 = plrui_botao_video(tx + b0 + 16.0f, by, i18n("Próximo episódio"), NULL, foco == 1 ? 1.0f : 0.0f, a);
           if (visivel && a > 0.99f && a < 1.01f) {
             ponteiro_alvo(tx, by, b0, 60.0f, ponteiroCena, NULL, 0, 0);
             ponteiro_alvo(tx + b0 + 16.0f, by, b1, 60.0f, ponteiroCena, NULL, 1, 0);
           }
           return;
         }
-        float bw = plrui_botao_video(tx, by, aguardaCena ? "Cena pós-créditos — continuar assistindo" : "Começar agora", "pl_play-f", 1.0f, a);
+        float bw = plrui_botao_video(tx, by, aguardaCena ? i18n("Cena pós-créditos — continuar assistindo") : i18n("Começar agora"), "pl_play-f", 1.0f, a);
         if (visivel && a > 0.99f && a < 1.01f)   // so assentado (sem a subida)
           ponteiro_alvo(tx, by, bw, 60.0f, ponteiroComecar, NULL, 0, 0);
         plrui_dicas_video(dicasTeclas, dicasRotulos, 2,
@@ -798,7 +799,7 @@ static void posplay_desenharCorpo_(Uint32 agora, float baseY) {
     if (n > PP_MAX) n = PP_MAX;
     plrui_material_video(ilha, 36.0f, a);
     { float kx = ilha.x + 34.0f, yc = y + 15.0f;
-      float kickerW = plrui_kicker("Mais como este", kx, yc - 9.0f, 243, 242, 239, a * 0.45f);
+      float kickerW = plrui_kicker(i18n("Mais como este"), kx, yc - 9.0f, 243, 242, 239, a * 0.45f);
       if (telefoneui_ativo()) yc += 34;
       else kx += kickerW + 16;
       if (foco < n) {
@@ -832,8 +833,8 @@ static void posplay_desenharCorpo_(Uint32 agora, float baseY) {
 #endif
     gfx_recorte(ilha.x, ilha.y - 40.0f, ilha.w, ilha.h + 40.0f);
     for (i = 0; i < n; i++) {
-      const char *po = posterprov_card(extras_relacionado_imdb(i), 0, "movie",
-                                      extras_relacionado_poster(i));
+      const char *po = postercomum_campos(NULL, extras_relacionado_imdb(i), 0, "movie",
+                                      extras_relacionado_poster(i), NULL, NULL);
       GLuint t = po[0] ? tex_obter_larg(po, 200.0f) : 0;
       int sel = (i == foco);
       float k = sel ? 1.08f : 1.0f, w = 182.0f * k, h = 273.0f * k;

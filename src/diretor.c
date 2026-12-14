@@ -188,7 +188,7 @@ static void *buscar(void *arg) {
   f->tentativas = 0;
   f->retryEm = 0;
   pthread_mutex_unlock(&trava);
-  printf("[diretor] %s: tmdb=%ld bio=%d conhecido='%s'\n", f->nome, id, (int)strlen(bio), conhecido);
+  printf("[diretor] %s: TMDB=%ld bio=%d conhecido='%s'\n", f->nome, id, (int)strlen(bio), conhecido);
   fflush(stdout);
   return NULL;
 falha:

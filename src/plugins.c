@@ -586,7 +586,7 @@ int plugins_definir_da_conta(const PlugRepo *l, int n, unsigned ger) {
   // PORTA DE TESTE (como /tmp/nuvio-key): com /tmp/nuvio-plugins-local a lista
   // deste aparelho fica e a da conta nao a substitui.
   { FILE *t = fopen("/tmp/nuvio-plugins-local", "r");
-    if (t) { fclose(t); printf("[plugins] /tmp/nuvio-plugins-local: a lista da conta (%d) nao substitui a local\n", n); return 0; } }
+    if (t) { fclose(t); printf("[plugins] /tmp/nuvio-plugins-local: the list of the account (%d) not substitui the local\n", n); return 0; } }
   if (n > PLUG_REPOS_MAX) n = PLUG_REPOS_MAX;
   pthread_mutex_lock(&trava);
   // Geracao velha (conta/perfil trocou durante a leitura) ou edicao local
@@ -607,7 +607,7 @@ int plugins_definir_da_conta(const PlugRepo *l, int n, unsigned ger) {
   }
   atualizar = E.ligado && E.nRepos > 0;
   soltarEGravar();
-  printf("[plugins] %d repositorio(s) vindos da conta\n", n);
+  printf("[plugins] %d repositorio(s) coming of the account\n", n);
   // Manifestos (cache primeiro, depois rede) num fio: nada de disco aqui.
   if (atualizar) plugins_atualizar();
   return 1;
@@ -905,7 +905,7 @@ static void rodarScrapers(Rodada *r) {
     if (!cod) {
       if (r->capturada) __atomic_store_n(&r->incompleta, 1, __ATOMIC_RELEASE);
       if (!rodadaParou(r)) __atomic_add_fetch(&r->terminados, 1, __ATOMIC_RELAXED);
-      printf("[plugins] %s: sem codigo\n", s->nome);
+      printf("[plugins] %s: without code\n", s->nome);
       if (r->aviso && !rodadaParou(r)) r->aviso(r->avisoU, i, s->nome, s->id, 3, NULL, 0);
       continue;
     }
@@ -933,7 +933,7 @@ static void rodarScrapers(Rodada *r) {
       r->res[i] = l; r->nRes[i] = n;
       if (r->aviso && __atomic_load_n(&r->cancel, __ATOMIC_ACQUIRE) != 1 && rede_job_estado(r->job) == REDE_OK)
         r->aviso(r->avisoU, i, s->nome, s->id, n > 0 || !res.erro[0] ? 2 : 3, l, n);
-      printf("[plugins] %s: %d fontes (%lu ms, pico %zu KB, %d fetch%s%s%s)\n", s->nome, n, res.ms,
+      printf("[plugins] %s: %d sources (%lu ms, pico %zu KB, %d fetch%s%s%s)\n", s->nome, n, res.ms,
              res.memPico / 1024, res.fetches, res.fetches == 1 ? "" : "es",
              res.erro[0] ? ", " : "", res.erro);
       fflush(stdout); }
@@ -978,7 +978,7 @@ int plugins_consultar(const char *id, const char *tipo, int (*cancelado)(void *)
     idbase_copiar(id, base, sizeof base);
     idbase_episodio(id, &r.t, &r.e);
     tm = tmdbDe(base, serie, r.job);
-    if (!tm) { printf("[plugins] %s: sem id do TMDB, plugins fora\n", base); rede_job_soltar(r.job); return 0; }
+    if (!tm) { printf("[plugins] %s: without id of the TMDB, plugins outside\n", base); rede_job_soltar(r.job); return 0; }
     snprintf(r.tmdb, sizeof r.tmdb, "%ld", tm);
   } else { rede_job_soltar(r.job); return 0; }   // kitsu:, mal: ... ficam para depois
   if (serie && (r.t <= 0 || r.e <= 0)) { r.t = r.t > 0 ? r.t : 1; r.e = r.e > 0 ? r.e : 1; }
@@ -1016,7 +1016,7 @@ int plugins_consultar(const char *id, const char *tipo, int (*cancelado)(void *)
   pthread_mutex_init(&r.m, NULL);
   r.aviso = aviso; r.avisoU = avisoU;
   if (aviso) for (k = 0; k < r.n; k++) aviso(avisoU, k, r.lista[k].nome, r.lista[k].id, 1, NULL, 0);
-  printf("[plugins] %s %s (tmdb %s): %d scraper(s)\n", serie ? "serie" : "filme", id, r.tmdb, r.n);
+  printf("[plugins] %s %s (TMDB %s): %d scraper(s)\n", serie ? "serie" : "filme", id, r.tmdb, r.n);
   fflush(stdout);
 
   r.prazoMs = r.n > 16 ? 3000 : PLUG_PRAZO_MS;
@@ -1031,7 +1031,7 @@ int plugins_consultar(const char *id, const char *tipo, int (*cancelado)(void *)
     }
     pthread_attr_destroy(&a); }
   // Sem fio com a pilha do motor nao roda inline: a pilha deste fio e menor.
-  if (!criados) printf("[plugins] sem fio para os scrapers\n");
+  if (!criados) printf("[plugins] without thread to the scrapers\n");
   for (;;) {
     int fim;
     struct timespec ts = { 0, 50 * 1000000L };
@@ -1069,8 +1069,8 @@ int plugins_consultar(const char *id, const char *tipo, int (*cancelado)(void *)
   free(r.res); free(r.nRes); free(r.lista);
   pthread_mutex_destroy(&r.m);
   rede_job_soltar(r.job);
-  if (descartar) { free(todos); printf("[plugins] consulta descartada (cancelada ou perfil/conta trocados)\n"); return -1; }
-  if (r.cancel == 2) printf("[plugins] corte aos %lu ms: fica o que terminou\n", agoraMsPlug() - t0);
+  if (descartar) { free(todos); printf("[plugins] consulta dropped (cancelada or profile/account trocados)\n"); return -1; }
+  if (r.cancel == 2) printf("[plugins] corte to the %lu ms: stays the that finished\n", agoraMsPlug() - t0);
   printf("[plugins] total %d\n", total);
   fflush(stdout);
   *saida = todos;

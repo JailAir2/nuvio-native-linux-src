@@ -347,7 +347,7 @@ static void desenhaConvite(float x0, float y, float alt, int focada, Uint32 agor
     float yy = r.y + 30.0f;
     txt_desenhar(t1, tx, yy);
     yy += (float)t1.h + 8.0f;
-    yy += txt_bloco(TXT_CAPTION, "Veja o que eles estão assistindo e troquem recomendações.",
+    yy += txt_bloco(TXT_CAPTION, i18n("Veja o que eles estão assistindo e troquem recomendações."),
                     200, 198, 210, tx, yy, tw, 30.0f, 1.0f, 2) + 10.0f;
     { float yOk = r.y + r.h - 30.0f - 30.0f;
     { char linha[160];

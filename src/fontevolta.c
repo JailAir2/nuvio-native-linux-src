@@ -204,7 +204,7 @@ void fontevolta_configurar(int ligar, unsigned validade) {
     if (arqApagar) arqApagar(ARQUIVO);
   }
   pthread_mutex_unlock(&trava);
-  printf("[voltafonte] reusar o ultimo link: %s\n", ligar ? "ligado" : "desligado");
+  printf("[voltafonte] reusar the last link: %s\n", ligar ? "ligado" : "desligado");
   fflush(stdout);
 }
 
@@ -244,7 +244,7 @@ void fontevolta_guardar(const char *alvo, const char *conta, int perfil,
   ent[i].obtidoS = (long long)time(NULL) - (long long)(idadeLink / 1000u);
   gravarSemTrava();
   pthread_mutex_unlock(&trava);
-  printf("[voltafonte] guardada para %s (link com %u s)\n", alvo, (unsigned)(idadeLink / 1000u));
+  printf("[voltafonte] kept to %s (link with %u s)\n", alvo, (unsigned)(idadeLink / 1000u));
   fflush(stdout);
 }
 
@@ -269,7 +269,7 @@ int fontevolta_pegar(const char *alvo, const char *conta, int perfil,
     if (por) {
       nEnt = 0;
       pthread_mutex_unlock(&trava);
-      printf("[voltafonte] descartada: %s (%u s)\n", por, (unsigned)(idade / 1000u));
+      printf("[voltafonte] dropped: %s (%u s)\n", por, (unsigned)(idade / 1000u));
       fflush(stdout);
       return 0;
     }
@@ -277,7 +277,7 @@ int fontevolta_pegar(const char *alvo, const char *conta, int perfil,
     if (strcmp(alvo, ent[0].alvo)) { pthread_mutex_unlock(&trava); return 0; }
     if (saida) *saida = ent[0].s;
     pthread_mutex_unlock(&trava);
-    printf("[voltafonte] usando a fonte guardada de %s (link com %u s)\n", alvo,
+    printf("[voltafonte] using the source kept of %s (link with %u s)\n", alvo,
            (unsigned)(idade / 1000u));
     fflush(stdout);
     return 1;
@@ -295,13 +295,13 @@ int fontevolta_pegar(const char *alvo, const char *conta, int perfil,
     removerSemTrava(i);
     gravarSemTrava();
     pthread_mutex_unlock(&trava);
-    printf("[voltafonte] descartada para %s: %s (%u s)\n", alvo, por, idadeS);
+    printf("[voltafonte] dropped to %s: %s (%u s)\n", alvo, por, idadeS);
     fflush(stdout);
     return 0;
   }
   if (saida) *saida = ent[i].s;
   pthread_mutex_unlock(&trava);
-  printf("[voltafonte] usando a fonte guardada de %s (link com %u s)\n", alvo, idadeS);
+  printf("[voltafonte] using the source kept of %s (link with %u s)\n", alvo, idadeS);
   fflush(stdout);
   return 1;
 }
@@ -325,7 +325,7 @@ void fontevolta_esquecer(const char *porque) {
   nEnt = 0;
   pthread_mutex_unlock(&trava);
   if (tinha) {
-    printf("[voltafonte] esquecida: %s\n", porque ? porque : "?");
+    printf("[voltafonte] forgotten: %s\n", porque ? porque : "?");
     fflush(stdout);
   }
 }
@@ -339,7 +339,7 @@ void fontevolta_esquecer_alvo(const char *alvo, const char *conta, int perfil, c
   if (i >= 0) { removerSemTrava(i); gravarSemTrava(); }
   pthread_mutex_unlock(&trava);
   if (i >= 0) {
-    printf("[voltafonte] esquecida para %s: %s\n", alvo, porque ? porque : "?");
+    printf("[voltafonte] forgotten to %s: %s\n", alvo, porque ? porque : "?");
     fflush(stdout);
   }
 }

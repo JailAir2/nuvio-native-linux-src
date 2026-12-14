@@ -1071,7 +1071,7 @@ static void concluirSugestao(void) {
     d.sugEstado = DS_DESFEITA;
     d.sugMotivo = m ? m : "O teste foi cancelado.";
   } else d.sugEstado = DS_MANTIDA;
-  printf("[diagnostico] sugestao de destaque: antes %d ms/%d falhas, depois %d ms/%d falhas -> %s\n",
+  printf("[diagnostico] sugestao of destaque: before %d ms/%d failures, after %d ms/%d failures -> %s\n",
          d.sugA.artesMs, d.sugA.falhas, d.sugB.artesMs, d.sugB.falhas,
          d.sugEstado == DS_MANTIDA ? "mantida" : "desfeita");
   fflush(stdout);
@@ -1341,9 +1341,9 @@ static int diagnosticoWorker(void *arg) {
     atomic_store(&d.fase, 6);
     montarRelatorio();
     dados_gravar("diagnostico-otimizacao.txt", d.relatorio);
-    printf("[diagnostico] relatorio inicio id=%s addons=%d assets=%d streams_ok=%d streams_falhas=%d aplicacao=%s\n",
+    printf("[diagnostico] relatorio start id=%s add-ons=%d assets=%d streams_ok=%d streams_failures=%d aplicacao=%s\n",
            d.id, d.nAddon, d.nAssets, d.streamOk, d.streamFalhas, aplicacaoNome(d.aplicacao));
-    printf("[diagnostico] relatorio fim\n");
+    printf("[diagnostico] relatorio end\n");
     fflush(stdout);
     // O relatorio segue por um envio proprio, com a execucao correlacionada.
     // O log geral da sessao nao entra neste caminho. So conta como enviado
@@ -1518,7 +1518,7 @@ static void vazaoAddons(void) {
       a->candidatas += coletarCandidatas(lista, n, i, limite);
       vz.mediveisTotal += a->mediveis - antes;
       if (t == 0) {
-        printf("[vazao] addon %d: %d ms, HTTP %d, %d fontes, %d com link direto\n",
+        printf("[vazao] add-on %d: %d ms, HTTP %d, %d sources, %d with link direct\n",
                i + 1, a->ms, a->http, n, a->mediveis);
         fflush(stdout);
         atomic_fetch_add(&vz.feitos, 1);
@@ -1547,10 +1547,10 @@ enum { MOT_HTTP, MOT_RESOLVEU, MOT_AVISO, MOT_REDIR };
 static void logMotivo(int ciclo, int n, int addon, int m) {
   const char *quem = ciclo ? "ciclo" : "src";
   switch (m) {
-    case MOT_RESOLVEU: printf("[vazao] %s %d (addon %d): o link nao resolveu\n", quem, n, addon); break;
-    case MOT_AVISO: printf("[vazao] %s %d (addon %d): link de aviso, nao medida\n", quem, n, addon); break;
-    case MOT_REDIR: printf("[vazao] %s %d (addon %d): redirecionou para aviso, descartada\n", quem, n, addon); break;
-    default: printf("[vazao] %s %d (addon %d): sem medida\n", quem, n, addon); break;
+    case MOT_RESOLVEU: printf("[vazao] %s %d (add-on %d): the link not resolved\n", quem, n, addon); break;
+    case MOT_AVISO: printf("[vazao] %s %d (add-on %d): link of notice, not measure\n", quem, n, addon); break;
+    case MOT_REDIR: printf("[vazao] %s %d (add-on %d): redirecionou to notice, dropped\n", quem, n, addon); break;
+    default: printf("[vazao] %s %d (add-on %d): without measure\n", quem, n, addon); break;
   }
 }
 
@@ -1651,14 +1651,14 @@ static int medirUmaFonte(const VazCand *c, char hosts[][96], int nHosts) {
   if (res != MN_OK) {
     vz.falhas[cat]++;
     logMotivo(0, vz.tentadas, c->addon + 1, motivo);
-    if (motivo == MOT_HTTP) printf("[vazao]   HTTP %d, erro %d\n", r.status, r.erro);
+    if (motivo == MOT_HTTP) printf("[vazao]   HTTP %d, error %d\n", r.status, r.erro);
     fflush(stdout);
     return res == MN_AVISO ? VS_AVISO : VS_FALHOU;
   }
   *f = tmp;
   for (k = 0; k < f->n && vz.nAmostra < VAZAO_AMOSTRAS_MAX; k++) vz.amostra[vz.nAmostra++] = f->kbps[k];
   snprintf(hosts[nHosts], 96, "%s", chave);
-  printf("[vazao] fonte %d/%d: %.1f Mbps mediana, p20 %.1f, %lu s, %lld MB\n",
+  printf("[vazao] source %d/%d: %.1f Mbps mediana, p20 %.1f, %lu s, %lld MB\n",
          atomic_load(&vz.nFonte) + 1, VAZAO_FONTES_MAX, f->r.medianaKbps / 1000.0,
          f->r.p20Kbps / 1000.0, (f->ms + 500UL) / 1000UL, f->bytes / 1000000LL);
   fflush(stdout);
@@ -1747,13 +1747,13 @@ static int cicloMedir(int i, void *u) {
     x->sit = VS_OK;
     x->r = f.r;
     x->suf = vazao_suficiencia(&f.r, x->necessarioKbps);
-    printf("[vazao] ciclo %d: addon %d, %.1f Mbps (p20 %.1f), resposta %d ms\n", k + 1,
+    printf("[vazao] cycle %d: add-on %d, %.1f Mbps (p20 %.1f), answer %d ms\n", k + 1,
            c->addon + 1, f.r.medianaKbps / 1000.0, f.r.p20Kbps / 1000.0, x->esperaMs);
   } else {
     vz.falhas[cat]++;
     x->sit = res == MN_AVISO ? VS_AVISO : VS_FALHOU;
     logMotivo(1, k + 1, c->addon + 1, motivo);
-    if (motivo == MOT_HTTP) printf("[vazao]   HTTP %d, erro %d\n", r.status, r.erro);
+    if (motivo == MOT_HTTP) printf("[vazao]   HTTP %d, error %d\n", r.status, r.erro);
   }
   fflush(stdout);
   atomic_fetch_add(&vz.nCic, 1);
@@ -1770,7 +1770,7 @@ static void vazaoCiclo(void) {
   for (q = 0; q < nf; q++) fila[q] = ind[fila[q]];
   vz.nFila = nf;
   atomic_store(&vz.total, vz.nAddon + nf);
-  printf("[vazao] ciclo (%s): %d medidas, %d do debrid, %d repetidas, %d fora do limite\n",
+  printf("[vazao] cycle (%s): %d medidas, %d of the debrid, %d repeated, %d outside of the limit\n",
          vz.ciclo == VCM_ADDON ? "por addon" : "completo", nf, vz.sel.debrid,
          vz.sel.duplicadas, vz.sel.foraDoLimite);
   fflush(stdout);
@@ -1819,15 +1819,15 @@ static int vazaoWorker(void *arg) {
       if (vz.falhas[k] > maior) { maior = vz.falhas[k]; vz.resultado = (VazResultado)k; }
   }
   if (vz.resultado == VR_OK && vz.ciclo != VCM_RAPIDO)
-    printf("[vazao] resultado do ciclo: %d fonte(s) medidas, %d do debrid nao testadas\n",
+    printf("[vazao] result of the cycle: %d source(s) medidas, %d of the debrid not testadas\n",
            medidas, vz.debridTotal);
   else if (vz.resultado == VR_OK)
-    printf("[vazao] resultado: otimo %.1f Mbps, maximo %.1f Mbps (mediana %.1f, p20 %.1f, %d amostras, %d fonte(s))\n",
+    printf("[vazao] result: otimo %.1f Mbps, maximum %.1f Mbps (mediana %.1f, p20 %.1f, %d amostras, %d source(s))\n",
            vz.resumo.otimoKbps / 1000.0, vz.resumo.maximoKbps / 1000.0,
            vz.resumo.medianaKbps / 1000.0, vz.resumo.p20Kbps / 1000.0, vz.nAmostra,
            atomic_load(&vz.nFonte));
   else
-    printf("[vazao] resultado: sem medida (%d)\n", (int)vz.resultado);
+    printf("[vazao] result: without measure (%d)\n", (int)vz.resultado);
   fflush(stdout);
   atomic_store(&vz.estado, atomic_load(&vz.cancelado) ? 3 : 2);
   return 0;
@@ -2453,7 +2453,7 @@ static const char *textoAplicacao(int *cor) {
 }
 
 static const char *nomeFonteAjuste(int f) {
-  return f <= 0 ? "Automático" : ptv_fonte_rotulo(f);
+  return f <= 0 ? i18n("Automático") : ptv_fonte_rotulo(f);
 }
 
 static void desenharFontes(GfxRect r, float ar, float ag, float ab) {

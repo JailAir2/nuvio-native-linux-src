@@ -99,7 +99,7 @@ static void sinalIme(int s, siginfo_t *si, void *ctx) {
   }
 }
 static void notaQueda(void) {
-  printf("[texto] chamada de IME do sistema falhou (#642): o teclado do app assume\n");
+  printf("[texto] chamada of IME of the system failed (#642): the keyboard of the app assume\n");
   fflush(stdout);
 }
 // O timeout de 180 quadros so condena o IME no webOS 26 (onde ele morre de
@@ -181,7 +181,7 @@ static int hFlags;
 __attribute__((visibility("default")))
 void nv_tpk_texto_registrar(FnTsAbrir abrir, FnTsFechar fechar, int flags) {
   hAbrir = abrir; hFechar = fechar; hFlags = flags;
-  printf("[texto] host registrou o teclado do sistema (flags=%d)\n", flags);
+  printf("[texto] host registrou the keyboard of the system (flags=%d)\n", flags);
   fflush(stdout);
 }
 __attribute__((visibility("default")))
@@ -200,7 +200,7 @@ static int abertoPeloMic;   // o que esta aberto veio do botao de microfone
 __attribute__((visibility("default")))
 void nv_tpk_voz_registrar(FnVoz iniciar, FnVoz parar, int microfone) {
   vIniciar = iniciar; vParar = parar; vMic = microfone;
-  printf("[texto] host registrou o botao de microfone (microfone=%d)\n", microfone);
+  printf("[texto] host registrou the button of microphone (microphone=%d)\n", microfone);
   fflush(stdout);
 }
 #endif
@@ -223,7 +223,7 @@ static int micPermitido(void) {
   if (wTem < 0) {
     wTem = EM_ASM_INT({ return (typeof window !== "undefined" && window.nvTexto) ? 1 : 0; });
     if (wTem) wMic = EM_ASM_INT({ var m = window.nvTexto.microfone; return m === 0 || m === 1 ? m : -1; });
-    printf("[texto] wgt: botao de microfone %s (microfone=%d)\n", wTem ? "possivel" : "sem campo", wMic);
+    printf("[texto] wgt: button of microphone %s (microphone=%d)\n", wTem ? "possivel" : "sem campo", wMic);
     fflush(stdout);
   }
   tem = wTem; mic = wMic;
@@ -263,7 +263,7 @@ static void avisar(int codigo, int confirmou) {
 static void terminar(int confirmou, const char *porque) {
   if (!aberto) return;
   aberto = 0;
-  printf("[texto] teclado do sistema fechou (%s%s)\n", porque, confirmou ? ", confirmou" : "");
+  printf("[texto] keyboard of the system fechou (%s%s)\n", porque, confirmou ? ", confirmou" : "");
   fflush(stdout);
   avisar(confirmou < 0 ? TS_EV_ERRO : TS_EV_FIM, confirmou > 0);
 }
@@ -289,7 +289,7 @@ void texto_sistema_mic_modo(int modo) {
 #ifdef SAMSUNG_MIC
   if (modo == vModo) return;
   vModo = modo;
-  printf("[texto] botao de microfone: ajuste %d\n", modo);
+  printf("[texto] button of microphone: setting %d\n", modo);
   fflush(stdout);
 #else
   (void)modo;
@@ -325,7 +325,7 @@ void texto_sistema_abrir(const char *atual, int voz) {
   copiar(valor, atual);
   SDL_AtomicLock(&trava); pendTemValor = 0; pendFim = -1; SDL_AtomicUnlock(&trava);
   aberto = 1; viuTeclado = 0; quadrosAberto = 0;
-  printf("[texto] abrindo o teclado do sistema%s (%d bytes)\n",
+  printf("[texto] opening the keyboard of the system%s (%d bytes)\n",
          peloMic ? " pelo botao de microfone" : voz ? " com ditado" : "", (int)strlen(valor));
   fflush(stdout);
 #if defined(NV_TPK)
@@ -435,7 +435,7 @@ void texto_sistema_quadro(void) {
   SDL_AtomicUnlock(&trava);
   if (temValor && strcmp(v, valor)) {
     memcpy(valor, v, sizeof valor);
-    printf("[texto] valor do sistema: %d bytes\n", (int)strlen(valor));
+    printf("[texto] valor of the system: %d bytes\n", (int)strlen(valor));
     avisar(TS_EV_TEXTO, 0);
   }
   if (fim >= 0) { terminar(fim == 2 ? -1 : fim, "system"); return; }
@@ -448,12 +448,12 @@ void texto_sistema_quadro(void) {
     if (mostra < 0) { terminar(-1, "ime-caiu"); return; }
     if (mostra && !viuTeclado) {
       viuTeclado = 1;
-      printf("[texto] teclado do sistema na tela (quadro %d)\n", quadrosAberto);
+      printf("[texto] keyboard of the system in the screen (frame %d)\n", quadrosAberto);
       fflush(stdout);
     }
     if (viuTeclado && !mostra) { sdlImeVazio(SDL_StopTextInput); terminar(0, "osk-oculto"); }
     else if (!viuTeclado && quadrosAberto == 180) {
-      printf("[texto] 180 quadros e SDL_IsScreenKeyboardShown ainda 0 (janela=%p)\n", (void *)w);
+      printf("[texto] 180 frames and SDL_IsScreenKeyboardShown still 0 (window=%p)\n", (void *)w);
       fflush(stdout);
 #if defined(NV_WEBOS) || defined(NV_TEXTO_SDL_TESTE)
       // #642: 3 s sem o teclado = IME morto nesta sessao (webOS 26). Falha

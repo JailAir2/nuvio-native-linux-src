@@ -62,7 +62,7 @@ static void catTravar(void) {
   ms = cat_relogio_ms() - t0;
   if (ms > 8.0 && t0 - ultimoLog > 1000.0) {
     ultimoLog = t0;
-    printf("[perf] cat: espera de %.0f ms pela trava de publicacao (%s)\n", ms,
+    printf("[perf] cat: waits of %.0f ms by the lock of publicacao (%s)\n", ms,
            catFioPrincipalOk && pthread_equal(pthread_self(), catFioPrincipal)
              ? "fio principal" : "outro fio");
     fflush(stdout);
@@ -121,7 +121,7 @@ static void aposentar(CatItem *bloco) {
     static int avisou;
     if (!avisou) {
       avisou = 1;
-      printf("[cat] %d blocos trocados sem virada de quadro; liberando o mais velho\n",
+      printf("[cat] %d blocks swapped without a frame flip; freeing the oldest\n",
              CAT_APOSENTADOS_MAX);
       fflush(stdout);
     }
@@ -529,7 +529,7 @@ int cat_carregar(const char *dirArte) {
   char caminho[600];
   snprintf(caminho, sizeof caminho, "%s/catalogo.txt", dirArte);
   FILE *f = fopen(caminho, "r");
-  if (!f) { printf("catalogo: %s ausente, seguindo sem ele\n", caminho); return 0; }
+  if (!f) { printf("catalog: %s missing, seguindo without it\n", caminho); return 0; }
 
   char linha[2048];
   n = 0;
@@ -613,7 +613,7 @@ int cat_carregar(const char *dirArte) {
       i++;
     }
     fclose(f);
-    printf("catalogo: %d ids\n", i);
+    printf("catalog: %d ids\n", i);
   }
 
   // Elenco vem num arquivo separado, uma linha por titulo, na mesma ordem:
@@ -702,7 +702,7 @@ int cat_carregar(const char *dirArte) {
     ProgRegistro *regs = lerProgresso(&k);
     aplicados = aplicarProgressoEm(itens, n, regs, k);
     free(regs);
-    if (aplicados) { mudou(); printf("catalogo: %d progressos deste app\n", aplicados); } }
+    if (aplicados) { mudou(); printf("catalog: %d progressos of this app\n", aplicados); } }
 
   // episodios.txt: "indice|temporada|episodio|nome|duracao|data|sinopse".
   // Indice na frente porque so parte dos titulos tem episodio — uma linha por
@@ -743,12 +743,12 @@ int cat_carregar(const char *dirArte) {
     }
     { int lidos = nEps;
       pthread_mutex_unlock(&epTrava);
-      if (fe2) printf("catalogo: %d episodios\n", lidos); }
+      if (fe2) printf("catalog: %d episodes\n", lidos); }
   }
 
   int comElenco = 0;
   for (int i = 0; i < n; i++) if (itens[i].nElenco) comElenco++;
-  printf("catalogo: %d titulos, %d com elenco (item0: %d atores, dir='%s')\n",
+  printf("catalog: %d titles, %d with cast (item0: %d atores, dir='%s')\n",
          n, comElenco, n ? itens[0].nElenco : 0, n ? itens[0].direcao : "");
   return n;
 }
@@ -1027,7 +1027,7 @@ int cat_apagar_cache(void) {
   // abertura — um logout que nao apagou nada, com a aparencia de ter apagado.
   if (foi) {
     CACHE_MARCAR_SUJO();
-    printf("[cat] cache do catalogo apagado\n");
+    printf("[cat] cache of the catalog deleted\n");
     fflush(stdout);
   }
   return foi;
@@ -1123,7 +1123,7 @@ int cat_gravar_cache_se_sessao(const char *dirArte, const char *donoEsperado,
     free(enc);
     free(copiaFils);
     t2 = cat_relogio_ms();
-    printf("[perf] cat cache: %zu KB -> %zu KB, codifica %.1f ms (fora da trava), escreve %.1f ms (dentro da trava do FS)\n",
+    printf("[perf] cat cache: %zu KB -> %zu KB, codifica %.1f ms (outside of the lock), escreve %.1f ms (inside of the lock of the FS)\n",
            rawN / 1024, encN / 1024, t1 - t0, t2 - t1);
     fflush(stdout);
   }
@@ -1145,7 +1145,7 @@ int cat_gravar_cache_se_sessao(const char *dirArte, const char *donoEsperado,
   CACHE_FS_LIBERAR();
   nv_perfil_sessao_destravar();
   CACHE_MARCAR_SUJO();
-  printf("[cat] cache gravado em %s: %d titulos, %d fileiras\n",
+  printf("[cat] cache written in %s: %d titles, %d rows\n",
          caminho, qtd, qf);
   fflush(stdout);
   return 1;
@@ -1189,7 +1189,7 @@ int cat_ler_cache(const char *dirArte) {
       c.nItens < 0 || c.nItens > CAT_MAX ||
       c.nFileiras < 0 || c.nFileiras > CAT_FIL_MAX) {
     fclose(f);
-    printf("[cat] cache descartado (formato de outra build)\n");
+    printf("[cat] cache dropped (format of other build)\n");
     remove(caminho);
     return 0;
   }
@@ -1213,7 +1213,7 @@ int cat_ler_cache(const char *dirArte) {
       c.ingles != ajustes_idioma() ||
       strncmp(c.metadataLanguage, cacheMetadataLanguage(), sizeof c.metadataLanguage)) {
     fclose(f);
-    printf("[cat] cache descartado (era de outro usuario/perfil/idioma)\n");
+    printf("[cat] cache dropped (was of other usuario/profile/language)\n");
     fflush(stdout);
     CACHE_FS_TRAVAR();
     if (!legado) remove(caminho);
@@ -1252,7 +1252,7 @@ int cat_ler_cache(const char *dirArte) {
   cat_definir_tudo(novo, c.nItens, lidas, nLidas);
   veioDoCache = 1;
   free(novo);
-  printf("[cat] cache lido: %d titulos, %d fileiras\n", c.nItens, nLidas);
+  printf("[cat] cache read: %d titles, %d rows\n", c.nItens, nLidas);
   fflush(stdout);
   if (legado) cat_gravar_cache(dirArte);
   return 1;
@@ -1719,7 +1719,7 @@ int cat_tirar_item_da_fileira(int indice) {
     // linha dizia "populares".
     snprintf(nome, sizeof nome, "%s", f->chave);
     tirarDaJanela(r, indice);
-    printf("[cat] item %d tirado da fileira \"%s\"\n", indice, nome);
+    printf("[cat] item %d removed of the row \"%s\"\n", indice, nome);
     fflush(stdout);
     pthread_mutex_unlock(&pubTrava);
     return 1;
@@ -1786,7 +1786,7 @@ int cat_tirar_continuar(const char *imdb) {
   catTravar();
   k = podarContinuar(mesmaObraQue, imdb);
   pthread_mutex_unlock(&pubTrava);
-  printf("[cat] %s tirado de Continuar assistindo: %d card(s)\n", imdb, k);
+  printf("[cat] %s removed of Continue watching: %d card(s)\n", imdb, k);
   fflush(stdout);
   return k;
 }
@@ -2394,7 +2394,7 @@ int cat_mesclar_listas(const CatItem *v, int qtd) {
   __atomic_store_n(&n, m, __ATOMIC_RELEASE);
   mudou();
   pthread_mutex_unlock(&pubTrava);
-  printf("[cat] listas do Trakt na tela: %d marcado(s), %d novo(s)\n", marcados, novos);
+  printf("[cat] lists of the Trakt in the screen: %d marked(s), %d new(s)\n", marcados, novos);
   fflush(stdout);
   return novos;
 }
@@ -2590,7 +2590,7 @@ void cat_definir_tudo(const CatItem *lista, int qtd,
     pthread_mutex_unlock(&pubTrava);
     tTrava = cat_relogio_ms() - tTrava;
   }
-  printf("[perf] cat_definir_tudo: %d itens, fora da trava %.1f ms, DENTRO da trava %.1f ms, progresso do disco %.1f ms (fora da trava), total %.1f ms\n",
+  printf("[perf] cat_definir_tudo: %d items, outside of the lock %.1f ms, Inside of the lock %.1f ms, progress of the disk %.1f ms (outside of the lock), total %.1f ms\n",
          qtd, tFora, tTrava, tProg, cat_relogio_ms() - tIni);
   fflush(stdout);
 }
@@ -2686,7 +2686,7 @@ void cat_trocar_continuar(const CatItem *lista, int qtd) {
   pthread_mutex_unlock(&pubTrava);
   tTrava = cat_relogio_ms() - tTrava;
   free(regs);
-  printf("[cat] continuar assistindo refeita: %d item(ns), trava %.1f ms (progresso %.1f ms)\n",
+  printf("[cat] continue watching refeita: %d item(ns), lock %.1f ms (progress %.1f ms)\n",
          qtd, tTrava, tProg);
   fflush(stdout);
 }

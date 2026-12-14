@@ -43,7 +43,7 @@ void nv_log_iniciar(void) {
   if (!freopen(caminho, "a", stdout)) { caminho[0] = 0; return; }
   setvbuf(stdout, NULL, _IOLBF, 0);
   ativo = 1;
-  printf("\n===== nuvio p2p-debug start =====\n");
-  printf("[debug-log] arquivo=%s\n", caminho);
+  printf("\n===== Nuvio p2p-debug start =====\n");
+  printf("[debug-log] file=%s\n", caminho);
   fflush(stdout);
 }

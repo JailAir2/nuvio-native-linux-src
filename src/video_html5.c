@@ -680,12 +680,12 @@ int video_iniciar(void) {
   if (!temVideo) {
     // Nao fatal e nao pode parecer fatal — mesma postura do Tizen/LG quando o
     // pipeline nativo nao existe: o resto do app segue utilizavel.
-    printf("[video] elemento <video> indisponivel: sem reproducao neste ambiente\n");
+    printf("[video] elemento <video> unavailable: without playback in this ambiente\n");
     fflush(stdout);
     marco("video html5 ausente");
     return 0;
   }
-  printf("[video] elemento <video> disponivel\n"); fflush(stdout);
+  printf("[video] elemento <video> available\n"); fflush(stdout);
   return 1;
 }
 
@@ -721,7 +721,7 @@ int video_tocar(const char *url) {
   // enquanto) — mesma decisao do Tizen/LG.
   ativo = 1;
   hospedeApenas(url, host, sizeof host);
-  printf("[video] html5 tocar hls=%s url=%s\n",
+  printf("[video] html5 play hls=%s url=%s\n",
          r >= 3 ? "1 hls.js" : (r >= 2 ? "1 nativo" : "0"), host);
   fflush(stdout);
   marco("html5 video aberto");
@@ -758,13 +758,13 @@ void video_bombear(void) {
     houveErro = 1;
     { char msg[256]; msg[0] = 0;
       avChamar("erro_msg", NULL, 0, 0, 0, 0, msg, (int)sizeof msg);
-      printf("[video] falhou: codigo=%d %s\n", (int)est[EST_ERRCODE], msg);
+      printf("[video] failed: code=%d %s\n", (int)est[EST_ERRCODE], msg);
       fflush(stdout); }
     marco("html5 video: erro");
   }
 
   if (pronto && !estavaPronto) {
-    printf("[video] metadados %dx%d dur=%.1f\n", vidW, vidH, durSeg);
+    printf("[video] metadata %dx%d dur=%.1f\n", vidW, vidH, durSeg);
     fflush(stdout);
     marco("html5 video pronto");
     lerFaixas();
@@ -933,13 +933,13 @@ static void escolherAudioPreferido(void) {
       ling_casa(faixaAudio[audioAtual].idioma, pref)) return;
   for (i = 0; i < nAudio; i++) {
     if (!faixaAudio[i].idioma[0] || !ling_casa(faixaAudio[i].idioma, pref)) continue;
-    printf("[video] audio preferido: %s (faixa %d de %d)\n",
+    printf("[video] audio preferido: %s (track %d of %d)\n",
            ling_nome(faixaAudio[i].idioma), i + 1, nAudio);
     fflush(stdout);
     video_escolher_audio(i);
     return;
   }
-  printf("[video] nenhuma faixa de audio em '%s' entre as %d: fica a do arquivo\n",
+  printf("[video] in the track of audio in '%s' between the %d: stays the of the file\n",
          pref, nAudio);
   fflush(stdout);
 }
@@ -962,7 +962,7 @@ static void aplicarIdiomasDoMkv(const MkvFaixa *fx, int n) {
     else if (fx[j].tipo == TIPO_LEG) nL++;
   }
   if (nA != nAudio && nL != nLeg) {
-    printf("[mkv] contagem nao bate (container %d audio / %d legenda; navegador "
+    printf("[mkv] contagem not bate (container %d audio / %d subtitle; navegador "
            "%d / %d): idioma NAO aplicado\n", nA, nL, nAudio, nLeg);
     fflush(stdout);
     return;
@@ -985,7 +985,7 @@ static void aplicarIdiomasDoMkv(const MkvFaixa *fx, int n) {
     else
       snprintf(f->rotulo, sizeof f->rotulo, "%s", i18n(ling_nome(f->idioma)));
   }
-  printf("[mkv] %d faixa(s) ganharam idioma do container\n", casou);
+  printf("[mkv] %d track(s) ganharam language of the container\n", casou);
   fflush(stdout);
   if (casou) escolherAudioPreferido();
 }
@@ -1001,7 +1001,7 @@ static void *lerMkv(void *arg) {
   if (nCaps > 0) {
     creditosNomeado = mkv_creditos_nomeados(caps, nCaps);
     creditosUltimo  = nCaps > 1 ? caps[nCaps - 1].inicio : 0.0;
-    printf("[mkv] %d capitulos; creditos nomeados em %.0fs, ultimo em %.0fs\n",
+    printf("[mkv] %d chapters; credits named in %.0fs, last in %.0fs\n",
            nCaps, creditosNomeado, creditosUltimo);
     fflush(stdout);
   }
@@ -1066,7 +1066,7 @@ static void lerFaixas(void) {
                i18n(tipo == 'A' ? "Audio" : "Legenda"),
                tipo == 'A' ? nAudio : nLeg);
   }
-  printf("[video] faixas: %d audio, %d legenda\n", nAudio, nLeg);
+  printf("[video] tracks: %d audio, %d subtitle\n", nAudio, nLeg);
   fflush(stdout);
   escolherAudioPreferido();
 }
@@ -1126,7 +1126,7 @@ int video_legenda_nativa(char *dst, int tam) {
   n = (int)avChamar("leg_texto", NULL, 0, 0, 0, 0, dst, tam) - 1;
   if (n > 0 && !avisou) {
     avisou = 1;
-    printf("[video] legenda embutida: cuechange entregando texto (%d evento(s))\n", n);
+    printf("[video] subtitle embutida: cuechange entregando text (%d event(s))\n", n);
     fflush(stdout);
   }
   return dst[0] != 0;
@@ -1145,7 +1145,7 @@ void video_legenda_externa(const char *url) {
   char host[256];
   if (!url || !*url) return;
   hospedeApenas(url, host, sizeof host);
-  printf("[video] legenda externa nao vai pelo <video> (sem CORS garantido); "
+  printf("[video] subtitle externa not vai by the <video> (without CORS garantido); "
          "o overlay GL continua sendo o caminho; host=%s\n", host);
   fflush(stdout);
   marco("html5 video: legenda externa recusada (overlay GL cobre)");

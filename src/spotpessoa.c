@@ -131,7 +131,7 @@ static void *fio(void *arg) {
   emVoo[0] = 0;
   fioVivo = 0;
   pthread_mutex_unlock(&trava);
-  printf("[spotlight] pessoas tmdb: %d\n", n);
+  printf("[spotlight] pessoas TMDB: %d\n", n);
   fflush(stdout);
   return NULL;
 }

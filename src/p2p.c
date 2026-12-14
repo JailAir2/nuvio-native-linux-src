@@ -263,7 +263,7 @@ int p2p_magnet(const char *hash, const char *fontes, char *out, unsigned n) {
   }
   out[u] = 0;
   if (nv_log_ativo())
-    printf("[p2p] magnet: %d tracker(s) do addon, %d de reserva\n", k, (int)(sizeof TRACKERS_RESERVA / sizeof *TRACKERS_RESERVA) - 1);
+    printf("[p2p] magnet: %d tracker(s) of the add-on, %d of reserve\n", k, (int)(sizeof TRACKERS_RESERVA / sizeof *TRACKERS_RESERVA) - 1);
   return 1;
 }
 
@@ -296,7 +296,7 @@ int p2p_testar(char *detalhe, unsigned n) {
   // Testa com o ajuste DESLIGADO tambem: a pessoa confere o endereco antes de
   // ligar. Sem endereco nao ha o que testar.
   if (!ajustes_p2p_url()[0]) {
-    printf("[p2p] sem endereco e sem motor: %s\n", p2pmotor_motivo_indisponivel());
+    printf("[p2p] without address and without engine: %s\n", p2pmotor_motivo_indisponivel());
     return ultimoErro = P2P_ERR_DESLIGADO;
   }
   snprintf(url, sizeof url, "%s/settings", ajustes_p2p_url());
@@ -328,7 +328,7 @@ int p2p_resolver(const char *hash, int fileIdx, const char *fontes, char *url, u
   // 1) o servidor esta la e e o certo? Falhar aqui em 6 s evita esperar os 30 s
   // dos metadados para descobrir que o IP estava errado.
   erro = p2p_testar(NULL, 0);
-  if (erro != P2P_OK) { printf("[p2p] servidor: erro %d\n", erro); return erro; }
+  if (erro != P2P_OK) { printf("[p2p] server: error %d\n", erro); return erro; }
   // 2) registrar o torrent e esperar os metadados.
   if (!p2p_corpo_criar(hash, fontes, corpo, sizeof corpo)) return ultimoErro = P2P_ERR_HASH;
   { char h[41]; int i;
@@ -339,10 +339,10 @@ int p2p_resolver(const char *hash, int fileIdx, const char *fontes, char *url, u
   // Sem resposta: o servidor estava vivo um instante atras (passo 1), entao o
   // que faltou foram os metadados — torrent sem peers.
   if (!r && st == 0) {
-    printf("[p2p] %.8s: metadados nao chegaram em %d s\n", hash, P2P_PRAZO_METADADOS);
+    printf("[p2p] %.8s: metadata not arrived in %d s\n", hash, P2P_PRAZO_METADADOS);
     return ultimoErro = P2P_ERR_SEM_PEERS;
   }
-  if (!r || st == 504) { free(r); printf("[p2p] %.8s: HTTP %d nos metadados\n", hash, st);
+  if (!r || st == 504) { free(r); printf("[p2p] %.8s: HTTP %d in the metadata\n", hash, st);
     return ultimoErro = (st == 504 ? P2P_ERR_SEM_PEERS : P2P_ERR_RECUSOU); }
   if (st != 200) {
     free(r);
@@ -352,7 +352,7 @@ int p2p_resolver(const char *hash, int fileIdx, const char *fontes, char *url, u
   debrid_episodio(&temp, &ep);
   idx = p2p_escolher_arquivo(r, fileIdx, temp, ep);
   free(r);
-  if (idx < 0) { printf("[p2p] %.8s: sem arquivo de video\n", hash);
+  if (idx < 0) { printf("[p2p] %.8s: without file of video\n", hash);
     return ultimoErro = P2P_ERR_SEM_VIDEO; }
   if (!p2p_url_reproducao(base, hash, idx, url, n)) { url[0] = 0; return ultimoErro = P2P_ERR_RECUSOU; }
   // 3) os primeiros KB de VIDEO tem de chegar. create so prova que ha metadados;
@@ -362,11 +362,11 @@ int p2p_resolver(const char *hash, int fileIdx, const char *fontes, char *url, u
   st = 0;
   pedaco = rede_baixar_trecho_st(url, P2P_PRAZO_BYTES, 0, 65535, &tam, &st, NULL, NULL, 0);
   if (!pedaco) {
-    printf("[p2p] %.8s: arquivo %d sem bytes (HTTP %d)\n", hash, idx, st);
+    printf("[p2p] %.8s: file %d without bytes (HTTP %d)\n", hash, idx, st);
     url[0] = 0;
     return ultimoErro = (st == 0 ? P2P_ERR_SEM_PEERS : P2P_ERR_RECUSOU);
   }
   free(pedaco);
-  printf("[p2p] %.8s: arquivo %d pronto\n", hash, idx);
+  printf("[p2p] %.8s: file %d ready\n", hash, idx);
   return ultimoErro = P2P_OK;
 }

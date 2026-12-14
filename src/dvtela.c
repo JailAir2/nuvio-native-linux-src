@@ -113,7 +113,7 @@ static const char *nomeRecusa(int r) {
 }
 
 static void logSaida(void) {
-  printf("[dvtela] saiu (%s%s%s, %u ms)\n", dvtela_nome_saida(E.saida),
+  printf("[dvtela] left (%s%s%s, %u ms)\n", dvtela_nome_saida(E.saida),
          E.recusa ? ": " : "", E.recusa ? nomeRecusa(E.recusa) : "",
          (unsigned)(E.saiuEm - E.entrouEm));
   fflush(stdout);
@@ -132,11 +132,11 @@ void dvtela_entrar(Uint32 agora) {
   if (!E.ativa) apresDetalhe = 0;   // tela nova volta a cinema; fonte nova com ela de pe, nao
   // Fonte nova com a tela de pe (a troca automatica caiu noutra fonte DV): os
   // passos recomecam, a tela fica.
-  if (E.ativa) printf("[dvtela] fonte nova (%u ms)\n", (unsigned)(agora - E.entrouEm));
+  if (E.ativa) printf("[dvtela] source new (%u ms)\n", (unsigned)(agora - E.entrouEm));
   dvt_entrar(&E, agora);
   passoLogado = DVT_PASSO_LER; dicaLogada = 0;
   dicaA = 0.0f;
-  printf("[dvtela] entrou\n[dvtela] passo %d %s (0 ms)\n", DVT_PASSO_LER, dvtela_nome_passo(DVT_PASSO_LER));
+  printf("[dvtela] entered\n[dvtela] passo %d %s (0 ms)\n", DVT_PASSO_LER, dvtela_nome_passo(DVT_PASSO_LER));
   fflush(stdout);
 }
 
@@ -164,13 +164,13 @@ int dvtela_atualizar(const DvtelaSinais *s, float dt, Uint32 agora) {
         passoLogado = E.passo;
         printf("[dvtela] passo %d %s (%u ms)", E.passo, dvtela_nome_passo(E.passo),
                (unsigned)(agora - E.entrouEm));
-        if (E.passo == DVT_PASSO_ACHOU || E.passo == DVT_PASSO_AUDIO) printf(" perfil=%d", E.perfil);
+        if (E.passo == DVT_PASSO_ACHOU || E.passo == DVT_PASSO_AUDIO) printf(" profile=%d", E.perfil);
         if (E.passo == DVT_PASSO_AUDIO) printf(" audio=%s->%s", E.audioDe, E.audioPara);
         printf("\n"); fflush(stdout);
       }
       if (E.dica && !dicaLogada) {
         dicaLogada = 1;
-        printf("[dvtela] dica: %u ms sem mudanca no passo %s\n", (unsigned)(agora - E.mudouEm),
+        printf("[dvtela] dica: %u ms without mudanca in the passo %s\n", (unsigned)(agora - E.mudouEm),
                dvtela_nome_passo(E.passo));
         fflush(stdout);
       }

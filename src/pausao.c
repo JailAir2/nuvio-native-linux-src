@@ -329,7 +329,7 @@ static void pausao_desenharCorpo_(Uint32 agora, const PausaoCena *cena) {
   sobe = (1.0f - a) * 24.0f;
   y = NV_TELA_H - PAUSAO_BASE - alt + sobe;
 
-  plrui_kicker("Você está assistindo", PAUSAO_X, y, 243, 242, 239, a * 0.62f);
+  plrui_kicker(i18n("Você está assistindo"), PAUSAO_X, y, 243, 242, 239, a * 0.62f);
   y += 18.0f + 18.0f;
   if (logo) {
     gfx_rect((GfxRect){ PAUSAO_X, y, lw, lh }, logo,

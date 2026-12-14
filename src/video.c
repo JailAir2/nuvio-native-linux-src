@@ -461,11 +461,15 @@ int video_iniciar(void) {
       mpv_set_option_string(g_mpv, "demuxer-max-back-bytes", "32MiB");
       mpv_set_option_string(g_mpv, "vd-lavc-threads", "6");
     } else {
-      mpv_set_option_string(g_mpv, "demuxer-max-bytes", "150MiB");
-      mpv_set_option_string(g_mpv, "demuxer-max-back-bytes", "50MiB");
+      // v2.21: o cache a frente sobe de 150 para 600 MiB. E o mesmo limite que
+      // o motor P2P usa (p2pmotor.c) e o que a janela de informacao mostra.
+      mpv_set_option_string(g_mpv, "demuxer-max-bytes", "600MiB");
+      mpv_set_option_string(g_mpv, "demuxer-max-back-bytes", "64MiB");
       mpv_set_option_string(g_mpv, "vd-lavc-threads", "8");
     }
-    printf("[video] libmpv auto profile (free RAM=%llu MB)\n", availMb);
+    printf("[video] libmpv auto profile (free RAM=%llu MB) cache-the-frente=%d MiB\n",
+           availMb, availMb < 1024 ? 24 : availMb < 2560 ? 48 : availMb < 5120 ? 96 : 600);
+    fflush(stdout);
   }
   mpv_set_option_string(g_mpv, "demuxer-donate-buffer", "yes");
   mpv_set_option_string(g_mpv, "icc-profile-auto", "no");
@@ -760,6 +764,93 @@ int  video_tem_dolby_vision(void) { return 0; }
 const char *video_hdr(void) { return "none"; }
 int  video_largura(void) { return g_mpv_w; }
 int  video_altura(void) { return g_mpv_h; }
+
+// v2.23 (fix 5C): a ficha tecnica do que esta tocando, lida do mpv. Campo
+// desconhecido fica zerado e a tela mostra "-"; nada e inventado. `speed` e a
+// velocidade de reproducao (1.0 = normal), a mesma que o botao de velocidade
+// do host mudaria.
+void video_tec_atual(VideoTec *t) {
+  int64_t wi = 0, hi = 0, vb = 0, ab = 0, ch = 0, sr = 0;
+  double fps = 0.0, vel = 0.0;
+  char *sv = NULL;
+  if (!t) return;
+  memset(t, 0, sizeof *t);
+  t->velocidade_x100 = 100;
+  if (!g_mpv) return;
+  if (mpv_get_property(g_mpv, "width", MPV_FORMAT_INT64, &wi) < 0 ||
+      mpv_get_property(g_mpv, "height", MPV_FORMAT_INT64, &hi) < 0) return;
+  t->largura = (int)wi;
+  t->altura = (int)hi;
+  if (mpv_get_property(g_mpv, "container-fps", MPV_FORMAT_DOUBLE, &fps) >= 0 && fps > 0.0)
+    t->fps_x100 = (int)(fps * 100.0 + 0.5);
+  // v2.24: video-codec traz o codec e, quando o decoder sabe, o perfil entre
+  // parenteses ("h264 (High)"). video-format e o nome curto, como reserva.
+  if (mpv_get_property(g_mpv, "video-codec", MPV_FORMAT_STRING, &sv) >= 0 && sv && *sv) {
+    snprintf(t->vcodec, sizeof t->vcodec, "%s", sv);
+    mpv_free(sv);
+    sv = NULL;
+  } else if (mpv_get_property(g_mpv, "video-format", MPV_FORMAT_STRING, &sv) >= 0 && sv) {
+    snprintf(t->vcodec, sizeof t->vcodec, "%s", sv);
+    mpv_free(sv);
+    sv = NULL;
+  }
+  if (mpv_get_property(g_mpv, "video-bitrate", MPV_FORMAT_INT64, &vb) >= 0)
+    t->vbitrate = (long long)vb;
+  if (mpv_get_property(g_mpv, "audio-codec-name", MPV_FORMAT_STRING, &sv) >= 0 && sv) {
+    snprintf(t->acodec, sizeof t->acodec, "%s", sv);
+    mpv_free(sv);
+    sv = NULL;
+  }
+  if (mpv_get_property(g_mpv, "audio-params/channel-count", MPV_FORMAT_INT64, &ch) >= 0)
+    t->canais = (int)ch;
+  if (mpv_get_property(g_mpv, "audio-params/samplerate", MPV_FORMAT_INT64, &sr) >= 0)
+    t->taxa_audio = (int)sr;
+  if (mpv_get_property(g_mpv, "audio-bitrate", MPV_FORMAT_INT64, &ab) >= 0)
+    t->abitrate = (long long)ab;
+  if (mpv_get_property(g_mpv, "speed", MPV_FORMAT_DOUBLE, &vel) >= 0 && vel > 0.0)
+    t->velocidade_x100 = (int)(vel * 100.0 + 0.5);
+}
+
+// v2.24: proporcao no backend mpv. O mpv escala a imagem dentro da superficie
+// dele, entao cada modo e uma propriedade e vale na hora, sem recarregar nada:
+//   Original  proporcao do arquivo, com barras (padrao do mpv)
+//   Fit       preenche a tela mantendo a proporcao (corta o excedente, panscan)
+//   16:9      forca 16:9
+//   4:3       forca 4:3
+//   Fill      estica ate as bordas (sem manter proporcao)
+void video_aspecto_mpv(int modo) {
+  double zero = 0.0, um = 1.0;
+  if (!g_mpv) return;
+  switch (modo) {
+    case NV_ASP_16_9:
+      mpv_set_property_string(g_mpv, "video-aspect-override", "16:9");
+      mpv_set_property_string(g_mpv, "keepaspect", "yes");
+      mpv_set_property(g_mpv, "panscan", MPV_FORMAT_DOUBLE, &zero);
+      break;
+    case NV_ASP_4_3:
+      mpv_set_property_string(g_mpv, "video-aspect-override", "4:3");
+      mpv_set_property_string(g_mpv, "keepaspect", "yes");
+      mpv_set_property(g_mpv, "panscan", MPV_FORMAT_DOUBLE, &zero);
+      break;
+    case NV_ASP_FILL:
+      mpv_set_property_string(g_mpv, "video-aspect-override", "no");
+      mpv_set_property_string(g_mpv, "keepaspect", "no");
+      mpv_set_property(g_mpv, "panscan", MPV_FORMAT_DOUBLE, &zero);
+      break;
+    case NV_ASP_FIT:
+      mpv_set_property_string(g_mpv, "video-aspect-override", "no");
+      mpv_set_property_string(g_mpv, "keepaspect", "yes");
+      mpv_set_property(g_mpv, "panscan", MPV_FORMAT_DOUBLE, &um);
+      break;
+    default:
+      mpv_set_property_string(g_mpv, "video-aspect-override", "no");
+      mpv_set_property_string(g_mpv, "keepaspect", "yes");
+      mpv_set_property(g_mpv, "panscan", MPV_FORMAT_DOUBLE, &zero);
+      break;
+  }
+  printf("[video] proporcao mpv: %d\n", modo);
+  fflush(stdout);
+}
 int  video_pode_forcar_sdr(void) { return 0; }
 int  video_recorte_fonte(void) { return 0; }
 void video_forcar_sdr(void) {}
@@ -968,7 +1059,7 @@ static void logContextoLs(void) {
   const char *home = getenv("HOME"), *app = getenv("APPID");
   n = readlink("/proc/self/exe", exe, sizeof exe - 1);
   exe[n > 0 ? n : 0] = 0;
-  printf("[video] contexto do registro: uid=%d exe=%s HOME=%s APPID=%s papel=%s\n",
+  printf("[video] context of the registro: uid=%d exe=%s HOME=%s APPID=%s papel=%s\n",
          (int)getuid(), exe[0] ? exe : "?", home ? home : "-", app ? app : "-",
          access("/var/palm/ls2-dev/roles/pub/" NV_APP_ID ".json", F_OK) == 0
            ? "visivel" : "nao visivel daqui");
@@ -1176,7 +1267,7 @@ static void lerAjustesAcb(void) {
   if (!f) return;
   if (fscanf(f, "%d %d %d %d", &tipoJogador, &tipoSink, &estCarregado, &estTocando) > 0) {
     tipoJogadorManual = 1;
-    printf("[video] acb ajustes: jogador=%d sink=%d carregado=%d tocando=%d\n",
+    printf("[video] acb settings: jogador=%d sink=%d loaded=%d playing=%d\n",
            tipoJogador, tipoSink, estCarregado, estTocando);
   }
   { // resto da primeira linha descartado; a SEGUNDA linha, se existir, e o hdrType.
@@ -1186,7 +1277,7 @@ static void lerAjustesAcb(void) {
       if (sscanf(linha, "%23s", t) == 1 && t[0]) {
         snprintf(hdrTipo, sizeof hdrTipo, "%s", t);
         if (strstr(hdrTipo, "dolby")) vidDV = 1;
-        printf("[video] acb ajustes: hdrType=%s\n", hdrTipo);
+        printf("[video] acb settings: hdrType=%s\n", hdrTipo);
       }
     }
   }
@@ -1277,7 +1368,7 @@ static int webosMaior(void) {
     char sf[128];
     nv_webos_starfish_linha(sf, sizeof sf);
     printf("[video] starfish-release: %s\n", sf[0] ? sf : "(sem arquivo)");
-    printf("[video] webos major=%d fonte=%s\n", v, nv_webos_fonte());
+    printf("[video] webos major=%d source=%s\n", v, nv_webos_fonte());
     fflush(stdout);
   }
   if (!v) v = expWin[0] ? 5 : 4;
@@ -1349,7 +1440,7 @@ static void *prenderPlano(void *u) {
   // mediaId da sessao anterior, que o unload matou. A guarda de midia cobre a
   // troca de titulo no MEIO do bind (unload+load em menos de ~1,5s de pausas):
   // continuar descreveria ao tv.display um mediaId que ja morreu.
-  printf("[video] bind inicio sessao=%u tipo=%d acb=%ld mediaId=%.63s\n",
+  printf("[video] bind start session=%u type=%d acb=%ld mediaId=%.63s\n",
          bind->sessao, bind->tipo, bind->acb, bind->midia);
   fflush(stdout);
   if (!acbBindValido(bind)) goto fora;
@@ -1401,7 +1492,7 @@ static void *prenderPlano(void *u) {
         esperar(700);
         if (!acbBindValido(bind)) goto fora;
         montarVideoData(vd, sizeof vd, minha, "HDR10", vuiPrim, vuiTrans, vuiMatriz);
-        printf("[video] MKV DV entregue como HDR10; fallback real: %d\n",
+        printf("[video] MKV DV entregue the HDR10; fallback real: %d\n",
                acbVideoData(meuAcb, vd, &tarefa));
       } else if (!strcmp(htipo, "DolbyVision") && !strcasecmp(vidHdr, "none")) {
         // Profile DV que o demuxer desta TV nao reconheceu nem como camada
@@ -1410,11 +1501,11 @@ static void *prenderPlano(void *u) {
         esperar(700);
         if (!acbBindValido(bind)) goto fora;
         montarVideoData(vd, sizeof vd, minha, "none", 2, 2, 2);
-        printf("[video] DV nao reconhecido pelo decoder; fallback SDR: %d\n",
+        printf("[video] DV not reconhecido by the decoder; fallback SDR: %d\n",
                acbVideoData(meuAcb, vd, &tarefa));
       } else if (rvd != 1 && strcmp(htipo, "none")) {
         montarVideoData(vd, sizeof vd, minha, "none", 2, 2, 2);
-        printf("[video] videoData recusou hdrType=%s, repetindo sem HDR: %d\n",
+        printf("[video] videoData refused hdrType=%s, repetindo without HDR: %d\n",
                htipo, acbVideoData(meuAcb, vd, &tarefa));
       }
       if (acbAudioData) {
@@ -1442,11 +1533,11 @@ static void *prenderPlano(void *u) {
     } }
   if (!acbBindValido(bind)) goto fora;
   printf("[video] bind playing=%d\n", acbEstado(meuAcb, NV_ACB_FOREGROUND, pausaPedida ? 3 : estTocando, &tarefa));
-  printf("[video] plano preso em %d,%d %dx%d%s\n", janX, janY, janW, janH,
+  printf("[video] plan preso in %d,%d %dx%d%s\n", janX, janY, janW, janH,
          fonX >= 0 ? " (com recorte)" : "");
   fflush(stdout);
 fora:
-  if (!acbBindValido(bind)) printf("[video] bind abortado: sessao ou midia mudou\n");
+  if (!acbBindValido(bind)) printf("[video] bind abortado: session or midia changed\n");
   fflush(stdout);
   free(bind);
   __atomic_store_n(&bindVivo, 0, __ATOMIC_RELEASE);
@@ -1464,10 +1555,10 @@ static void recorteNoPrimeiroQuadro(void) {
     src.x = fonX; src.y = fonY; src.w = fonW; src.h = fonH;
     dst = escDst(dstX, dstY, dstW, dstH);
     ok = sdlExpRecorte(expWin, &org, &src, &dst);
-    printf("[video] recorte reaplicado no primeiro quadro (janela exportada) -> %d\n", ok);
+    printf("[video] crop reaplicado in the first frame (window exported) -> %d\n", ok);
     fflush(stdout);
   } else if (acb && acbJanelaCustom) {
-    printf("[video] recorte reaplicado no primeiro quadro (acb)\n");
+    printf("[video] crop reaplicado in the first frame (acb)\n");
     video_recorte_reaplicar();
   }
 }
@@ -1615,7 +1706,7 @@ static int eventoPayload(const char *p, unsigned minhaSessao) {
         o = js_prox(fo);
       }
     }
-    printf("[video] faixas: audio=%d legenda=%d atmos=%d\n", nAudio, nLeg, vidAtmos);
+    printf("[video] tracks: audio=%d subtitle=%d atmos=%d\n", nAudio, nLeg, vidAtmos);
     fflush(stdout);
 
     if (dtsNativePending) {
@@ -1654,7 +1745,7 @@ static int eventoPayload(const char *p, unsigned minhaSessao) {
       }
       k = audioesc_escolher(c, nAudio, &o);
       if (k >= 0 && k != audioAtual) {
-        printf("[video] audio pela ordem (%s): %s (faixa %d de %d)\n", audioesc_origem_nome(o),
+        printf("[video] audio by the order (%s): %s (track %d of %d)\n", audioesc_origem_nome(o),
                faixaAudio[k].rotulo, k + 1, nAudio);
         fflush(stdout);
         // Direto, e nao por audioAoCarregar: aquele campo e da RECUPERACAO
@@ -1724,7 +1815,7 @@ static int eventoPayload(const char *p, unsigned minhaSessao) {
           // (Kodi, Plex, UMS) dizem que o webOS aciona DV nativo em MP4 perfis
           // 5 e 8 e cai para HDR10 em Matroska; esta linha e o que permite
           // confirmar ou desmentir isso NESTA TV, com medida em vez de fama.
-          printf("[video] HDR do pipeline: %s (fonte afirmava DV=%d)\n",
+          printf("[video] HDR of the pipeline: %s (source afirmava DV=%d)\n",
                  vidHdr, dvPedido);
           // Vai tambem para os MARCOS, que sao legiveis no aparelho: o stdout
           // do app lancado pelo applicationManager nao chega a lugar nenhum, e
@@ -1850,12 +1941,12 @@ static int eventoPayload(const char *p, unsigned minhaSessao) {
         SDL_Rect d = escDst(dstX, dstY, dstW, dstH);
         acbJanelaCustom(acb, fonX, fonY, fonW, fonH, d.x, d.y, d.w, d.h,
                         (dstX == 0 && dstY == 0 && dstW == 1920 && dstH == 1080), &tarefa);
-        printf("[video] recorte reaplicado com o fluxo ja tocando\n");
+        printf("[video] crop reaplicado with the stream already playing\n");
       } else {
         SDL_Rect d = escDst(janX, janY, janW, janH);
         acbJanela(acb, d.x, d.y, d.w, d.h,
                   (janX == 0 && janY == 0 && janW == 1920 && janH == 1080), &tarefa);
-        printf("[video] janela reaplicada com o fluxo ja tocando\n");
+        printf("[video] window reaplicada with the stream already playing\n");
       }
       fflush(stdout);
     }
@@ -1954,7 +2045,7 @@ static int eventoPayload(const char *p, unsigned minhaSessao) {
       // Primeiro quadro com avanco: o numero de inicio de verdade.
       if (cronPediu && !cronQuadro && posSeg > 0.0) {
         cronQuadro = 1;
-        printf("[video] load->primeiro quadro %lums\n", msDesdePedido());
+        printf("[video] load->first frame %lums\n", msDesdePedido());
         // #111 (LG 50UA73006LA, webOS 25): "comeca com tela preta; trocar a
         // proporcao faz a imagem aparecer". Trocar a proporcao e a UNICA coisa
         // que reenvia o recorte, porque video_janela_fonte descarta o pedido
@@ -1997,7 +2088,7 @@ static int lsChamar(const char *uri, const char *carga, Filtro cb, void *ctx,
   ok = lsCall(bus, uri, carga, cb, ctx, &tok, &er);
   if (!ok) {
     const char *nome = lsreg_nome_codigo(er.e.code);
-    printf("[video] %s falhou: code=%d (%s) msg=%.200s\n", rotulo, er.e.code,
+    printf("[video] %s failed: code=%d (%s) msg=%.200s\n", rotulo, er.e.code,
            nome ? nome : "?", er.e.message ? er.e.message : "(vazio)");
   }
   if (er.e.message && lsErroLiberar) lsErroLiberar(&er);
@@ -2081,7 +2172,7 @@ static int bufferCustom;
 static int aoCarregar(LSHandle *h, LSMessage *m, void *u);
 static void repetirBufferPadrao(void *u) {
   bufferCustom = 0;
-  printf("[video] bufferControl custom recusado, voltando ao padrao\n");
+  printf("[video] bufferControl custom refused, voltando to the default\n");
   fflush(stdout);
   chamarCtx("load", cargaBufferPadrao, aoCarregar, u);
 }
@@ -2092,7 +2183,7 @@ static int aoCarregar(LSHandle *h, LSMessage *m, void *u) {
   (void)h;
   printf("[video] load: %s\n", p ? p : "(nulo)"); fflush(stdout);
   if (minhaSessao != sessao) {
-    printf("[video] load antigo ignorado (sessao %u, atual %u)\n",
+    printf("[video] load old ignored (session %u, current %u)\n",
            minhaSessao, sessao);
     // Um load cancelado ainda pode criar um pipeline no uMS. Liberar esse
     // recurso evita deixar o decoder ocupado quando o usuario reabre o filme.
@@ -2193,7 +2284,7 @@ static int aoPedidoScreensaver(LSHandle *h, LSMessage *m, void *u) {
   segurar = (e & ACK_SEGURAR) ? 1 : (e & ACK_DESCANSO) ? 2 : 0;
   snprintf(b, sizeof b, "{\"clientName\":\"" NV_APP_ID "\",\"ack\":%s,\"timestamp\":%s}",
            segurar ? "false" : "true", ts);
-  printf("[video] screensaver pedido: %s timestamp=%s midia=%d tocando=%d pausa=%d fim=%d erro=%d\n",
+  printf("[video] screensaver request: %s timestamp=%s midia=%d playing=%d pause=%d end=%d error=%d\n",
          segurar == 2 ? "seguro (tela de descanso do Nuvio)"
                       : segurar ? "seguro (filme tocando)" : "liberado",
          ts, !!(e & ACK_MIDIA), !!(e & ACK_TOCANDO), !!(e & ACK_PAUSA),
@@ -2217,7 +2308,7 @@ static void protegerScreensaver(void) {
 static void acbNotificou(long h, long tarefa, long evento,
                          long estApp, long estToca, int resposta) {
   (void)h; (void)tarefa;
-  printf("[video] acb evento=%ld app=%ld toca=%ld resp=%d\n",
+  printf("[video] acb event=%ld app=%ld plays=%ld resp=%d\n",
          evento, estApp, estToca, resposta);
   fflush(stdout);
 }
@@ -2238,7 +2329,7 @@ static int acbConfigurarTipo(int bufferstream) {
   }
   long novo = acbCriar();
   int ok = novo && acbIniciar(novo, alvo, NV_APP_ID, (void *)acbNotificou);
-  printf("[video] acb tipo=%d init=%d\n", alvo, ok); fflush(stdout);
+  printf("[video] acb type=%d init=%d\n", alvo, ok); fflush(stdout);
   if (!ok) {
     if (novo) { if (acbFinalizar) acbFinalizar(novo); acbDestruir(novo); }
     acbTipoAtual = -1; acbTipoFalhou = alvo; return 0;
@@ -2265,7 +2356,7 @@ static int iniciar(int automatico) {
   if (!lsreg_pode_tentar(&regEstado, SDL_GetTicks(), automatico)) {
     if (lsreg_desistiu(&regEstado) && !regAvisouDesistir) {
       regAvisouDesistir = 1;
-      printf("[video] registro recusado %d vez(es) (%s): o trailer para de tentar "
+      printf("[video] registro refused %d time(es) (%s): the trailer to of tentar "
              "nesta sessao; play ainda tenta\n", regEstado.falhas,
              lsreg_nome_codigo(regEstado.ultimoCodigo)
                ? lsreg_nome_codigo(regEstado.ultimoCodigo) : "?");
@@ -2285,22 +2376,22 @@ static int iniciar(int automatico) {
     // existem, estao ai. dlopen de outra copia da SDL daria dois estados dela
     // no mesmo processo. (RTLD_DEFAULT faria o mesmo, mas exige _GNU_SOURCE.)
     void *eu = dlopen(NULL, RTLD_NOW);
-    printf("[video] sem libAcbAPI (webOS 5+): tentando janela exportada da SDL\n");
+    printf("[video] without libAcbAPI (webOS 5+): trying window exported of the SDL\n");
     *(void **)(&sdlExpCriar)    = dlsym(eu, "SDL_webOSCreateExportedWindow");
     *(void **)(&sdlExpJanela)   = dlsym(eu, "SDL_webOSSetExportedWindow");
     *(void **)(&sdlExpRecorte)  = dlsym(eu, "SDL_webOSExportedSetCropRegion");
     *(void **)(&sdlExpDestruir) = dlsym(eu, "SDL_webOSDestroyExportedWindow");
     // O recorte de fonte e opcional (custa o zoom, nao a imagem), do mesmo jeito
     // que AcbAPI_setCustomDisplayWindow e opcional no caminho do ACB.
-    if (!sdlExpRecorte) printf("[video] sem SDL_webOSExportedSetCropRegion; zoom fica indisponivel\n");
+    if (!sdlExpRecorte) printf("[video] without SDL_webOSExportedSetCropRegion; zoom stays unavailable\n");
     if (!sdlExpCriar || !sdlExpJanela) {
-      printf("[video] esta TV nao tem ACB nem janela exportada; sem caminho de video\n");
+      printf("[video] this TV not has ACB nem window exported; without caminho of video\n");
       return 0;
     }
     { const char *id = sdlExpCriar(0);   /* 0 = ..._TYPE_VIDEO */
-      if (!id || !*id) { printf("[video] SDL_webOSCreateExportedWindow nao devolveu id\n"); return 0; }
+      if (!id || !*id) { printf("[video] SDL_webOSCreateExportedWindow not devolveu id\n"); return 0; }
       snprintf(expWin, sizeof expWin, "%s", id);
-      printf("[video] janela exportada: %s\n", expWin); }
+      printf("[video] window exported: %s\n", expWin); }
   }
 
   SIM(L, lsRegister, "LSRegister");
@@ -2328,7 +2419,7 @@ static int iniciar(int automatico) {
   // NAO usa SIM: se a lib desta TV nao tiver o simbolo, o app segue sem zoom
   // em vez de nao iniciar. O recorte e util, mas nao vale o app inteiro.
   *(void **)(&acbJanelaCustom) = dlsym(A, "AcbAPI_setCustomDisplayWindow");
-  if (!acbJanelaCustom) printf("[video] sem AcbAPI_setCustomDisplayWindow; zoom fica indisponivel\n");
+  if (!acbJanelaCustom) printf("[video] without AcbAPI_setCustomDisplayWindow; zoom stays unavailable\n");
   SIM(A, acbDestruir, "AcbAPI_destroy");
   *(void **)(&acbFinalizar) = dlsym(A, "AcbAPI_finalize");
   SIM(A, acbConectar, "AcbAPI_connectDass");
@@ -2339,7 +2430,7 @@ static int iniciar(int automatico) {
   // simbolo faltando derrubava video_iniciar() inteiro e a TV de 2016 ficava
   // sem NENHUM caminho de video por causa de um printf de diagnostico.
   *(void **)(&acbAudioData) = dlsym(A, "AcbAPI_setMediaAudioData");
-  if (!acbAudioData) printf("[video] sem AcbAPI_setMediaAudioData; seguindo sem ele\n");
+  if (!acbAudioData) printf("[video] without AcbAPI_setMediaAudioData; seguindo without it\n");
   }
 
   // O nome PRECISA casar com o padrao do papel LS2 do app
@@ -2361,7 +2452,7 @@ static int iniciar(int automatico) {
     char alt[160];
     logErroLs("LSRegister nome fixo recusado");
     snprintf(alt, sizeof alt, "%s.%d", NV_LS_MEDIA_CLIENT, (int)getpid());
-    printf("[video] tentando %s\n", alt);
+    printf("[video] trying %s\n", alt);
     bus = NULL;
     erroLimpar();
     if (!lsRegister(alt, &bus, ERRO)) {
@@ -2399,7 +2490,7 @@ static int iniciar(int automatico) {
     // Sem o fio do laco nenhuma resposta chega. Desfaz o registro para nao
     // deixar o nome preso no hub (video_encerrar so faz join com ligado==1,
     // e ligado==1 so existe com o fio no ar).
-    printf("[video] fio do laco nao nasceu\n");
+    printf("[video] thread of the laco not nasceu\n");
     if (lsUnregister) { erroLimpar(); lsUnregister(bus, ERRO); erroLimpar(); }
     bus = NULL;
     return 0;
@@ -2411,7 +2502,7 @@ static int iniciar(int automatico) {
   }
   ligado = 1;
   ack_publicar();
-  printf("[video] pronto (webOS %d, acb=%ld, janela=%s)\n",
+  printf("[video] ready (webOS %d, acb=%ld, window=%s)\n",
          webosMaior(), acb, expWin[0] ? expWin : "-");
   fflush(stdout);
   // TELA DE DESCANSO (esmaecer.h): o pedido do screensaver da TV passa a ser
@@ -2507,7 +2598,7 @@ static void *lerMkv(void *arg) {
   { unsigned char *cab = NULL; long cabN = 0;
     if (mkvass_cabecalho(url, &cab, &cabN)) {
       n = mkv_faixas_do_trecho(cab, cabN, fx, MKV_MAX_FAIXAS, caps, MKV_MAX_CAPS, &nCaps);
-      printf("[mkv] sonda pelo trecho da pre-busca (%ld bytes, sem rede): %d faixa(s)%s\n", cabN, n,
+      printf("[mkv] probe by the range of the pre-search (%ld bytes, without network): %d track(s)%s\n", cabN, n,
              n > 0 ? "" : " — Tracks nao coube, vai a rede");
       fflush(stdout);
       // Faixas na janela mas Chapters fora dela: UM Range pelo SeekHead.
@@ -2523,7 +2614,7 @@ static void *lerMkv(void *arg) {
   if (nCaps > 0) {
     creditosNomeado = mkv_creditos_nomeados(caps, nCaps);
     creditosUltimo  = mkv_creditos_ultimo(caps, nCaps);
-    printf("[mkv] %d capitulos; creditos nomeados em %.0fs, ultimo \"%s\" em %.0fs\n",
+    printf("[mkv] %d chapters; credits named in %.0fs, last \"%s\" in %.0fs\n",
            nCaps, creditosNomeado, caps[nCaps - 1].nome, creditosUltimo);
     fflush(stdout);
     capmkv_aplicar(caps, nCaps);   // abertura/creditos/previa do arquivo -> modulo de intro
@@ -2543,7 +2634,7 @@ static void *lerMkv(void *arg) {
       if (mkv_contentor_definitivo(cont) && mkvFioSessao == __atomic_load_n(&sessao, __ATOMIC_ACQUIRE) &&
           !strcmp(url, urlAtual)) {
         char m[96];
-        printf("[mkv] nao e Matroska (%s no comeco do arquivo): sem nova tentativa\n",
+        printf("[mkv] not and Matroska (%s in the comeco of the file): in the new attempt\n",
                mkv_contentor_nome(cont));
         fflush(stdout);
         snprintf(m, sizeof m, "mkv: nao e Matroska (%s), sem nova tentativa", mkv_contentor_nome(cont));
@@ -2561,7 +2652,7 @@ static void *lerMkv(void *arg) {
       if (espera) {
         char m[96];
         snprintf(m, sizeof m, "mkv: sonda falhou: nova tentativa %d/%d em %u ms", tent, NV_DVSONDA_MAX, espera);
-        printf("[mkv] sonda falhou: nova tentativa %d/%d em %u ms\n", tent, NV_DVSONDA_MAX, espera);
+        printf("[mkv] probe failed: new attempt %d/%d in %u ms\n", tent, NV_DVSONDA_MAX, espera);
         fflush(stdout);
         marco(m);
         snprintf(mkvRetryUrl, sizeof mkvRetryUrl, "%s", url);
@@ -2570,7 +2661,7 @@ static void *lerMkv(void *arg) {
         if (!mkvRetryEm) mkvRetryEm = 1;
         fioMkvVivo = 0; return NULL;
       }
-      printf("[mkv] sonda desistiu\n"); fflush(stdout);
+      printf("[mkv] probe desistiu\n"); fflush(stdout);
       marco("mkv: sonda desistiu");
     }
     dvSondado = 1;
@@ -2603,7 +2694,7 @@ static void *lerMkv(void *arg) {
     const MkvDiag *d = mkv_diag();
     char bt[5] = "-";
     if (fx[j].bamN) { int k; for (k = 0; k < 4; k++) { char c = (char)(fx[j].bamTipo >> (24 - 8 * k)); bt[k] = c >= 32 && c < 127 ? c : '?'; } bt[4] = 0; }
-    printf("[dv] sonda: trecho=%ld tracks=%s(%ld B) hvcC=%s(%ld B, nal62=%d) bam=%d(%s) dvcC=%d entrada=%s rpu_banda=%s quadros=%d rpu_tipo=%d vdr_rpu_profile=%d\n",
+    printf("[dv] probe: range=%ld tracks=%s(%ld B) hvcC=%s(%ld B, nal62=%d) bam=%d(%s) dvcC=%d entrada=%s rpu_banda=%s frames=%d rpu_type=%d vdr_rpu_profile=%d\n",
            d->lidos, !d->tracksAchado ? "ausente" : d->tracksInteiro ? "inteiro" : "cortado", d->tracksTam,
            fx[j].nalTam ? "sim" : "nao", fx[j].cpN, fx[j].hvccNal62, fx[j].bamN, bt, fx[j].dvPerfil != 0,
            fx[j].entradaInteira ? "inteira" : "parcial",
@@ -2615,7 +2706,7 @@ static void *lerMkv(void *arg) {
     if (dvPedido && !fx[j].dvPerfil && fx[j].nalTam && d->rpu == -1 && d->blocoIni >= 0) {
       long long q = d->blocoFim - d->blocoIni;
       int r = mkv_rpu_alem(url, fx[j].nalTam, 4L * 1024 * 1024);
-      printf("[dv] sonda: rpu_banda pelo 1o quadro (%lld bytes em %lld): %s rpu_tipo=%d vdr_rpu_profile=%d\n",
+      printf("[dv] probe: rpu_banda by the 1o frame (%lld bytes in %lld): %s rpu_type=%d vdr_rpu_profile=%d\n",
              q, d->blocoIni, r == 1 ? "sim" : r == 0 ? "nao" : "indeciso", d->rpuTipo, d->rpuPerfil);
     }
     // C9 firmware dereferences a null HEVC timing context in the DV demuxer
@@ -2655,25 +2746,25 @@ static void *lerMkv(void *arg) {
     // SEM_IMAGEM so confere contagem: com idioma dos dois lados, tem de bater.
     if (modo == MKV_CASA_SEM_IMAGEM && !faixasmkv_idiomas_coerentes(faixaLeg, nt, fx, idx)) {
       int q;
-      printf("[mkv] legendas: casamento sem imagem contradiz o idioma da TV; descartado\n");
+      printf("[mkv] subtitles: casamento without image contradiz the language of the TV; dropped\n");
       for (q = 0; q < nt; q++) idx[q] = -1;
       modo = MKV_CASA_NADA;
     }
     if (modo == MKV_CASA_NADA && faixasmkv_legendas_por_idioma(faixaLeg, nt, fx, n, idx))
-      printf("[mkv] legendas: pares unicos por idioma (lista da TV diferente)\n");
+      printf("[mkv] subtitles: pares unicos by language (list of the TV diferente)\n");
     // DIAGNOSTICO que faltou no #92: sem as duas listas lado a lado no log, o
     // deslocamento parecia "a TV desenha mal" e ninguem via que era o app.
     { int nArq = 0;
       for (j = 0; j < n; j++) {
         if (fx[j].tipo == 17) nArq++;
-        printf("[mkv] faixa num=%d tipo=%d codec=%s idioma=%s nome=%s\n", fx[j].numero,
+        printf("[mkv] track num=%d type=%d codec=%s language=%s name=%s\n", fx[j].numero,
                fx[j].tipo, fx[j].codec, fx[j].idioma[0] ? fx[j].idioma : "-",
                fx[j].nome[0] ? fx[j].nome : "-");
       }
       // As CONTAGENS entram na linha: "nenhum" com tv != arquivo e a TV
       // escondendo (ou o trecho de 320 KB cortando) faixas — e nesse caso
       // NENHUMA faixa ASS vai ao overlay do app, todas ficam com a TV.
-      printf("[mkv] legendas da TV x arquivo: modo=%s (tv=%d, arquivo=%d, lista da TV %s)\n",
+      printf("[mkv] subtitles of the TV x file: mode=%s (tv=%d, file=%d, list of the TV %s)\n",
              modo == MKV_CASA_ORDINAL ? "ordinal" : modo == MKV_CASA_NUMERO ? "trackNumber" :
              modo == MKV_CASA_SEM_IMAGEM ? "ordinal (sem legendas de imagem)" : "nenhum",
              nt, nArq, nLeg > NV_FAIXA_MAX ? "CORTADA em NV_FAIXA_MAX" : "inteira");
@@ -2711,7 +2802,7 @@ static void *lerMkv(void *arg) {
         // nome cita UM idioma com todas as letras (ling_do_nome); fora disso
         // fica a etiqueta do arquivo.
         if (peloNome && (!id[0] || !ling_casa(peloNome, id))) {
-          printf("[mkv]   tv[%d]: nome \"%s\" diz %s, etiqueta diz %s: vale o nome\n", i,
+          printf("[mkv]   tv[%d]: name \"%s\" diz %s, etiqueta diz %s: vale the name\n", i,
                  m->nome, peloNome, id[0] ? id : "-");
           snprintf(id, sizeof id, "%s", peloNome);
           corrigiu = 1;
@@ -2749,7 +2840,7 @@ static void *lerMkv(void *arg) {
   { char m[64];
     snprintf(m, sizeof m, "mkv: %d faixas lidas, %d legendas com idioma", n, casou);
     marco(m); }
-  printf("[mkv] %d legendas ganharam idioma\n", casou);
+  printf("[mkv] %d subtitles ganharam language\n", casou);
   fflush(stdout);
   // Publish only after the DV admission check; the main thread may pump now.
   dvSondado = 1;
@@ -2931,7 +3022,7 @@ void video_bombear(void) {
   }
   if (seekEnvEm && !seekEnvAviso && SDL_GetTicks() - seekEnvEm >= 3000) {
     seekEnvAviso = 1;
-    printf("[video] seek to %ds: no seekDone after 3000 ms; pipeline at %dms, seekable=%d trickable=%d\n",
+    printf("[video] seek to %ds: in the seekDone after 3000 ms; pipeline at %dms, seekable=%d trickable=%d\n",
            seekEnvAlvo, (int)(posSeg * 1000.0), srcSeekable, srcTrickable);
     fflush(stdout);
   }
@@ -3082,7 +3173,7 @@ static void montarHttpHeader(char *dst, unsigned tam) {
   }
   // O cookie do stream e credencial de terceiro (CloudFront assinado): o log
   // vai para o D1, entao mostra so quais campos foram, nunca o valor.
-  printf("[video] httpHeader no load: referer=%s userAgent=%s cookies=%s\n",
+  printf("[video] httpHeader in the load: referer=%s userAgent=%s cookies=%s\n",
          ref[0] ? "sim" : "nao", ua[0] ? "sim" : "nao",
          ck[0] ? "sim (omitido)" : "nao");
   fflush(stdout);
@@ -3237,7 +3328,7 @@ static int tocarInterno(const char *url, int comDV) {
       montarCarga(cargaBufferPadrao, sizeof cargaBufferPadrao, nv_media_url(loadUrl), modoLoad,
                   dolby, hh, expWin[0] ? expWin : "window_id_dummy", 0, 0);
     if (strlen(carga) >= sizeof carga - 1) {
-      printf("[video] carga do load nao coube em %zu bytes (URL de %zu): recusando\n",
+      printf("[video] carga of the load not fit in %zu bytes (Url of %zu): recusando\n",
              sizeof carga, strlen(url));
       fflush(stdout);
       falhou = 1;
@@ -3260,7 +3351,7 @@ static int tocarInterno(const char *url, int comDV) {
       for (i = 0; i < k; i++) if (!isalnum((unsigned char)d[i])) ok = 0;
       if (ok && k) { ext[0] = '.'; memcpy(ext + 1, d, k); ext[k + 1] = 0; }
     }
-    printf("[video] URL: %s%s%s\n", rede_url_publica(url, pub, sizeof pub),
+    printf("[video] Url: %s%s%s\n", rede_url_publica(url, pub, sizeof pub),
            ext[0] ? " " : "", ext);
     fflush(stdout); }
   // JANELA EXPORTADA ANTES DO LOAD (#158) — DEFENSIVO, NAO PROVADO.
@@ -3284,7 +3375,7 @@ static int tocarInterno(const char *url, int comDV) {
   // fluxo ja fazia (depois). A prova e o proximo registro dessa TV mostrar
   // videoInfo.
   if (expWin[0]) expJanelaAplicar();
-  if (modoLoad) { printf("[video] modo do load: %d\n", modoLoad); fflush(stdout); }
+  if (modoLoad) { printf("[video] mode of the load: %d\n", modoLoad); fflush(stdout); }
   msDoLoad = agoraMs();
   if (!chamarCtx("load", carga, aoCarregar, (void *)(uintptr_t)minhaSessao) && bufferCustom)
     repetirBufferPadrao((void *)(uintptr_t)minhaSessao);
@@ -3363,16 +3454,16 @@ static void pararSessao(void) {
 static int dtsLiberadoNestaTv(void) {
   int v, maior, abertas;
   if (access("/tmp/nuvio-dts-liberar", F_OK) == 0) {
-    printf("[dts] conversao liberada por /tmp/nuvio-dts-liberar\n"); fflush(stdout);
+    printf("[dts] conversion released by /tmp/nuvio-dts-liberar\n"); fflush(stdout);
     return v = 1;
   }
   maior = webosMaior();
   abertas = dtsAbertasSemFechar();
   if (maior < 5) {
-    printf("[dts] conversao desligada no webOS %d (crash no audio da LG na C9 4.10)\n", maior);
+    printf("[dts] conversion off in the webOS %d (crash in the audio of the LG in the C9 4.10)\n", maior);
     v = 0;
   } else if (abertas >= 2) {
-    printf("[dts] conversao desligada: o app morreu %d vezes com ela aberta\n", abertas);
+    printf("[dts] conversion off: the app morreu %d vezes with it open\n", abertas);
     v = 0;
   } else v = 1;
   fflush(stdout);
@@ -3410,7 +3501,7 @@ static int dvLiberadoNestaTv(void) {
 static void dvVoltarEntrada(void) {
   char m[80];
   if (!dvSilencio || dtsSessao || !ligado || !midia[0] || posSeg - dvEntradaSeg <= DV_ENTRADA_FOLGA_S) return;
-  printf("[dv] HDR10 andou %.1f s coberto pela tela: volta ao ponto de partida %.1fs\n",
+  printf("[dv] HDR10 andou %.1f s coberto by the screen: returns to the ponto of partida %.1fs\n",
          posSeg - dvEntradaSeg, dvEntradaSeg);
   fflush(stdout);
   snprintf(m, sizeof m, "dv: HDR10 volta ao ponto de partida %ds", (int)dvEntradaSeg);
@@ -3455,7 +3546,7 @@ static int dvPronto(void) {
   if (m < 0 && audioAtual >= 0 && dvAudios > 0) {
     // Sem par seguro: nao troca. O motor confere idioma e codec por conta
     // propria (dts_playback.c) e, sem faixa que alimente, volta ao HDR10.
-    printf("[dv] audio da TV %d (%s %s) sem par seguro nas %d faixas do MKV: nao troca\n", audioAtual + 1,
+    printf("[dv] audio of the TV %d (%s %s) without par safe in the %d tracks of the MKV: not swap\n", audioAtual + 1,
            tv ? tv->idioma : "-", tv ? tv->codec : "-", dvAudios);
     fflush(stdout);
   }
@@ -3473,7 +3564,7 @@ static int dvPronto(void) {
                                  (const char (*)[8])dvAudioIdioma, (const char (*)[48])dvAudioNome,
                                  ling_casa);
       if (k >= 0) {
-        printf("[dv] audio %s -> faixa %d (%s %s) para manter Dolby Vision\n", c, k + 1,
+        printf("[dv] audio %s -> track %d (%s %s) to manter Dolby Vision\n", c, k + 1,
                dvAudioCodec[k], dvAudioNome[k]);
         fflush(stdout);
         dvAudioMkvOrd = k;
@@ -3494,7 +3585,7 @@ static int dvPronto(void) {
 static void dtsVoltarNativo(const char *motivo) {
   char lu[sizeof legUrlAtual];
   dtsEstado = VIDEO_DTS_FALHOU;
-  printf("[dts] conversao falhou (%s): volta ao player nativo em %.1fs\n", motivo, posSeg);
+  printf("[dts] conversion failed (%s): returns to the player nativo in %.1fs\n", motivo, posSeg);
   fflush(stdout);
   snprintf(lu, sizeof lu, "%s", legUrlAtual);
   if (!recarregarMesmaFonte(posSeg, -1, -1, lu)) falhou = 1;
@@ -3603,7 +3694,7 @@ static void sincronizarPlanoDts(const DtsPlaybackStatus *st) {
   if (st->prepared && novaMidia) {
     snprintf(midia, sizeof midia, "%s", st->media_id);
     ackMidia = midia[0] != 0; ack_publicar();
-    printf("[dts] native media ID ready\n"); fflush(stdout);
+    printf("[dts] native media Id ready\n"); fflush(stdout);
     if (expWin[0]) expJanelaAplicar();
   }
   if (pronto && acb && midia[0] && (novaMidia || !estavaPronto)) {
@@ -3838,7 +3929,7 @@ static void expJanelaAplicar(void) {
   src.x = 0; src.y = 0; src.w = vidW > 0 ? vidW : 1920; src.h = vidH > 0 ? vidH : 1080;
   dst = escDst(janX, janY, janW, janH);
   expSrcW = src.w; expSrcH = src.h;
-  printf("[video] janela exportada (quadro %dx%d) -> %d\n", src.w, src.h,
+  printf("[video] window exported (frame %dx%d) -> %d\n", src.w, src.h,
          sdlExpJanela(expWin, &src, &dst));
   fflush(stdout);
 }
@@ -3848,7 +3939,7 @@ static void expJanelaAplicar(void) {
 void video_escala_definir(int sw, int sh) {
   if (sw < 1 || sh < 1) return;
   escW = sw; escH = sh;
-  printf("[video] escala da janela %.3fx%.3f (superficie %dx%d, layout 1920x1080)%s\n",
+  printf("[video] escala of the window %.3fx%.3f (superficie %dx%d, layout 1920x1080)%s\n",
          (double)sw / 1920.0, (double)sh / 1080.0, sw, sh,
          (sw == 1920 && sh == 1080) ? "" : " — HIPOTESE: destino lido no espaco da superficie (#176)");
   fflush(stdout);
@@ -3874,7 +3965,7 @@ void video_janela(int x, int y, int w, int h) {
   fonX = -1; dstX = -1;
   if (!ligado || !midia[0]) return;   // sem midia presa, aplicar seria no vazio
   if (!acb && !expWin[0]) return;
-  printf("[video] janela %d,%d %dx%d cheia=%d\n", x, y, w, h, cheia);
+  printf("[video] window %d,%d %dx%d full=%d\n", x, y, w, h, cheia);
   fflush(stdout);
   if (expWin[0]) {
     expJanelaAplicar();
@@ -3905,7 +3996,7 @@ static int aoJanela(LSHandle *h, LSMessage *m, void *u) {
   if (p && strstr(p, "\"returnValue\":false")) {
     long tarefa = 0;
     semUms = 1;
-    printf("[video] uMS recusou o recorte de fonte; voltando a tela cheia pelo ACB\n");
+    printf("[video] uMS refused the crop of source; voltando the screen full by the ACB\n");
     fflush(stdout);
     janX = janY = 0; janW = 1920; janH = 1080;
     if (acb) acbJanela(acb, 0, 0, escW, escH, 1, &tarefa);
@@ -3928,7 +4019,7 @@ void video_recorte_reaplicar(void) {
   SDL_Rect d;
   if (fonX < 0 || !ligado || !midia[0] || !acb || !acbJanelaCustom) return;
   d = escDst(dstX, dstY, dstW, dstH);
-  printf("[video] recorte repetido: fonte %d,%d %dx%d -> destino %d,%d %dx%d -> %d\n",
+  printf("[video] crop repetido: source %d,%d %dx%d -> destino %d,%d %dx%d -> %d\n",
          fonX, fonY, fonW, fonH, dstX, dstY, dstW, dstH,
          acbJanelaCustom(acb, fonX, fonY, fonW, fonH, d.x, d.y, d.w, d.h,
                          (dstX == 0 && dstY == 0 && dstW == 1920 && dstH == 1080), &tarefa));
@@ -3964,7 +4055,7 @@ void video_janela_fonte(int sx, int sy, int sw, int sh,
            "\"sourceInput\":{\"x\":%d,\"y\":%d,\"width\":%d,\"height\":%d},"
            "\"displayOutput\":{\"x\":%d,\"y\":%d,\"width\":%d,\"height\":%d}}",
            cheia ? "true" : "false", sx, sy, sw, sh, dx, dy, dw, dh);
-  printf("[video] fonte %d,%d %dx%d -> destino %d,%d %dx%d\n",
+  printf("[video] source %d,%d %dx%d -> destino %d,%d %dx%d\n",
          sx, sy, sw, sh, dx, dy, dw, dh);
   fflush(stdout);
   // webOS 5+: o recorte vive na janela exportada. `org` e o quadro inteiro,
@@ -3978,7 +4069,7 @@ void video_janela_fonte(int sx, int sy, int sw, int sh,
     if (sdlExpRecorte && sdlExpRecorte(expWin, &org, &src, &dst)) return;
     // Recusou (ou nem existe): cair para tela cheia sem recorte pela mesma
     // regra do ACB — perde-se o zoom, nao a imagem.
-    printf("[video] janela exportada recusou o recorte; sem zoom\n"); fflush(stdout);
+    printf("[video] window exported refused the crop; without zoom\n"); fflush(stdout);
     semUms = 1;
     video_janela(dx, dy, dw, dh);
     return;
@@ -3988,9 +4079,9 @@ void video_janela_fonte(int sx, int sy, int sw, int sh,
     long tarefa = 0;
     SDL_Rect d = escDst(dx, dy, dw, dh);
     int r = acbJanelaCustom(acb, sx, sy, sw, sh, d.x, d.y, d.w, d.h, cheia, &tarefa);
-    printf("[video] acb janela custom -> %d\n", r); fflush(stdout);
+    printf("[video] acb window custom -> %d\n", r); fflush(stdout);
     if (r) return;
-    printf("[video] acb recusou o recorte; voltando a tela cheia\n"); fflush(stdout);
+    printf("[video] acb refused the crop; voltando the screen full\n"); fflush(stdout);
   }
   semUms = 1;
   video_janela(dx, dy, dw, dh);
@@ -4079,7 +4170,7 @@ static void dvSilenciarTv(void) {
   snprintf(b, sizeof b, "{\"mediaId\":\"%s\",\"volume\":0}", midia);
   chamar("setVolume", b, soLog);
   dvSilenciado = 1;
-  printf("[dv] tela cobrindo: player da TV mudo\n"); fflush(stdout);
+  printf("[dv] screen cobrindo: player of the TV muted\n"); fflush(stdout);
 }
 void video_dv_tela(int cobrindo) {
   char b[128];
@@ -4089,7 +4180,7 @@ void video_dv_tela(int cobrindo) {
   if (dvSilenciado && !dtsSessao && ligado && midia[0]) {
     snprintf(b, sizeof b, "{\"mediaId\":\"%s\",\"volume\":100}", midia);
     chamar("setVolume", b, soLog);
-    printf("[dv] tela saiu: volume do player da TV de volta\n"); fflush(stdout);
+    printf("[dv] screen left: volume of the player of the TV back\n"); fflush(stdout);
   }
   dvSilenciado = 0;
 }
@@ -4103,11 +4194,11 @@ void video_dv_recusar(void) {
     char lu[sizeof legUrlAtual];
     double alvo = posSeg;
     dtsModoDv = 0;
-    printf("[dv] a pessoa escolheu HDR10: volta ao player da TV em %.1fs\n", alvo); fflush(stdout);
+    printf("[dv] the pessoa escolheu HDR10: returns to the player of the TV in %.1fs\n", alvo); fflush(stdout);
     snprintf(lu, sizeof lu, "%s", legUrlAtual);
     if (!recarregarMesmaFonte(alvo, -1, -1, lu)) falhou = 1;
     ack_publicar();
-  } else { printf("[dv] a pessoa escolheu HDR10\n"); fflush(stdout); dvVoltarEntrada(); }
+  } else { printf("[dv] the pessoa escolheu HDR10\n"); fflush(stdout); dvVoltarEntrada(); }
 }
 // Ha midia carregada. O furo na superficie usa ISTO e nao o loadCompleted:
 // abrir o buraco cedo nao custa nada (atras dele so existe o plano de video) e
@@ -4163,7 +4254,7 @@ void video_sondar_mkv_agora(void) {
   mkvPendente = 0;
   if (nv_url_e_mp4(urlAtual)) return;   // .mp4 nunca tem Tracks de Matroska
   fioMkvVivo = 1;
-  printf("[mkv] sonda do cabecalho disparada (buffer %.0f s a frente)\n", bufferSeg - posSeg);
+  printf("[mkv] probe of the header disparada (buffer %.0f s the frente)\n", bufferSeg - posSeg);
   fflush(stdout);
   mkvFioSessao = __atomic_load_n(&sessao, __ATOMIC_ACQUIRE);
   if (pthread_create(&fioMkv, NULL, lerMkv, NULL) != 0) fioMkvVivo = 0;
@@ -4209,7 +4300,7 @@ void video_forcar_sdr(void) {
   if (recuperando) return;            // um recarregar ja esta a caminho
   recuperando = 1;
   retomarEm = posSeg;
-  printf("[video] pedido manual: recarregar sem HDR em %.1fs "
+  printf("[video] request manual: recarregar without HDR in %.1fs "
          "(hdr do pipeline=%s, fonte afirmava DV=%d)\n",
          posSeg, vidHdr, dvPedido);
   fflush(stdout);
@@ -4374,7 +4465,7 @@ void video_legenda_externa(const char *url) {
   snprintf(b, sizeof b, "{\"mediaId\":\"%s\",\"enable\":true}", midia);
   chamar("setSubtitleEnable", b, soLog);
   aplicarEstilo();
-  printf("[video] legenda externa: %.80s\n", reconhecivel);
+  printf("[video] subtitle externa: %.80s\n", reconhecivel);
   fflush(stdout);
 }
 

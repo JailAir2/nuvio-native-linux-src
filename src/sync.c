@@ -201,7 +201,7 @@ static void carregarProtecaoAjustes(void) {
     aplicarAjustes = 0;
     __atomic_store_n(&ajustesRestaurando, 0, __ATOMIC_RELEASE);
     sujoAjustes = 1;
-    printf("[sync] ajustes locais protegidos: blob da conta nao reaplica neste arranque\n");
+    printf("[sync] settings locais protegidos: blob of the account not reaplica in this startup\n");
     fflush(stdout);
   }
   free(t);
@@ -331,11 +331,11 @@ static void addonsEsquecer(void) {
       long perfil = strtol(s, &fim, 10);
       if (perfil < 1 || perfil > 32 ||
           (strcmp(fim, ".txt") && strcmp(fim, ".txt.tmp"))) continue;
-      if (!dados_apagar(nome)) printf("[sync] nao foi possivel apagar pendencia de addons na migracao\n");
+      if (!dados_apagar(nome)) printf("[sync] not was possivel apagar pendencia of add-ons in the migration\n");
     }
     closedir(d);
   } else {
-    printf("[sync] nao foi possivel conferir pendencias de addons na migracao\n");
+    printf("[sync] not was possivel conferir pendencias of add-ons in the migration\n");
   }
 }
 
@@ -344,17 +344,17 @@ static void falhaServidor(int st) { if (!foraCiclo) foraCiclo = st ? st : -1; }
 static void avisoCopia(const char *sup, int st, long quando) {
   char d[32];
   contacache_data(quando, d, sizeof d);
-  if (st) printf("[sync] servidor da conta indisponivel (HTTP %d): usando a copia de %s (%s)\n",
+  if (st) printf("[sync] server of the account unavailable (HTTP %d): using the copy of %s (%s)\n",
                  st, d, sup);
-  else    printf("[sync] servidor da conta indisponivel (sem resposta): usando a copia de %s (%s)\n",
+  else    printf("[sync] server of the account unavailable (no answer): using the copy of %s (%s)\n",
                  d, sup);
   fflush(stdout);
 }
 
 static void avisoSemCopia(const char *sup, int st) {
-  if (st) printf("[sync] servidor da conta indisponivel (HTTP %d) e nenhuma copia de %s neste aparelho\n",
+  if (st) printf("[sync] server of the account unavailable (HTTP %d) and in the copy of %s in this device\n",
                  st, sup);
-  else    printf("[sync] servidor da conta indisponivel (sem resposta) e nenhuma copia de %s neste aparelho\n",
+  else    printf("[sync] server of the account unavailable (no answer) and in the copy of %s in this device\n",
                  sup);
   fflush(stdout);
 }
@@ -411,7 +411,7 @@ static int lerAddonsPara(const char *r, AddonRemoto *saida, char *url) {
     const char *f = js_fim(p);
     if (js_texto(p, f, "url", url, SY_URL_LEITURA)) fora++;
   }
-  if (fora) printf("[sync] addons: %d da conta ficaram de fora (maximo %d, ou URL grande demais)\n",
+  if (fora) printf("[sync] add-ons: %d of the account stayed of outside (maximum %d, or Url large demais)\n",
                    fora, SY_ADD_MAX);
   return k;
 }
@@ -616,8 +616,8 @@ static int puxarAddons(void) {
   }
   if (!ok2xx(r, st)) {
     int ausente = r && nuvem_erro_ausente(r);
-    if (ausente) printf("[sync] tabela addons ausente\n");
-    else if (st) printf("[sync] leitura de addons: HTTP %d\n", st);
+    if (ausente) printf("[sync] table add-ons missing\n");
+    else if (st) printf("[sync] read of add-ons: HTTP %d\n", st);
     free(r);
     if (ausente || !contacache_falha_transitoria(st)) return 0;
     // A COPIA DA ULTIMA RESPOSTA BOA (#215). Sem ela, um servidor fora do ar
@@ -658,7 +658,7 @@ static int puxarAddons(void) {
   // sem erro nenhum, e nao havia no log uma unica pista de qual profile_id
   // tinha sido consultado. `perfil != ativo` com `0 linha(s)` e a assinatura
   // exata dessa classe de erro.
-  printf("[sync] addons: perfil %d (ativo %d) -> %d linha(s)\n",
+  printf("[sync] add-ons: profile %d (active %d) -> %d line(s)\n",
          perfis_ativo_addons(), perfis_ativo(), k);
   return 1;
 }
@@ -706,7 +706,7 @@ static void sincronizarPlugins(void) {
       printf("[sync] plugins: %d repositorio(s) enviados%s\n", s.n,
              ok ? "" : " (edicao nova ou perfil trocado: pendencia mantida)");
     } else {
-      printf("[sync] push de plugins falhou (HTTP %d): edicao local mantida\n", st);
+      printf("[sync] push of plugins failed (HTTP %d): edicao local kept\n", st);
       free(r);
       return;
     }
@@ -719,15 +719,15 @@ static void sincronizarPlugins(void) {
            "user_id=eq.%s&profile_id=eq.%d&select=*&order=sort_order.asc", dono, perfil);
   r = tabelaDoCiclo("plugins", consulta, &st);
   if (!ok2xx(r, st) || !perfilDoCicloAtual() || perfil != perfis_ativo_addons()) {
-    if (r && nuvem_erro_ausente(r)) printf("[sync] tabela plugins ausente\n");
-    else if (st && !ok2xx(r, st)) printf("[sync] leitura de plugins: HTTP %d\n", st);
+    if (r && nuvem_erro_ausente(r)) printf("[sync] table plugins missing\n");
+    else if (st && !ok2xx(r, st)) printf("[sync] read of plugins: HTTP %d\n", st);
     free(r);
     return;
   }
   k = plugins_ler_conta(r, l, PLUG_REPOS_MAX);
   free(r);
-  if (k < 0) { printf("[sync] plugins: resposta nao e lista, ignorada\n"); return; }
-  printf("[sync] plugins: perfil %d -> %d repositorio(s)\n", perfil, k);
+  if (k < 0) { printf("[sync] plugins: answer not and list, ignored\n"); return; }
+  printf("[sync] plugins: profile %d -> %d repositorio(s)\n", perfil, k);
   plugins_definir_da_conta(l, k, s.geracao);
 }
 
@@ -843,7 +843,7 @@ static int puxarBlob(const char *funcao, const char *corpo, char **destino) {
   if (!ok2xx(r, st)) {
     if (r && nuvem_erro_ausente(r)) {
       ultimoSt = -2;
-      printf("[sync] %s nao existe neste servidor\n", funcao);
+      printf("[sync] %s not existe in this server\n", funcao);
       if (nAusentes < SY_AUSENTES) ausentes[nAusentes++] = funcao;
     } else if (st) {
       printf("[sync] %s: HTTP %d\n", funcao, st);
@@ -904,13 +904,13 @@ static int puxarBiblioteca(int perfil, char **destino) {
              perfil, CONTALIB_PAGINA, pagina * CONTALIB_PAGINA);
     c = puxarBlob("sync_pull_library", corpo, pagina ? &pag : &acum);
     if (c < 0) {
-      printf("[sync] biblioteca: pagina %d failed; partial snapshot discarded\n", pagina + 1);
+      printf("[sync] library: page %d failed; partial snapshot discarded\n", pagina + 1);
       free(acum); free(pag);
       return -1;
     }
     if (pagina && pag) {
       if (!colarArray(&acum, pag)) {
-        printf("[sync] biblioteca: page %d assembly failed; partial snapshot discarded\n", pagina + 1);
+        printf("[sync] library: page %d assembly failed; partial snapshot discarded\n", pagina + 1);
         free(acum); free(pag);
         return -1;
       }
@@ -919,7 +919,7 @@ static int puxarBiblioteca(int perfil, char **destino) {
     total += c;
     if (c < CONTALIB_PAGINA) break;
     if (pagina + 1 == CONTALIB_PAGINAS) {
-      printf("[sync] biblioteca: page cap reached; partial snapshot discarded\n");
+      printf("[sync] library: page cap reached; partial snapshot discarded\n");
       free(acum);
       return -1;
     }
@@ -944,12 +944,12 @@ static int puxarVistos(int perfil, char **destino) {
     c = puxarBlob("sync_pull_watched_items", corpo, pagina > 1 ? &pag : &acum);
     if (c < 0) {
       if (pagina == 1) return -1;
-      printf("[sync] vistos: pagina %d falhou; ficando com %d linhas\n", pagina, total);
+      printf("[sync] seen: page %d failed; ficando with %d lines\n", pagina, total);
       break;
     }
     if (pagina > 1 && pag) {
       if (!colarArray(&acum, pag)) {
-        printf("[sync] vistos: pagina %d nao colou; ficando com %d linhas\n", pagina, total);
+        printf("[sync] seen: page %d not colou; ficando with %d lines\n", pagina, total);
         free(pag); pag = NULL;
         break;
       }
@@ -958,7 +958,7 @@ static int puxarVistos(int perfil, char **destino) {
     total += c;
     if (c < CONTALIB_VISTO_PAGINA) break;
     if (pagina == CONTALIB_VISTO_PAGINAS)
-      printf("[sync] vistos: %d linhas baixadas e a conta tem mais; o resto nao "
+      printf("[sync] seen: %d lines baixadas and the account has more; the rest not "
              "foi pedido\n", total);
   }
   free(pag);
@@ -1059,14 +1059,14 @@ static int puxarAjustesPerfil(const char *corpo) {
               temAjustesBlob = aplicarAjustes;
               ok = 1;
               nv_perfil_sessao_destravar();
-              printf("[sync] blob de ajustes: %d bytes\n", (int)n);
+              printf("[sync] blob of settings: %d bytes\n", (int)n);
             } else free(novo);
           }
         } else {
           // O web aceita o blob tambem como STRING JSON serializada. Este
           // servidor devolve objeto; se um dia devolver string, o certo e
           // dizer, nao aplicar um pedaco.
-          printf("[sync] blob de ajustes nao veio como objeto; nao aplicado\n");
+          printf("[sync] blob of settings not came the objeto; not applied\n");
         }
       }
     }
@@ -1127,7 +1127,7 @@ static void empurrarAjustes(void) {
   if (!nv_perfil_sessao_travar(sessaoDoCiclo)) return;
   if (!ajustesBlob) {
     nv_perfil_sessao_destravar();
-    printf("[sync] ajustes locais pendentes, mas sem blob da conta para costurar: nada enviado\n");
+    printf("[sync] settings locais pending, but without blob of the account to costurar: nothing enviado\n");
     return;
   }
   if (ajustes_mesclar_blob(ajustesBlob, &mesclado) <= 0 || !mesclado) {
@@ -1155,21 +1155,21 @@ static void empurrarAjustes(void) {
     ajustesBlobGeracao++;
     // NAO liga temAjustesBlob: o blob agora E o estado local: aplica-lo seria
     // trabalho para nao mudar nada.
-    printf("[sync] ajustes desta TV guardados na conta\n");
+    printf("[sync] settings of this TV guardados in the account\n");
   } else {
     free(mesclado);
     if (r && nuvem_erro_ausente(r)) {
       // O SERVIDOR NAO TEM A FUNCAO. E o caso que mantem `ajustes-locais.txt`
       // existindo: sem push, a unica defesa contra o proximo arranque desfazer
       // a mudanca local continua sendo nao aplicar o blob.
-      printf("[sync] sync_push_profile_settings_blob nao existe neste servidor: "
+      printf("[sync] sync_push_profile_settings_blob not existe in this server: "
              "ajustes ficam locais (ajustes-locais.txt)\n");
       if (nAusentes < SY_AUSENTES)
         ausentes[nAusentes++] = "sync_push_profile_settings_blob";
     } else {
       // `sujoAjustes` FICA LIGADO: 5xx e rede fora sao para tentar de novo no
       // proximo ciclo. Um 4xx tambem fica — e barato, e o ciclo e de 5 minutos.
-      printf("[sync] push de ajustes falhou (HTTP %d)\n", st);
+      printf("[sync] push of settings failed (HTTP %d)\n", st);
     }
   }
   free(r);
@@ -1192,7 +1192,7 @@ static int puxarCatHome(const char *corpo) {
     // para saber se o servidor nao tem a funcao ou se a conta nao configurou
     // ordem nenhuma. Um caso e limitacao do servidor, o outro e o app
     // funcionando; confundi-los custa uma sessao de investigacao.
-    printf("[sync] ordem de catalogos: HTTP %d%s\n", st,
+    printf("[sync] order of catalogs: HTTP %d%s\n", st,
            (r && nuvem_erro_ausente(r)) ? " (funcao nao existe neste servidor)" : "");
     if (r && nuvem_erro_ausente(r) && nAusentes < SY_AUSENTES)
       ausentes[nAusentes++] = "sync_pull_home_catalog_settings";
@@ -1201,7 +1201,7 @@ static int puxarCatHome(const char *corpo) {
     if (!(r && nuvem_erro_ausente(r)) && contacache_falha_transitoria(st)) {
       falhaServidor(st);
       if (catordem_tem_ordem())
-        printf("[sync] servidor da conta indisponivel (HTTP %d): fica a ordem de catalogos guardada\n", st);
+        printf("[sync] server of the account unavailable (HTTP %d): stays the order of catalogs kept\n", st);
     }
     free(r);
     return 0;
@@ -1280,7 +1280,7 @@ static void soLeituraDaCopia(int st) {
   cVistos = copiaBlob(CC_VISTOS, perfil, st, &vistosBlob);
   if (cVistos >= 0) temVistosBlob = 1;
   if (catordem_tem_ordem())
-    printf("[sync] ordem de catalogos: fica a guardada neste aparelho\n");
+    printf("[sync] order of catalogs: stays the kept in this device\n");
 }
 
 // ---------------------------------------------------------------- ciclo
@@ -1346,7 +1346,7 @@ static void *rodar(void *u) {
   // e falso e o ciclo segue inteiro, como sempre. app.c abre a tela de escolha
   // e chama sync_iniciar() de novo assim que houver escolha.
   if (perfis_precisa_escolher()) {
-    printf("[sync] ciclo interrompido: %d perfis e nenhum escolhido nesta TV\n",
+    printf("[sync] cycle interrompido: %d profiles and in the chosen in this TV\n",
            perfis_n());
     fflush(stdout);
     resumoFixo("aguardando escolha de perfil");
@@ -1424,7 +1424,7 @@ static void *rodar(void *u) {
   // a esse ciclo. sync_passo descarta o resultado e pede a volta atual,
   // inclusive quando a pessoa volta ao mesmo perfil.
   if (!perfilDoCicloAtual()) {
-    printf("[sync] perfil trocado no meio do ciclo (%d -> %d): nada sobe\n",
+    printf("[sync] profile trocado in the meio of the cycle (%d -> %d): nothing rises\n",
            perfilDoCiclo, perfis_ativo());
     fflush(stdout);
     resumoFixo("perfil trocado; sincronizando de novo");
@@ -1585,7 +1585,7 @@ static void spRelatar(void) {
   int i;
   for (i = 0; i < SP_N; i++) total += spMs[i];
   if (total >= 8.0) {
-    printf("[sync] aplicado no fio principal em %.1f ms:", total);
+    printf("[sync] applied in the thread main in %.1f ms:", total);
     for (i = 0; i < SP_N; i++) if (spMs[i] >= 0.5) printf(" %s=%.1f", NOME[i], spMs[i]);
     printf("\n");
     fflush(stdout);
@@ -1700,7 +1700,7 @@ void sync_passo(unsigned agoraMs) {
   // do perfil novo (invalidarPerfil em app.c).
   if (!contaDoCicloAtual() || !nv_perfil_sessao_atual(sessaoDoCiclo) ||
       (!cicloInterrompido && !perfilDoCicloAtual())) {
-    printf("[sync] ciclo do perfil %d descartado: o perfil ativo agora e %d\n",
+    printf("[sync] cycle of the profile %d dropped: the profile active now and %d\n",
            perfilDoCiclo, perfis_ativo());
     fflush(stdout);
     temAddonsRem = 0;
@@ -1767,7 +1767,7 @@ void sync_passo(unsigned agoraMs) {
   if (temTraktRem)  { if (traktauth_estado() != TRA_LIGADO && !traktauth_desconectado()) {
                         if (!trakt_credencial_igual(traktTok, nuvem_trakt_cliente())) {
                           trakt_definir(traktTok, nuvem_trakt_cliente()); remontar = 1; } }
-                      else printf("[sync] trakt: vinculo local mantido, credencial da conta ignorada\n");
+                      else printf("[sync] Trakt: link local kept, credential of the account ignored\n");
                       temTraktRem = 0; }
   if (temDebridRem) {
     // A refused publish keeps the batch. The next cycle of this profile
@@ -1855,7 +1855,7 @@ void sync_passo(unsigned agoraMs) {
         if (it) k += contapend_lista(it->id, it->tipo, it->titulo, it->poster, 1);
       }
       salvos_migracao_conta_feita();
-      printf("[sync] lista antiga do perfil %d: %d titulos entregues a conta\n", p, k);
+      printf("[sync] list old of the profile %d: %d titles entregues the account\n", p, k);
       fflush(stdout);
       if (k) contapend_chutar();
     } }
@@ -1935,7 +1935,7 @@ void sync_passo(unsigned agoraMs) {
       manualPedido = manualRodando = 0;
       manualResultado = (estado == SYNC_FALHOU || foraHttp || addonsLidosCiclo != 1) ? 3
                       : 2;
-      printf("[sync] add-ons a mao: +%d -%d ~%d (resultado %d)\n",
+      printf("[sync] add-ons the mao: +%d -%d ~%d (result %d)\n",
              manualAdd, manualRem, manualMud, manualResultado);
     }
   }
@@ -2164,7 +2164,7 @@ int sync_empurrar_credencial_pedido(const SyncCredencialPedido *pedido,
   if (!credencialPedidoAtual(pedido)) { free(r); return 0; }
   ok = ok2xx(r, st) ? 1 : (st >= 400 && st < 500 ? -1 : 0);
   if (!ok2xx(r, st)) {
-    printf("[sync] push de credencial %s falhou (HTTP %d): %.200s\n", provider, st, r ? r : "");
+    printf("[sync] push of credential %s failed (HTTP %d): %.200s\n", provider, st, r ? r : "");
     if (st == 400 && r && strstr(r, "Unsupported provider")) {
       int anotou = 0;
       pthread_mutex_lock(&credTrava);
@@ -2174,9 +2174,9 @@ int sync_empurrar_credencial_pedido(const SyncCredencialPedido *pedido,
         anotou = 1;
       }
       pthread_mutex_unlock(&credTrava);
-      if (anotou) printf("[sync] servidor nao aceita credencial %s: nao tento de novo por 7 dias\n", provider);
+      if (anotou) printf("[sync] server not accepted credential %s: not tento of new by 7 days\n", provider);
     }
-  } else printf("[sync] credencial %s guardada na conta\n", provider);
+  } else printf("[sync] credential %s kept in the account\n", provider);
   free(r);
   return ok;
 }
@@ -2266,7 +2266,7 @@ void sync_trocar_perfil(int antes) {
     __atomic_store_n(&ajustesRestaurando, 0, __ATOMIC_RELEASE);
     dados_gravar(SY_AJUSTES_LOCAIS, "1\n");
     sujoAjustes = 1;
-    printf("[sync] perfil %d tinha ajustes desta TV sem subir: mantidos\n", depois);
+    printf("[sync] profile %d had settings of this TV without subir: kept\n", depois);
     fflush(stdout);
   }
   free(t);
@@ -2473,7 +2473,7 @@ void sync_esquecer_usuario(void) {
   __atomic_store_n(&ajustesRestaurando, 1, __ATOMIC_RELEASE);
   dados_apagar(SY_AJUSTES_LOCAIS);
   resumoFixo("sem conta");
-  printf("[sync] dados do usuario apagados deste aparelho\n");
+  printf("[sync] data of the usuario apagados of this device\n");
 }
 
 void        sync_encerrar(void)    { }

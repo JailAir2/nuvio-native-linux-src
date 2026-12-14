@@ -58,7 +58,7 @@ static void gerar(int q) {
   unsigned char *px;
   tentou[q] = 1;
   if (!URL[q][0] || !qr_gerar(&c, URL[q])) {
-    printf("[apoio] sem QR para %s\n", NOME[q]);
+    printf("[apoio] without QR to %s\n", NOME[q]);
     return;
   }
   lado = c.lado + 8;

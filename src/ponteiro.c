@@ -193,17 +193,17 @@ void ponteiro_diag(const SDL_Event *e) {
   diagN++;
   switch (e->type) {
     case SDL_MOUSEMOTION:
-      printf("[ponteiro-diag] t=%u MOUSEMOTION win=%u which=%u x=%d y=%d rel=%d,%d estado=%u\n",
+      printf("[ponteiro-diag] t=%u MOUSEMOTION win=%u which=%u x=%d y=%d rel=%d,%d state=%u\n",
              agora, e->motion.windowID, e->motion.which, e->motion.x, e->motion.y,
              e->motion.xrel, e->motion.yrel, e->motion.state); break;
     case SDL_MOUSEBUTTONDOWN: case SDL_MOUSEBUTTONUP:
-      printf("[ponteiro-diag] t=%u %s win=%u which=%u botao=%d x=%d y=%d\n",
+      printf("[ponteiro-diag] t=%u %s win=%u which=%u button=%d x=%d y=%d\n",
              agora, nomeTipo(e->type), e->button.windowID, e->button.which,
              e->button.button, e->button.x, e->button.y); break;
     case SDL_MOUSEWHEEL: {
       int mx = -1, my = -1; Uint32 b = SDL_GetMouseState(&mx, &my);
       SDL_Window *f = SDL_GetMouseFocus();
-      printf("[ponteiro-diag] t=%u MOUSEWHEEL win=%u which=%u x=%d y=%d estado_mouse=%d,%d botoes=%u foco=%p\n",
+      printf("[ponteiro-diag] t=%u MOUSEWHEEL win=%u which=%u x=%d y=%d state_mouse=%d,%d botoes=%u foco=%p\n",
              agora, e->wheel.windowID, e->wheel.which, e->wheel.x, e->wheel.y,
              mx, my, b, (void *)f); break; }
     case SDL_FINGERDOWN: case SDL_FINGERUP: case SDL_FINGERMOTION:
@@ -214,11 +214,11 @@ void ponteiro_diag(const SDL_Event *e) {
              e->window.event, e->window.data1, e->window.data2); break;
     case SDL_KEYDOWN: case SDL_KEYUP: {
       int mx = -1, my = -1; SDL_GetMouseState(&mx, &my);
-      printf("[ponteiro-diag] t=%u %s sc=%d sym=%d estado_mouse=%d,%d\n", agora,
+      printf("[ponteiro-diag] t=%u %s sc=%d sym=%d state_mouse=%d,%d\n", agora,
              nomeTipo(e->type), (int)e->key.keysym.scancode, (int)e->key.keysym.sym, mx, my);
       break; }
     default:
-      printf("[ponteiro-diag] t=%u tipo=0x%x (%s)\n", agora, e->type, nomeTipo(e->type));
+      printf("[ponteiro-diag] t=%u type=0x%x (%s)\n", agora, e->type, nomeTipo(e->type));
   }
   fflush(stdout);
 }
@@ -241,7 +241,7 @@ void ponteiro_iniciar(void) {
   { SDL_Window *w = SDL_GL_GetCurrentWindow();
     int ww = 0, wh = 0, dw = 0, dh = 0;
     if (w) { SDL_GetWindowSize(w, &ww, &wh); SDL_GL_GetDrawableSize(w, &dw, &dh); }
-    printf("[ponteiro] janela=%dx%d drawable=%dx%d toque=%d\n", ww, wh, dw, dh,
+    printf("[ponteiro] window=%dx%d drawable=%dx%d toque=%d\n", ww, wh, dw, dh,
            SDL_GetNumTouchDevices()); }
 #ifdef NV_PONT_WEBOS
   // dlopen(NULL) = o proprio processo: o SDL ja esta carregado, o que se quer
@@ -301,7 +301,7 @@ static int tremorDaSeta(Uint32 agora) {
 static void primeiro(int tipo, const char *nome, int x, int y) {
   if (tipo < 0 || tipo >= 8 || logouTipo[tipo]) return;
   logouTipo[tipo] = 1;
-  printf("[ponteiro] primeiro evento tipo=%s x=%d y=%d -> logico %.0f,%.0f\n",
+  printf("[ponteiro] first event type=%s x=%d y=%d -> logico %.0f,%.0f\n",
          nome, x, y, px, py);
   fflush(stdout);
 }
@@ -355,9 +355,9 @@ static int nRastro;
 static void rastro(const char *o_que, const PonteiroAlvo *al, int n) {
   if (nRastro >= 40) return;
   nRastro++;
-  if (al) printf("[ponteiro] %s a=%d b=%d em %.0f,%.0f (alvo %.0f,%.0f %.0fx%.0f; %d alvos)\n",
+  if (al) printf("[ponteiro] %s the=%d b=%d in %.0f,%.0f (target %.0f,%.0f %.0fx%.0f; %d targets)\n",
                  o_que, al->a, al->b, px, py, al->x, al->y, al->w, al->h, n);
-  else    printf("[ponteiro] %s sem alvo em %.0f,%.0f (%d alvos)\n", o_que, px, py, n);
+  else    printf("[ponteiro] %s without target in %.0f,%.0f (%d targets)\n", o_que, px, py, n);
   fflush(stdout);
 }
 

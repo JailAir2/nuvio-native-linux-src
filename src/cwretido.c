@@ -13,7 +13,7 @@ int cw_retido_definir(const char *imdb) {
   if (!strcmp(b, base)) return 0;
   snprintf(base, sizeof base, "%s", b);
   rev++;
-  printf("[cw] retido fora de Continuar assistindo: %s\n", base[0] ? base : "(nenhum)");
+  printf("[cw] retido outside of Continue watching: %s\n", base[0] ? base : "(nenhum)");
   fflush(stdout);
   return 1;
 }

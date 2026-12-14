@@ -98,7 +98,7 @@ static void carregar(void) {
       snprintf(e->m.rotulo, sizeof e->m.rotulo, "%s", p ? p : ""); }
   }
   free(b);
-  printf("[audio] %d escolha(s) gravada(s) no perfil %d\n", nTab, perfil);
+  printf("[audio] %d choice(s) written(s) in the profile %d\n", nTab, perfil);
   fflush(stdout);
 }
 

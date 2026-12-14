@@ -101,7 +101,7 @@ int discipc_conectar(const char *clientId) {
   if (frame(0, json) != 0) return 0;
   drenar();
   if (fd < 0) return 0;
-  printf("[discord] cano local do app aberto\n");
+  printf("[discord] cano local of the app open\n");
   fflush(stdout);
   return 1;
 }

@@ -12,6 +12,7 @@
 // troca seco. Saiu o estado (horaAnt/horaT) e as duas linhas extras por virada.
 #include "horafmt.h"
 #include "ilha.h"
+#include "bateria.h"
 #include "ilha_voo.h"
 #include "ajustes.h"
 #include "anim.h"
@@ -1084,6 +1085,10 @@ static void desenharConteudo(int m, GfxRect r, float a, Uint32 agora) {
       gfx_cor((GfxRect){ x + (float)t1.w + 12.0f, yc - PONTO_ENQ * 0.5f, PONTO_ENQ, PONTO_ENQ }, 0.5f, cr, cg, cb, a);
     }
     desempenho_linha(dsMostra, x + (float)t1.w + (pontoEnquete ? 12.0f + PONTO_ENQ : 0.0f), yc, a);
+    // v2.29: a bateria do controle AO LADO da pilula, nunca dentro dela: o
+    // relogio nao muda de lugar (o dono pediu assim).
+    bateria_iniciar();
+    bateria_desenhar(r.x - 14.0f, yc, a);
     if (bh > 0.0f) desempenho_corpo(dsMostra, (GfxRect){ r.x, r.y + NV_ILHA_H, r.w, r.h - NV_ILHA_H }, a);
     return;
   }
@@ -1864,7 +1869,7 @@ int ilha_minimizar(const char *fundoReserva) {
   // ultimo quadro da ilha foi antes do player, e um dt de minutos daria o
   // primeiro passo inteiro de uma vez.
   voo = 1; vooT = 0.0f; vooDesde = 0; vooAlvoOk = 0; pousouEm = 0;
-  printf("[ilha] minimizar: %s -> mini capa\n", c->imdb);
+  printf("[ilha] minimizar: %s -> mini cover\n", c->imdb);
   return 1;
 }
 
@@ -1872,7 +1877,7 @@ int ilha_minimizando(void) { return voo; }
 
 void ilha_minimizar_dissolver(int sim) {
   if (voo) vooDissolve = sim ? 1 : 0;
-  if (voo && sim) printf("[ilha] minimizar: dissolve a partir do video parado\n");
+  if (voo && sim) printf("[ilha] minimizar: dissolve the partir of the video stopped\n");
 }
 
 static void vooFim(const char *por, Uint32 agora) {
@@ -1880,7 +1885,7 @@ static void vooFim(const char *por, Uint32 agora) {
   voo = 0;
   altBase = agora;
   pousouEm = strcmp(por, "pousou") ? 0 : agora ? agora : 1;
-  printf("[ilha] minimizar: fim (%s, %u ms)\n", por, vooDesde ? (unsigned)(agora - vooDesde) : 0u);
+  printf("[ilha] minimizar: end (%s, %u ms)\n", por, vooDesde ? (unsigned)(agora - vooDesde) : 0u);
 }
 
 static float suave01(float a, float b, float x) {

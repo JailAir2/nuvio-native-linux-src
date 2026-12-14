@@ -142,18 +142,18 @@ void descanso_quadro(unsigned agora, float dt, int ativo, int estilo, int fonte)
   estiloAt = estilo; fonteAt = fonte;
   if (!ativo) {
     if (ativoAnt) {
-      printf("[descanso] sair t=%u dur=%.1fs estilo=%d item=%d tex=%u/%u/%u pedido=%d\n",
+      printf("[descanso] exit t=%u dur=%.1fs estilo=%d item=%d tex=%u/%u/%u request=%d\n",
              agora, tempoAtivo, estilo, atual, texArte, texLogo, texProx, pedidoAbrir);
       fflush(stdout);
     }
     ativoAnt = 0; atual = -1; texArte = texLogo = texProx = 0; return;
   }
   if (!ativoAnt) {
-    printf("[descanso] entrar t=%u estilo=%d fonte=%d catalogo=%d rev=%u\n",
+    printf("[descanso] enter t=%u estilo=%d source=%d catalog=%d rev=%u\n",
            agora, estilo, fonte, cat_n(), cat_revisao());
     fflush(stdout);
     entrar(agora);
-    printf("[descanso] pronto t=%u fila=%d item=%d\n", agora, filaN, atual);
+    printf("[descanso] ready t=%u fila=%d item=%d\n", agora, filaN, atual);
     fflush(stdout);
   }
   ativoAnt = 1;

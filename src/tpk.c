@@ -284,7 +284,7 @@ int nv_tpk_quadro(void) {
     }
     nv_tpk40_etapa("ok egl-context");
     if (swapZero && tpkEgl.SwapInterval) tpkEgl.SwapInterval(dpy, 0);
-    printf("[tpk] contexto do framework: dpy=%p sup=%p ctx=%p espera=%d swap0=%d\n",
+    printf("[tpk] context of the framework: dpy=%p sup=%p ctx=%p waits=%d swap0=%d\n",
            dpy, sup, ctx, esperaMs, swapZero);
     // A linha do FURO: quantos bits de alfa o EGL entregou de fato nesta
     // janela. A=0 -> o chuvisco do furo nao tem como virar transparencia e o
@@ -305,7 +305,7 @@ int nv_tpk_quadro(void) {
         printf("[tpk] egl config id=%d R%d G%d B%d A%d surf=0x%x%s\n",
                (int)id, (int)R, (int)G, (int)B, (int)A, (int)surf,
                A > 0 ? "" : "  <<< SEM ALFA: o furo nao revela o video");
-      } else printf("[tpk] egl config id=%d nao encontrada pelo ChooseConfig\n", (int)id);
+      } else printf("[tpk] egl config id=%d not encontrada by the ChooseConfig\n", (int)id);
       { GLint ga = -1;
         glGetIntegerv(GL_ALPHA_BITS, &ga);
         printf("[tpk] framebuffer GL alpha bits=%d%s\n", (int)ga,
@@ -330,9 +330,9 @@ int nv_tpk_quadro(void) {
         // 2.0.7: tela preta, reabrir as vezes resolve). Fica o tamanho do host.
         if (sw >= 640 && sh >= 360 && ((int)sw != telaW || (int)sh != telaH)) {
           telaW = (int)sw; telaH = (int)sh;
-          printf("[tpk] tela adotada da superficie: %dx%d\n", telaW, telaH);
+          printf("[tpk] screen adotada of the superficie: %dx%d\n", telaW, telaH);
         }
-      } else printf("[tpk] eglQuerySurface indisponivel\n");
+      } else printf("[tpk] eglQuerySurface unavailable\n");
     }
     fflush(stdout);
   }
@@ -394,7 +394,7 @@ int nv_tpk_quadro(void) {
   pendente = 0;
   pthread_mutex_unlock(&trava);
   if (r == 1 && (++nQuadros % 600) == 0) {
-    printf("[tpk] quadros=%u pulados=%u\n", nQuadros, nPulados);
+    printf("[tpk] frames=%u pulados=%u\n", nQuadros, nPulados);
     fflush(stdout);
   }
   return r;
@@ -405,7 +405,7 @@ void *tpk_gl_criar(void) {
   nv_tpk40_etapa("begin app-context");
   appEsperaVez(0);
   if (!eglMakeCurrent(dpy, sup, sup, ctx)) {
-    printf("[tpk] eglMakeCurrent no fio do app falhou: 0x%x\n", eglGetError());
+    printf("[tpk] eglMakeCurrent in the thread of the app failed: 0x%x\n", eglGetError());
     snprintf(erro, sizeof erro, "eglMakeCurrent no fio do app falhou: 0x%x", eglGetError());
     nv_tpk40_etapa(erro); nv_tpk40_etapa("fail app-context");
     return NULL;

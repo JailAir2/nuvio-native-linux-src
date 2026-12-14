@@ -347,7 +347,7 @@ static int sessaoAnonima(void) {
     // A transport/server failure cannot be fixed by another tv_client value.
     if (st == 0 || falhaServidor(st) || (st >= 200 && st < 300)) break;
     if (t == 0)
-      printf("[login] signup recusado com tv_client=linux (HTTP %d); tentando o marcador de sempre\n", st);
+      printf("[login] signup refused with tv_client=Linux (HTTP %d); trying the marcador of sempre\n", st);
   }
   // Only an HTTP rejection of signup justifies the legacy anonymous-grant fallback.
   if (st == 0 || falhaServidor(st) || (st >= 200 && st < 300)) {
@@ -362,7 +362,7 @@ static int sessaoAnonima(void) {
   st = 0;
   resp = loginPost("anonymous-grant", "/auth/v1/token?grant_type=anonymous", "{}", NULL, &st);
   if (resp && st >= 200 && st < 300 && guardarTokens(resp, 1)) { free(resp); return 1; }
-  printf("[sessao] sessao anonima: HTTP %d class=%s\n", st, loginClasse(st));
+  printf("[sessao] session anonima: HTTP %d class=%s\n", st, loginClasse(st));
   if (falhaServidor(st)) erroServidor(st);
   else snprintf(erro, sizeof erro, "sessao anonima recusada (HTTP %d)", st);
   free(resp);
@@ -446,7 +446,7 @@ static int renovarToken(const char *visto, long folga, int *stOut) {
     // falha de transporte (#215), e (b) a renovacao e unica: o 400 de "refresh
     // token ja usado" que a corrida produzia entre dois fios deste app nao
     // acontece mais. Um 4xx aqui e de fato o servidor dizendo que a sessao acabou.
-    printf("[sessao] renovacao recusada (HTTP %d): saindo\n", st);
+    printf("[sessao] renovacao refused (HTTP %d): saindo\n", st);
     limpar();
     dados_apagar(ARQ_SESSAO);
     estado = SES_DESLOGADO;
@@ -466,7 +466,7 @@ static int renovarToken(const char *visto, long folga, int *stOut) {
     // horas, cada TV cujo token vencesse nesse intervalo saia da conta sozinha
     // — e nao conseguia entrar de novo, porque o login fala com o mesmo
     // servidor. So uma RECUSA (4xx) encerra a sessao.
-    printf("[sessao] renovacao sem resposta do servidor (HTTP %d): sessao mantida\n", st);
+    printf("[sessao] renovacao no answer of the server (HTTP %d): session kept\n", st);
     nuvem_falhou();
   }
   return ok;
@@ -671,15 +671,15 @@ static void *fioPoll(void *u) {
     if (resp && st >= 200 && st < 300 && guardarTokens(resp, 0)) {
       estado = SES_LOGADO;
       codigo[0] = 0;
-      printf("[sessao] logado como %s\n", sub[0] ? sub : "(sem sub)");
+      printf("[sessao] logado the %s\n", sub[0] ? sub : "(sem sub)");
     } else if (falhaServidor(st)) {
       // AUTORIZADO, mas o servidor nao respondeu a troca: o codigo continua
       // valendo, entao a TV continua esperando e a proxima volta do poll tenta
       // a troca de novo — a pessoa nao precisa escanear outra vez.
-      printf("[sessao] troca do codigo sem resposta do servidor (HTTP %d): tento de novo\n", st);
+      printf("[sessao] swap of the code no answer of the server (HTTP %d): tento of new\n", st);
       estado = SES_AGUARDANDO;
     } else {
-      printf("[sessao] troca do codigo recusada (HTTP %d)\n", st);
+      printf("[sessao] swap of the code refused (HTTP %d)\n", st);
       snprintf(erro, sizeof erro, i18n("troca de codigo recusada (HTTP %d)"), st);
       estado = SES_ERRO;
     }
@@ -747,7 +747,7 @@ static void *fioEmail(void *u) {
     erroEmail[0] = 0;
     codigo[0] = 0;
     estado = SES_LOGADO;
-    printf("[sessao] logado por e-mail como %s\n", sub[0] ? sub : "(sem sub)");
+    printf("[sessao] logado by and-mail the %s\n", sub[0] ? sub : "(sem sub)");
   } else {
     // So o status vai para o log: o corpo de erro do GoTrue repete o e-mail
     // em algumas versoes ("User with email x not found").
@@ -816,7 +816,7 @@ void sessao_iniciar(void) {
   // ate a pessoa limpar os dados.
   lerJwt(acesso);
   if (acesso[0] && (!jwtValido(acesso) || (!anonima && !sub[0]))) {
-    printf("[sessao] sessao gravada invalida: descartada, indo para o login\n");
+    printf("[sessao] session written invalida: dropped, indo to the login\n");
     limpar();
     dados_apagar(ARQ_SESSAO);
     return;
@@ -826,7 +826,7 @@ void sessao_iniciar(void) {
   // login e depois falhar em todo sync com 401 sem explicar nada.
   if (acesso[0] && !anonima) {
     estado = SES_LOGADO;
-    printf("[sessao] sessao restaurada (%s)\n", sub[0] ? sub : "sem sub");
+    printf("[sessao] session restaurada (%s)\n", sub[0] ? sub : "sem sub");
   }
 }
 
@@ -957,5 +957,5 @@ void sessao_sair(void) {
   codigo[0] = 0;
   erro[0] = 0;
   estado = SES_DESLOGADO;
-  printf("[sessao] sessao encerrada e apagada do disco\n");
+  printf("[sessao] session encerrada and deleted of the disk\n");
 }

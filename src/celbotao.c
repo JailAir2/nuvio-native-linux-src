@@ -86,7 +86,7 @@ int celb_abrir(int d, const char *t) {
   // Sem rede o cartao abre assim mesmo e diz por que nao ha codigo: um OK que
   // nao faz nada pareceria botao quebrado.
   celular_abrir(titulo);
-  printf("[celular] cartao aberto (dono %d)\n", d);
+  printf("[celular] cartao open (dono %d)\n", d);
   return 1;
 }
 

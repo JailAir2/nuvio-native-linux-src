@@ -116,14 +116,14 @@ static void logaTv(void) {
   snprintf(info, sizeof info, "%s", e ? e : "");
   campo[n++] = p;
   while (*p && n < 4) { if (*p == '|') { *p = 0; campo[n++] = p + 1; } p++; }
-  printf("[tv] modelo=%s host=android-%s dotnet=- tela=- sdk=%s app=%s\n",
+  printf("[tv] modelo=%s host=android-%s dotnet=- screen=- sdk=%s app=%s\n",
          campo[0][0] ? campo[0] : "?", campo[2][0] ? campo[2] : "?",
          campo[1][0] ? campo[1] : "?", campo[3][0] ? campo[3] : "?");
   e = getenv("NUVIO_DECODERS");
-  if (e && e[0]) printf("[tv] decoders de video: %s\n", e);
+  if (e && e[0]) printf("[tv] decoders of video: %s\n", e);
   // Motivo da morte do processo anterior (ApplicationExitInfo, NuvioActivity).
   e = getenv("NUVIO_SAIDA_ANTERIOR");
-  if (e && e[0]) printf("[android] saida anterior: %s\n", e);
+  if (e && e[0]) printf("[android] exit previous: %s\n", e);
   // E, se foi crash nativo no Android 12+, onde: o resumo do tombstone, ja em
   // linhas "[queda] ..." (Tombstone.kt).
   e = getenv("NUVIO_QUEDA_ANDROID");
@@ -215,7 +215,7 @@ static void armarRelatorDeQueda(void) {
   queda_relatar(arq);   // da sessao anterior, se ela caiu com o relator armado
   if (api > 0 && api < 31) {
     queda_armar_encadeado(arq, drenarNaQueda);
-    printf("[queda] relator nativo armado (Android api %d, encadeado a ART/debuggerd)\n", api);
+    printf("[queda] relator nativo armado (Android api %d, encadeado the ART/debuggerd)\n", api);
   }
   fflush(stdout);
 }
@@ -281,7 +281,7 @@ int android_pedir_superficie(int w, int h) {
   if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionClear(env); ok = 0; }
   if (cls) (*env)->DeleteLocalRef(env, cls);
   (*env)->DeleteLocalRef(env, act);
-  printf("[4k] android: superficie %dx%d %s\n", w, h, ok ? "concedida" : "NAO veio (segue o tamanho da tela)");
+  printf("[4k] Android: superficie %dx%d %s\n", w, h, ok ? "concedida" : "NAO veio (segue o tamanho da tela)");
   fflush(stdout);
   return ok;
 }
@@ -317,7 +317,7 @@ int android_instalar_apk(const char *caminho) {
   if (js) (*env)->DeleteLocalRef(env, js);
   if (cls) (*env)->DeleteLocalRef(env, cls);
   (*env)->DeleteLocalRef(env, act);
-  printf("[atualizacao] android: instalador %s\n", r == 1 ? "aberto" : r == 2 ? "pede permissao" : "falhou");
+  printf("[atualizacao] Android: instalador %s\n", r == 1 ? "aberto" : r == 2 ? "pede permissao" : "falhou");
   fflush(stdout);
   return r;
 }

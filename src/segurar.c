@@ -16,7 +16,7 @@ int segurar_venceu(Uint32 agora, Uint32 desde, const char *tela) {
   if ((Sint32)(ref - desde) < (Sint32)NV_HOLD_MS) return 0;
   if (logado != desde) {
     logado = desde;
-    printf("[segurar] %s: disparou com %u ms segurando (relogio da tela %u ms)\n",
+    printf("[segurar] %s: disparou with %u ms segurando (relogio of the screen %u ms)\n",
            tela ? tela : "?", (unsigned)(ref - desde), (unsigned)(agora - desde));
     fflush(stdout);
   }

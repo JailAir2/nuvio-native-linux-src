@@ -188,7 +188,7 @@ static int sondarTrecho(LtdFormato *f, const char *url, const char *const *cabs)
     long imprim = 0, k;
     for (k = 0; k < n; k++) if ((b[k] >= 32 && b[k] < 127) || b[k] == '\n' || b[k] == '\r') imprim++;
     f->corpoM3u = strstr(b, "#EXTM3U") != NULL;
-    printf("[livetv-diag] corpo curto: %ld B, %s, %ld%% texto, 0x47 no inicio=%d, tem http=%d\n", n, tipo,
+    printf("[livetv-diag] body curto: %ld B, %s, %ld%% text, 0x47 in the start=%d, has http=%d\n", n, tipo,
            imprim * 100 / n, (unsigned char)b[0] == 0x47, strstr(b, "http") != NULL);
   }
   if (b && n > 0) {
@@ -265,7 +265,7 @@ static void sondarHls(LtdFormato *f, const char *url, const char *const *cabs) {
             }
           }
         }
-        printf("[livetv-diag] playlist: %d segmento(s) somando %.1f s, alvo %d s, .ts=%d, outro host=%d, "
+        printf("[livetv-diag] playlist: %d segment(s) somando %.1f s, target %d s, .ts=%d, other host=%d, "
                "discontinuity=%d, chave=%d, map=%d, program-date-time=%d, endlist=%d\n", segs, soma, td,
                extTs, outroHost, disc, chave, mapa, pdt, strstr(b, "#EXT-X-ENDLIST") != NULL);
         snprintf(f->segUrl, sizeof f->segUrl, "%s", prox);
@@ -290,7 +290,7 @@ static void medirVelocidade(const char *url, const char *const *cabs) {
   for (i = 0; i < n; i++) if (!pior || (kps[i] > 0 && kps[i] < pior)) pior = kps[i];
   L.kbpsPior = pior;
   L.redeMedida = 1;
-  printf("[livetv-diag] rede ate o provedor: %d kbps (pior segundo %d), primeiro byte em %d ms\n",
+  printf("[livetv-diag] network until the provider: %d kbps (worst second %d), first byte in %d ms\n",
          L.kbps, L.kbpsPior, L.latenciaMs);
 }
 
@@ -325,11 +325,11 @@ static void *fioRede(void *u) {
   if (it == &L.it[0] && L.xtConfig) {
     L.contaLida = xtream_conta_ler(&L.conta);
     if (L.conta.valido)
-      printf("[livetv-diag] conta: status=%s formatos=%s%s telas=%d/%d vence=%lld\n", L.conta.status,
+      printf("[livetv-diag] account: status=%s formatos=%s%s screens=%d/%d vence=%lld\n", L.conta.status,
              L.conta.formatosDeclarados ? (L.conta.temM3u8 ? "m3u8 " : "") : "nao declarados",
              L.conta.formatosDeclarados ? (L.conta.temTs ? "ts" : "") : "",
              L.conta.conexoes, L.conta.maxConexoes, L.conta.expira);
-    else printf("[livetv-diag] conta: sem user_info (HTTP %d)\n", L.conta.http);
+    else printf("[livetv-diag] account: without user_info (HTTP %d)\n", L.conta.http);
   }
   if (it->xt) {
     // OS DOIS FORMATOS, sempre: e assim que se sabe se o provedor serve .m3u8
@@ -364,7 +364,7 @@ static void *fioRede(void *u) {
       if (md.status >= 400) x->http = md.status;
       { TsSonda t; char r[300] = "-";
         if (b2 && n > 0) { ts_sondar((const unsigned char *)b2, n, &t); ts_resumo(&t, r, sizeof r); }
-        printf("[livetv-diag] rede %s TS com UA de player: HTTP %d %ld B em %lu ms | %s\n", it->nome,
+        printf("[livetv-diag] network %s TS with UA of player: HTTP %d %ld B in %lu ms | %s\n", it->nome,
                md.status, n, md.ms, r);
         if (b2 && n > 0 && t.deslocamento >= 0) {
           codecDe(&t, x); x->servido = 1; x->bytes = n; x->ms = (int)md.ms;
@@ -372,7 +372,7 @@ static void *fioRede(void *u) {
         } }
       free(b2);
     }
-    printf("[livetv-diag] rede %s %s: HTTP %d curl=%d %ld B em %d ms (%d kbps) %s%s%s%s\n",
+    printf("[livetv-diag] network %s %s: HTTP %d curl=%d %ld B in %d ms (%d kbps) %s%s%s%s\n",
            it->nome, f == F_HLS ? "HLS" : "TS", x->http, x->curl, x->bytes, x->ms, x->kbps,
            x->servido ? "video TS" : (f == F_HLS && x->http >= 200 && x->http < 300) ? "playlist sem video" : "sem video",
            x->codec[0] ? " | " : "", x->codec, x->dezBits ? " | 10 bits" : "");
@@ -387,7 +387,7 @@ static void *fioRede(void *u) {
   if (!L.cancelado) {
     if (it->f[F_HLS].servido && it->f[F_HLS].kbps > L.kbps) {
       L.kbps = it->f[F_HLS].kbps; L.redeMedida = 1; L.kbpsDoSegmento = 1;
-      printf("[livetv-diag] rede ate o provedor: %d kbps (segmento HLS de %s)\n", L.kbps, it->nome);
+      printf("[livetv-diag] network until the provider: %d kbps (segment HLS of %s)\n", L.kbps, it->nome);
     } else if (!L.redeMedida && it->f[F_TS].servido &&
                !(it->xt && xtream_conexoes_limitadas())) {
       medirVelocidade(it->f[F_TS].url, cabs);
@@ -499,10 +499,10 @@ static void fecharPlayer(void) {
 
 static void logPlayer(const LtdItem *it, const LtdFormato *x, int f) {
   if (x->tocou && x->modoOk == L.pfModo)
-    printf("[livetv-diag] player %s %s modo %s: tocou em %d ms, %dx%d\n", it->nome, f == F_HLS ? "HLS" : "TS",
+    printf("[livetv-diag] player %s %s mode %s: played in %d ms, %dx%d\n", it->nome, f == F_HLS ? "HLS" : "TS",
            letraModo(L.pfModo), x->quadroMs, x->largura, x->altura);
   else
-    printf("[livetv-diag] player %s %s modo %s: nao tocou (%s%s%s) decoder=%d buffer=%.1fs\n", it->nome,
+    printf("[livetv-diag] player %s %s mode %s: not played (%s%s%s) decoder=%d buffer=%.1fs\n", it->nome,
            f == F_HLS ? "HLS" : "TS", letraModo(L.pfModo),
            x->falha == LTD_SEM_DECODER ? "dado chegou, decoder mudo" :
            x->falha == LTD_SEM_RESPOSTA ? "nada chegou" :
@@ -608,7 +608,7 @@ static void recomendar(void) {
     }
   if (L.vazaoIncerta) L.rec.resolucao = ajustes_livetv_resolucao();
   L.rec.latenciaMs = L.latenciaMs;
-  printf("[livetv-diag] recomenda: formato=%d resolucao=%d espera=%d | tocaram HLS %d/%d TS %d/%d | "
+  printf("[livetv-diag] recomenda: format=%d resolution=%d waits=%d | tocaram HLS %d/%d TS %d/%d | "
          "sem decoder %d | 10 bits %d | %d kbps | tocaram por modo A %d B %d C %d D %d proxy %d -> modo %d\n",
          L.rec.formato, L.rec.resolucao, L.rec.espera,
          L.rec.tocaram[0], L.rec.tentados[0], L.rec.tocaram[1], L.rec.tentados[1], L.rec.semDecoder,
@@ -646,7 +646,7 @@ static void comecar(void) {
     L.it[i].xt = xtream_e_id(v[i].id);
     L.it[i].alturaNome = v[i].altura;
   }
-  printf("[livetv-diag] inicio: %d canal(is) de \"%s\", xtream=%d, resolucao principal=%d, formato=%d, espera=%u ms\n",
+  printf("[livetv-diag] start: %d channel(is) of \"%s\", Xtream=%d, resolution main=%d, format=%d, waits=%u ms\n",
          L.n, L.grupo, L.xtConfig, ajustes_livetv_resolucao(), ajustes_livetv_formato(),
          ajustes_livetv_espera_ms());
   fflush(stdout);
@@ -682,7 +682,7 @@ void livetvdiag_atualizar(float dt, Uint32 agora) {
     if (L.cancelado) { L.estado = E_PRONTO; return; }
     f = proximoFormato(it);
     if (f < 0) {
-      printf("[livetv-diag] player %s: nada para tocar (%s)\n", it->nome,
+      printf("[livetv-diag] player %s: nothing to play (%s)\n", it->nome,
              it->semFonte ? "addon sem fonte" : "a rede nao trouxe video em nenhum formato");
       L.pausaAte = agora + LTD_PAUSA_MS;
       avancar();
@@ -737,7 +737,7 @@ void livetvdiag_evento(const SDL_Event *e) {
       if (L.tocouModo[M_P]) ajustes_livetv_aplicar_proxy(1);
       if (L.n > 0) guia_fonte_gravar_diag(L.it[0].id, L.rec.formato, L.recModo, L.tocouModo[M_P] ? 1 : -1);
       L.aplicado = 1;
-      printf("[livetv-diag] aplicado: resolucao=%d formato=%d espera=%d\n", L.rec.resolucao,
+      printf("[livetv-diag] applied: resolution=%d format=%d waits=%d\n", L.rec.resolucao,
              L.rec.formato, L.rec.espera);
       fflush(stdout);
     } else if (b == B_ENVIAR) {

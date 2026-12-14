@@ -816,7 +816,7 @@ void fontepref_iniciar(void) {
       f->altura = atoi(altura); }
   }
   free(b);
-  printf("[fonte] %d preferencia(s) de fonte no perfil %d\n", nTab, perfil);
+  printf("[fonte] %d preferencia(s) of source in the profile %d\n", nTab, perfil);
   fflush(stdout);
 }
 
@@ -887,7 +887,7 @@ const FontePref *fontepref_do_titulo(const char *id) {
     // Nao apaga e nao grava: ver a nota em fontepref.h. A linha morre sozinha
     // na proxima escolha (reescrita) ou quando a tabela encher (a mais antiga
     // sai primeiro, e vencida e velha por definicao).
-    printf("[fonte] preferencia de %s venceu (%lld dias); perguntando de novo\n",
+    printf("[fonte] preferencia of %s venceu (%lld days); perguntando of new\n",
            tabela[k].id,
            ((long long)time(NULL) - tabela[k].quandoS) / (24LL * 3600LL));
     fflush(stdout);
@@ -940,7 +940,7 @@ int fontepref_guardar(const char *id, const Stream *s) {
   tabela[k] = novo;
   sessaoMarcar(base);
   gravar();
-  printf("[fonte] preferencia de %s: %s / %s / binge=%s / lancamento=%s / nivel=%s\n", base, novo.provedor,
+  printf("[fonte] preferencia of %s: %s / %s / binge=%s / release=%s / level=%s\n", base, novo.provedor,
          novo.trilha[0] ? novo.trilha : "(sem marca de idioma)",
          novo.bingeGroup[0] ? novo.bingeGroup : "(o addon nao declarou)",
          novo.lancamento[0] ? novo.lancamento : "(sem nome de lancamento)",
@@ -1040,7 +1040,7 @@ static int porTrilha(const FontePref *p) {
       if (n > melhorNota) { melhorNota = n; melhor = i; }
     }
     if (melhor >= 0 && passo == 1) {
-      printf("[fonte] preferida de %s casou por provedor com trilha aproximada\n", p->id);
+      printf("[fonte] preferida of %s casou by provider with trilha aproximada\n", p->id);
       fflush(stdout);
     }
   }
@@ -1082,7 +1082,7 @@ int fontepref_auto_guardar(const char *id, const Stream *s) {
   tabAuto[k].sessao = 1;
   sessaoMarcar(base);
   autoGravar();
-  printf("[fonte] fonte que o automatico tocou lembrada para %s: %s / binge=%s / lancamento=%s / nivel=%s\n", base,
+  printf("[fonte] source that the automatic played lembrada to %s: %s / binge=%s / release=%s / level=%s\n", base,
          novo.provedor, novo.bingeGroup[0] ? novo.bingeGroup : "-",
          novo.lancamento[0] ? novo.lancamento : "-", novo.nivel[0] ? novo.nivel : "-");
   fflush(stdout);
@@ -1199,7 +1199,7 @@ static int escolherAuto(const char *id) {
   // Logged when the answer changes, not on every repeat of the same pick.
   { static char ultBase[24]; static int ultMelhor = -2;
     if (melhor >= 0 && (melhor != ultMelhor || strcmp(ultBase, base))) {
-      printf("[fonte] preferida de %s na posicao %d pela fonte que o automatico tocou, por %s (lancamento=%s)\n",
+      printf("[fonte] preferida of %s in the position %d by the source that the automatic played, by %s (release=%s)\n",
              base, melhor, como, tabAuto[k].p.lancamento[0] ? tabAuto[k].p.lancamento : "-");
       fflush(stdout);
     }
@@ -1287,7 +1287,7 @@ static int bingeTocando(const char *id, int total, const Stream *(*item)(int, vo
 
 int fontepref_binge_tocando(const char *id) {
   int i = bingeTocando(id, stream_n(), itemGlobal, NULL, semPerdaGlobal, NULL);
-  if (i >= 0) { printf("[fonte] next: mesmo bingeGroup da fonte que tocava, posicao %d\n", i); fflush(stdout); }
+  if (i >= 0) { printf("[fonte] next: same bingeGroup of the source that tocava, position %d\n", i); fflush(stdout); }
   return i;
 }
 
@@ -1296,7 +1296,7 @@ int fontepref_escolher_lista_next(const char *id, const Stream *fontes, int tota
   int i;
   if (!fontes || total < 1) return -1;
   i = bingeTocando(id, total, itemVetor, (void *)fontes, semPerda, ctx);
-  if (i >= 0) { printf("[fonte] next (preparado): mesmo bingeGroup da fonte que tocava, posicao %d\n", i); fflush(stdout); return i; }
+  if (i >= 0) { printf("[fonte] next (preparado): same bingeGroup of the source that tocava, position %d\n", i); fflush(stdout); return i; }
   return fontepref_escolher_lista(id, fontes, total, semPerda, ctx);
 }
 
@@ -1306,10 +1306,10 @@ static int escolherManual(const FontePref *p) {
   // -1, e o automatico assume como sempre — a lembrada nunca trava a escolha.
   int melhor = melhorManual(p, stream_n(), itemGlobal, NULL, &como);
   if (melhor >= 0)
-    printf("[fonte] preferida de %s na posicao %d por %s (lancamento=%s)\n", p->id, melhor, como,
+    printf("[fonte] preferida of %s in the position %d by %s (release=%s)\n", p->id, melhor, como,
            p->lancamento[0] ? p->lancamento : "-");
   else
-    printf("[fonte] preferida de %s (%s / %s) nao esta na lista de hoje, indo de automatico\n",
+    printf("[fonte] preferida of %s (%s / %s) not this in the list of hoje, indo of automatic\n",
            p->id, p->provedor, p->trilha[0] ? p->trilha : "sem marca");
   fflush(stdout);
   return melhor;
