@@ -1355,9 +1355,8 @@ static const char *arte_por_formato(const CatItem *item, int deitado) {
   }
   // POSTER PERSONALIZADO (posterprov.h): so o cartaz retrato de card. Desligado
   // (padrao) ou sem id que o provedor entenda, devolve item->poster como veio.
-  // v2.30: o caminho unico (postercomum.h): addon de arte, cartaz do item,
-  // fundo, arte de canal/pasta. So sem as quatro o card fica com o titulo.
-  { const char *p = postercomum_item(item);
+  { const char *p = posterprov_card_formato(item->origem, item->imdb, item->tmdb, item->tipo,
+                                            item->poster, 0);
     if (p && p[0]) return p; }
   return item->backdrop[0] ? item->backdrop : NULL;
 }
@@ -2474,7 +2473,7 @@ static void homeAtualizarReferenciasArte(void) {
       int idx = fileiraItemIndice(&fileiras[r], i);
       const CatItem *it = cat_item(idx);
       if (!it) continue;
-      homeMarcarURL(postercomum_item(it), largura);
+      homeMarcarURL(it->poster, largura);
       homeMarcarURL(it->logo, largura * 0.65f);
       homeMarcarURL(it->backdrop, largura);
     }

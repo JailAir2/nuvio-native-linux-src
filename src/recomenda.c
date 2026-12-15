@@ -33,7 +33,6 @@
 #include "salvos.h"
 #include "logotitulo.h"
 #include "artemetahub.h"
-#include "postercomum.h"
 #include "perfis.h"
 #include "recresp.h"
 #define NV_ESCALA_TELA_ATIVA   // mede pela tela do fator ativo (escala.h)
@@ -4403,10 +4402,7 @@ static void recomenda_desenharCorpo_(Uint32 agora) {
     // Poster pedido pela largura com que desenha (RC_POSTER_W=220, cap 288):
     // o 640 unico decodificava 2,4 MB por poster de cartao. Ver
     // tests/artemenor.c.
-    // O cartaz de quem me recomendou passa pelo caminho unico (v2.32): o
-    // RecItem guarda o id do titulo, entao o addon de arte pode responder.
-    const char *po = postercomum_campos(NULL, cartaoItem.imdb, 0, cartaoItem.tipo,
-                                        cartaoItem.poster, NULL, NULL);
+    const char *po = cartaoItem.poster;
     GLuint tex = po[0] ? tex_obter_larg(po, RC_POSTER_W) : 0;
     if (tex) {
       gfx_tex_aspect_atual = tex_aspecto(po);

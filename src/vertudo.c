@@ -3,7 +3,6 @@
 #include "vertudo.h"
 #include "marcastream.h"
 #include "posterprov.h"
-#include "postercomum.h"
 #include "idioma.h"
 #include "badges.h"
 #include "descoberta.h"
@@ -783,8 +782,7 @@ static GfxRect celulaRect(int i, const CatItem *it, const char **arte) {
                                    it->backdrop[0] ? it->backdrop : it->poster, 1);
     return vtTimelineArte(vtTimelineCard(cy));
   }
-  // v2.31: caminho unico do cartaz (postercomum.h), com fundo de reserva.
-  *arte = postercomum_item(it);
+  *arte = it->poster[0] ? it->poster : it->backdrop;
   if (lay == VT_LAY_FLUXO) return fluxoRect(i, x0, NULL);
   return (GfxRect){ cx, cy, celW[i], celH[i] };
 }
@@ -2489,7 +2487,7 @@ static void painel(float a) {
   if (cartaz) {
     // Mantém a geometria 2:3 mesmo sem arte para não deslocar os metadados.
     GfxRect r = { VT_PAN_X, y, VT_PAN_ART_W, VT_PAN_ART_H };
-    const char *arte = postercomum_item(&it);
+    const char *arte = it.poster[0] ? it.poster : it.backdrop;
     float raio = ajustes_raio_poster_px() / VT_PAN_ART_H;   // o raio de cartaz do app
     GLuint t = arte[0] ? tex_obter_larg(arte, VT_PAN_ART_W) : 0;
     gfx_cor(r, raio, 1, 1, 1, 0.05f * a);
@@ -3212,7 +3210,7 @@ static GfxRect cartaoArte(int i, GfxRect r0, const char *arte, float ac, Uint32 
   return r;
 }
 static const char *artePoster(const CatItem *it) {
-  return postercomum_item(it);
+  return it->poster[0] ? it->poster : it->backdrop;
 }
 
 static void fluxoCartaz(int i, float x0, float a, Uint32 agora) {

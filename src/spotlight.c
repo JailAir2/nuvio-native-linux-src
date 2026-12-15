@@ -53,7 +53,6 @@
 #include "ajustes_ux.h"
 #include "idioma.h"
 #include "posterprov.h"
-#include "postercomum.h"
 #include "rede.h"
 #include "ponteiro.h"
 #include "rolagemtoque.h"
@@ -403,8 +402,7 @@ static const char *arteDe(const CatItem *ci, int paisagem) {
   const char *a;
   if (paisagem && ci->backdrop[0]) return ci->backdrop;
   // A busca preserva a arte do resultado; provedor por ID so sem nenhuma.
-  // v2.31: a ordem completa (addon de arte, cartaz, fundo, arte de canal).
-  a = postercomum_item(ci);
+  a = ci->poster[0] ? ci->poster : ci->backdrop;
   return a && a[0] ? a : "";
 }
 

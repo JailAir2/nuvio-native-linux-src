@@ -39,6 +39,11 @@ EXCLUI_PADRAO=(
   "libpulsecommon-*" "libspa-*" "libasound_module_*" "libpipewire-module-*"
 )
 
+# Teste de texto: falha o build se a tabela de idiomas estiver fora de ordem ou
+# se uma frase de tela passada por i18n("...") nao tiver linha em ingles.
+echo "teste de texto:"
+python3 tools/check_texto.py
+
 if [ "$BUILD" = 1 ]; then
   cmake -S . -B build/linux -DCMAKE_BUILD_TYPE=Release
   cmake --build build/linux -j"$(nproc)"
@@ -275,3 +280,28 @@ rm -f "$SAIDA"
 ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 "$TOOL" --no-appstream "$APPDIR" "$SAIDA"
 chmod +x "$SAIDA"
 echo "AppImage: $SAIDA ($(du -h "$SAIDA" | cut -f1))"
+
+# --- conferencia do que ficou DENTRO do AppImage ------------------------------
+# O pacote so presta se as bibliotecas de video, os SDL e o motor P2P estao
+# la dentro. Falta de qualquer um deles = build falhou, antes de publicar.
+echo "conferencia do pacote (dentro do AppImage):"
+EXTRAI="$(mktemp -d)"
+(cd "$EXTRAI" && "$SAIDA" --appimage-extract >/dev/null)
+FALTA=0
+for p in usr/lib/libmpv.so.2 usr/lib/libSDL2-2.0.so.0 \
+         usr/lib/libSDL2_image-2.0.so.0 usr/lib/libSDL2_ttf-2.0.so.0 \
+         usr/bin/libnuvio_engine.so; do
+  f="$EXTRAI/squashfs-root/$p"
+  if [ ! -e "$f" ]; then
+    echo "  FALTANDO: $p" >&2
+    FALTA=$((FALTA + 1))
+  else
+    echo "  $p $(stat -Lc%s "$f") bytes"
+  fi
+done
+rm -rf "$EXTRAI"
+if [ "$FALTA" -gt 0 ]; then
+  echo "erro: $FALTA arquivo(s) obrigatorio(s) faltando no AppImage" >&2
+  exit 1
+fi
+echo "  ok: os 5 arquivos obrigatorios estao no AppImage"

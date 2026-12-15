@@ -533,10 +533,9 @@ void dados_sincronizar(void) {
 #endif
 }
 
-// v2.26: NOMES DE ARQUIVO EM INGLES. A pasta ~/.nuvio tinha nomes em
-// portugues. Cada par e {nome velho, nome novo}: a leitura aceita o velho
-// (quem ja tinha o app nao perde nada) e a gravacao usa o novo. Na primeira
-// chamada os arquivos existentes sao renomeados no disco.
+// NOMES DE ARQUIVO. A pasta ~/.nuvio usa os nomes em portugues, como antes da
+// v2.26. Esta tabela leva o nome novo (o que o codigo chama hoje) de volta ao
+// nome antigo, num lugar so. Nada e renomeado no disco.
 typedef struct { const char *velho, *novo; } NomeLegado;
 static const NomeLegado NOMES_LEGADOS[] = {
   { "ajustes.txt", "settings.txt" },
@@ -575,33 +574,16 @@ static const NomeLegado NOMES_LEGADOS[] = {
   { "diagnostico-otimizacao.checkpoint", "diagnostic-optimization.checkpoint" },
   { "diagnostico-otimizacao-intro.cfg", "diagnostic-optimization-intro.cfg" },
 };
-static const char *nomeNovo(const char *nome) {
+static const char *nomeAntigo(const char *nome) {
   size_t i;
   for (i = 0; i < sizeof NOMES_LEGADOS / sizeof *NOMES_LEGADOS; i++)
-    if (!strcmp(nome, NOMES_LEGADOS[i].velho)) return NOMES_LEGADOS[i].novo;
+    if (!strcmp(nome, NOMES_LEGADOS[i].novo)) return NOMES_LEGADOS[i].velho;
   return nome;
-}
-static void migrarNomes(void) {
-  static int feito;
-  size_t i;
-  if (feito || !dir[0]) return;
-  feito = 1;
-  for (i = 0; i < sizeof NOMES_LEGADOS / sizeof *NOMES_LEGADOS; i++) {
-    char antigo[600], novo[600];
-    snprintf(antigo, sizeof antigo, "%s/%s", dir, NOMES_LEGADOS[i].velho);
-    snprintf(novo, sizeof novo, "%s/%s", dir, NOMES_LEGADOS[i].novo);
-    if (access(novo, F_OK) == 0) continue;
-    if (access(antigo, F_OK) != 0) continue;
-    if (rename(antigo, novo) == 0)
-      printf("[dados] renamed %s -> %s\n", NOMES_LEGADOS[i].velho, NOMES_LEGADOS[i].novo);
-  }
-  fflush(stdout);
 }
 
 char *dados_caminho(char *dst, unsigned tam, const char *nome) {
   if (!dir[0] || !nome || !*nome) return NULL;
-  migrarNomes();
-  nome = nomeNovo(nome);
+  nome = nomeAntigo(nome);
   const char *base = dir;
 #ifdef NV_ANDROID
   if (nv_android_cache_name(nome)) base = nv_android_cache_dir();

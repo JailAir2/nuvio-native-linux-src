@@ -4,7 +4,6 @@
 #include "notasfontes.h"
 #include "extras.h"
 #include "posterprov.h"
-#include "postercomum.h"
 #include "streams.h"
 #include "marco.h"
 #include "vistoep.h"
@@ -2357,7 +2356,7 @@ const char *extras_colecao_capa(void) { return colCapa; }
 const char *extras_colecao_fundo(void) { return colFundo; }
 const char *extras_colecao_sinopse(void) { return colSinopse; }
 const char *extras_colecao_poster(int i) {
-  return (i >= 0 && i < nCol) ? postercomum_campos(NULL, NULL, col[i].tmdb, "movie", col[i].poster, NULL, NULL) : "";
+  return (i >= 0 && i < nCol) ? col[i].poster : "";
 }
 const char *extras_colecao_sinopse_parte(int i) {
   return (i >= 0 && i < nCol) ? col[i].sinopse : "";

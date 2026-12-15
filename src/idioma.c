@@ -8,9 +8,9 @@
 // ---------------------------------------------------------------- tabela
 //
 // ORDENADA POR CHAVE, e a ordem e conferida em tempo de execucao no primeiro
-// uso (ver conferirOrdem). Uma tabela desordenada faria a busca binaria falhar
-// em SILENCIO: alguns textos traduziriam, outros nao, e o padrao pareceria
-// aleatorio. Nao ha teste que pegue isso melhor que a propria busca.
+// uso (ver conferirOrdem) e em tempo de build (tools/check_texto.py). Se a
+// tabela estiver fora de ordem, i18n usa busca linear e CONTINUA traduzindo:
+// a traducao nunca para por causa da ordem.
 typedef struct { const char *pt, *en; } Par;
 
 static const Par TAB[] = {
@@ -316,8 +316,9 @@ static void conferirOrdem(void) {
   ordemOk = 1;
   for (i = 1; i < TAB_N; i++) {
     if (strcmp(TAB[i - 1].pt, TAB[i].pt) >= 0) {
-      // Falar alto uma vez. Uma tabela fora de ordem nao quebra o app, ela
-      // traduz PELA METADE — o pior defeito possivel, porque parece escolha.
+      // Falar alto uma vez. A busca binaria nao vale aqui: i18n cai na busca
+      // linear e a traducao continua inteira (nunca volta ao portugues por
+      // causa da ordem).
       printf("[idioma] Table Outside of Order in %d: \"%s\" before of \"%s\"\n",
              i, TAB[i - 1].pt, TAB[i].pt);
       fflush(stdout);
@@ -350,16 +351,26 @@ const char *i18n(const char *s) {
   lg = ajustes_idioma();
   if (lg == IDIOMA_PT) return s;
   if (ordemOk < 0) conferirOrdem();
-  if (!ordemOk) return s;
   for (p = (const unsigned char *)s; *p; p++, n++) { h ^= *p; h *= 1099511628211ull; }
   slot = (unsigned)(h % I18N_CACHE);
   if (cache[slot].h == h && cache[slot].n == n && (cache[slot].idx < 0 || !strcmp(s, TAB[cache[slot].idx].pt)))
     return cache[slot].idx < 0 ? s : traduzida(cache[slot].idx, lg);
-  while (lo <= hi) {
-    int m = (lo + hi) / 2;
-    int c = strcmp(s, TAB[m].pt);
-    if (c == 0) { cache[slot].h = h; cache[slot].n = n; cache[slot].idx = m; return traduzida(m, lg); }
-    if (c < 0) hi = m - 1; else lo = m + 1;
+  if (ordemOk) {
+    while (lo <= hi) {
+      int m = (lo + hi) / 2;
+      int c = strcmp(s, TAB[m].pt);
+      if (c == 0) { cache[slot].h = h; cache[slot].n = n; cache[slot].idx = m; return traduzida(m, lg); }
+      if (c < 0) hi = m - 1; else lo = m + 1;
+    }
+  } else {
+    // Tabela fora de ordem: busca linear. A traducao continua; nunca se volta
+    // ao portugues por causa da ordem.
+    int j;
+    for (j = 0; j < TAB_N; j++)
+      if (!strcmp(s, TAB[j].pt)) {
+        cache[slot].h = h; cache[slot].n = n; cache[slot].idx = j;
+        return traduzida(j, lg);
+      }
   }
   cache[slot].h = h; cache[slot].n = n; cache[slot].idx = -1;
   // NAO ADIANTA RECLAMAR AQUI, e eu tentei: text.c chama i18n em cada linha

@@ -27,7 +27,6 @@
 #include "detail_acoes.h"
 #include "focoprof.h"
 #include "posterprov.h"
-#include "postercomum.h"
 #include "episodios.h"
 #ifdef _WIN32
 #include <windows.h>
@@ -6484,9 +6483,7 @@ static void desenhaRelacionados(float x, float y, float a, int primeiro, int lim
     int aceso = naLista && i == foc;
     // POSTER PERSONALIZADO (posterprov.h): o relacionado so tem o id (tt ou
     // tmdb:N); o tipo e o do titulo aberto (o Trakt e o TMDB devolvem o mesmo).
-    const char *po = postercomum_campos(NULL, extras_relacionado_imdb(i), 0,
-                                     ehSerie() ? "series" : "movie",
-                                     extras_relacionado_poster(i), NULL, NULL);
+    const char *po = extras_relacionado_poster(i);
     const char *ano = extras_relacionado_ano(i);
     GLuint t = po[0] ? tex_obter_larg(po, REL_CARD_W) : 0;
     float raio = raioCartaz(REL_CARD_W, REL_CARD_H);

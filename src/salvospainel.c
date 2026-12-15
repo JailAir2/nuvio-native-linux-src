@@ -45,7 +45,6 @@
 #include "botoes.h"
 #include "socialvis.h"
 #include "svdesenho.h"
-#include "postercomum.h"
 #include "recresp.h"
 #include "reacao.h"
 #define NV_ESCALA_TELA   // o arquivo inteiro mede pela tela virtual (escala.h)
@@ -217,10 +216,6 @@ typedef struct {
   // `cat` a categoria da pessoa (0 = nenhuma), `orig` a posicao na ordem de
   // sempre — o desempate de toda ordenacao, para a lista nunca dancar.
   char  fundo[512];
-  // O ID PARA O CARTAZ (v2.32): o caminho unico (postercomum.h) precisa do id
-  // e do tipo. Vem da linha local (salvos_arte_campos) ou do catalogo.
-  char  idArte[96];
-  long  tmdb;
   int   ano, tipoG, cat, orig;
   // ONDE A CELULA MORA, relativo ao topo do conteudo e a esquerda da coluna.
   // Calculado na reconstrucao (montarLayout), nunca por quadro: o desenho, a
@@ -693,8 +688,6 @@ static void vistosAgora(void) {
       memset(l, 0, sizeof *l);
       snprintf(l->id, sizeof l->id, "%s", c->imdb);
       snprintf(l->titulo, sizeof l->titulo, "%s", c->titulo);
-      snprintf(l->idArte, sizeof l->idArte, "%s", c->imdb);
-      l->tmdb = (long)c->tmdb;
       preencherDoCat(l, c);
       l->tipoG = tipoGrupo(c->tipo, l->id, l->serie);
       l->ano = anoDe(l->meta);
@@ -739,15 +732,12 @@ static void reconstruir(void) {
       l->nota   = s->nota;
       l->quandoS = s->quandoS;
       l->serie  = ehSerie(s->tipo, 0);
-      salvos_arte_campos(s, l->idArte, sizeof l->idArte, &l->tmdb);
     } else {
       snprintf(l->id, sizeof l->id, "%s", c->imdb);
       snprintf(l->titulo, sizeof l->titulo, "%s", c->titulo);
       snprintf(l->poster, sizeof l->poster, "%s", c->poster);
       snprintf(l->meta, sizeof l->meta, "%s", c->meta);
       l->nota   = c->nota;
-      snprintf(l->idArte, sizeof l->idArte, "%s", c->imdb);
-      l->tmdb   = (long)c->tmdb;
     }
     // O PROGRESSO SO EXISTE NO CATALOGO. A lista local guarda o que e dela
     // (titulo, poster, quando entrou); posicao de retomada e de progresso.c e
@@ -3010,11 +3000,9 @@ static void capaDeitadaIlha(float dx, float y, float h, const char *imdb, const 
   if (it && it->backdrop[0]) snprintf(arte, sizeof arte, "%s", it->backdrop);
   else if (imdb && !strncmp(imdb, "tt", 2))
     snprintf(arte, sizeof arte, "https://images.metahub.space/background/medium/%s/img", imdb);
-  // A recomendacao continua DEITADA; so o cartaz de reserva passa pelo
-  // caminho unico, com o id do titulo (v2.32).
   if (arte[0] && !tex_falhou(arte)) capaArte(c, arte, SPI_CAP_RAIO, a);
-  else capaArte(c, postercomum_campos(NULL, imdb, 0, tipo, poster, NULL, NULL),
-                SPI_CAP_RAIO, a);
+  else if (poster && poster[0]) capaArte(c, poster, SPI_CAP_RAIO, a);
+  (void)tipo;
 }
 static void capaIlha(float dx, float y, float h, const char *url, float a) {
   GfxRect c = { SP_X + dx + SP_LINHA_X + SP_LINHA_W - SP_LINHA_PADX - SPI_CAP_W,
@@ -3038,15 +3026,6 @@ static void juntar(char *dst, size_t tam, const char *parte) {
 // linhas sao desenhadas em coordenada absoluta, e sem somar o mesmo `dx` do
 // painel elas ficariam paradas no lugar final enquanto a moldura ainda desliza
 // — o conteudo apareceria antes da caixa que o contem.
-// O CARTAZ DA LINHA PELO CAMINHO UNICO (v2.32). Todo cartaz RETRATO do painel
-// pede aqui: addon de arte, depois o cartaz guardado e, por fim, o fundo. A
-// arte DEITADA nao passa por aqui — continua a do catalogo, como sempre.
-static const char *arteLinha(const SPLinha *l) {
-  return postercomum_campos(NULL, l->idArte, l->tmdb,
-                            l->serie ? "series" : "movie",
-                            l->poster, l->fundo, NULL);
-}
-
 static const char *tipoRotulo(const SPLinha *l) {
   switch (l->tipoG) {
     case SPT_CANAL:   return "Canal";
@@ -3108,7 +3087,7 @@ static void desenhaBlocoAberto(int i, float dx, float y, float a) {
   GfxRect row = { lx, y, SP_LINHA_W, hc * e }, faixa = { lx + 18.0f, y + 18.0f, SP_LINHA_W - 36.0f, SP_FAIXA_H };
   superficieItem(row, SP_LINHA_RAIO / row.h, 1.0f, a * (e < 0.3f ? e / 0.3f : 1.0f));
   if (ca > 0.0f) {
-    capaArte(faixa, l->fundo[0] ? l->fundo : arteLinha(l), 22.0f, a * ca);
+    capaArte(faixa, l->fundo[0] ? l->fundo : l->poster, 22.0f, a * ca);
     gfx_veu_base(faixa, 22.0f / faixa.h, 0.62f, 0.7f * a * ca);
 #ifdef NV_TOUCH_UI
     if (telefoneui_ativo()) ctx_inline_recorte((GfxRect){SP_X + dx, listaTopo(), SP_W, SP_LISTA_BASE - listaTopo()});
@@ -3138,7 +3117,7 @@ static void desenhaLinhaAberta(int i, float dx, float y, float a) {
     txt_desenhar_alpha(t, SP_X + dx + SP_TEXTO_X, y + SP_LINHA_PADY + 8.0f, a * (1.0f - e * 2.0f));
     (void)meta;
   }
-  capaArte(r, l->fundo[0] && e > 0.4f ? l->fundo : arteLinha(l), 10.0f + 12.0f * e, a);
+  capaArte(r, l->fundo[0] && e > 0.4f ? l->fundo : l->poster, 10.0f + 12.0f * e, a);
   if (e > 0.3f) gfx_veu_base(r, (10.0f + 12.0f * e) / r.h, 0.62f, 0.7f * a * e);
 #ifdef NV_TOUCH_UI
   if (telefoneui_ativo()) ctx_inline_recorte((GfxRect){SP_X + dx, listaTopo(), SP_W, SP_LISTA_BASE - listaTopo()});
@@ -3158,7 +3137,7 @@ static void desenhaCelulaGrade(int i, float dx, float y, float a) {
     GfxRect r = { x - 10.0f, y - 10.0f, l->lw + 20.0f, l->lh + 14.0f };
     superficieItem(r, SP_LINHA_RAIO / r.h, f, a);
   }
-  arteCelula(poster, arteLinha(l), 0.06f, a);
+  arteCelula(poster, l->poster, 0.06f, a);
   barraSobreArte(poster, l->progresso, a);
   // O titulo na tinta da ilha: 19 a 88 %, branco cheio no foco.
   { TxtLinha r = txtIlha(TXT_ILHA_SUB, l->titulo, l->lw);
@@ -3183,7 +3162,7 @@ static void desenhaCelulaPaisagem(int i, float dx, float y, float a) {
     GfxRect r = { x - 10.0f, y - 10.0f, l->lw + 20.0f, l->lh + 14.0f };
     superficieItem(r, SP_LINHA_RAIO / r.h, f, a);
   }
-  arteCelula(img, l->fundo[0] ? l->fundo : arteLinha(l), 0.07f, a);
+  arteCelula(img, l->fundo[0] ? l->fundo : l->poster, 0.07f, a);
   barraSobreArte(img, l->progresso, a);
   if (l->progresso > 0 && l->txtRestante[0]) snprintf(apoio, sizeof apoio, "%s", l->txtRestante);
   else if (l->ano > 0) snprintf(apoio, sizeof apoio, "%s · %d", i18n(tipoRotulo(l)), l->ano);
@@ -3223,7 +3202,7 @@ static void desenhaLinha(int i, float dx, float y, float a) {
   // tex_obter em qualquer arte de lista".
   // Esqueleto VISIVEL (#2C2C2C) enquanto nao chega, o mesmo da home: um
   // retangulo da cor do fundo le como card quebrado, nao como carregando.
-  capaArte(poster, arteLinha(l), 10.0f, a);
+  capaArte(poster, l->poster, 10.0f, a);
 
   meta[0] = 0;
   juntar(meta, sizeof meta, i18n(tipoRotulo(l)));
@@ -4591,7 +4570,7 @@ static void desenhaAmigoLinha(int i, int idx, float dx, float y, float a, Uint32
     // O car­taz do TITULO que ele esta vendo, nao o rosto dele: o rosto fica
     // acima, em rostoIlha. Foto de pessoa nunca entra aqui.
     capaIlha(dx, y, alt,
-             postercomum_campos(NULL, ev->imdb, 0, ev->tipo, ev->poster, ev->arte, NULL),
+             ev->poster[0] ? ev->poster : ev->arte,
              a);
   }
   // O QUE ELE ESTA FAZENDO (tela A, 02/10/2026), do modelo do social: "Agora ·
