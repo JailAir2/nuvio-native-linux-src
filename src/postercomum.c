@@ -180,7 +180,10 @@ const char *postercomum_campos(const char *origem, const char *imdb, long tmdb,
     pcChave(chave, sizeof chave, imdb, tmdb, tipo, poster);
     pcGuarda(chave, prov);
     pthread_mutex_unlock(&pcTrava);
-    return prov;
+    // Copia para o buffer do fio: o ponteiro do provedor vive num slot
+    // compartilhado e pode ser trocado pelo proximo cartao antes do uso.
+    snprintf(ret, sizeof ret, "%s", prov);
+    return ret;
   }
   // Sem provedor agora: o cartao que ja funcionou antes usa o que ficou no disco.
   pthread_mutex_lock(&pcTrava);

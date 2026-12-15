@@ -1131,7 +1131,8 @@ int main(int argc, char **argv) {
       if (freopen(log, "w", stdout)) { fflush(stderr); dup2(fileno(stdout), fileno(stderr)); }
     }
   }
-#ifdef _WIN32
+#if defined(_WIN32) || defined(NV_LINUX_DESKTOP)
+  // Sem buffer: uma queda deixa no log a ultima linha que o app escreveu.
   setvbuf(stdout, NULL, _IONBF, 0);
   setvbuf(stderr, NULL, _IONBF, 0);
 #else

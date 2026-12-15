@@ -41,7 +41,7 @@ if(NV_QJS_INDEX GREATER -1)
   list(INSERT NV_SOURCES 0 "${CMAKE_CURRENT_SOURCE_DIR}/src/qjs.c")
 endif()
 
-set(NV_VERSION "3.1.0")
+set(NV_VERSION "3.1.1")
 # Public values only. A personal Debrid/TorBox key never goes in here.
 set(NV_SUPABASE_URL "https://api.nuvio.tv" CACHE STRING "")
 set(NV_SUPABASE_ANON_KEY "sb_publishable_1Clq8rlTVACkdcZuqr6_AD__xUUC_EN" CACHE STRING "")
@@ -73,7 +73,8 @@ target_compile_definitions(nuvio-native-legacy PRIVATE
   _FILE_OFFSET_BITS=64)
 
 target_compile_options(nuvio-native-legacy PRIVATE
-  -O2 -g -std=gnu11 -Wno-deprecated-declarations -Wno-unused-function)
+  -O2 -g -std=gnu11 -Wno-deprecated-declarations -Wno-unused-function
+  -Werror=implicit-function-declaration)
 
 target_link_libraries(nuvio-native-legacy PRIVATE
   PkgConfig::SDL2 PkgConfig::SDL2IMG PkgConfig::SDL2TTF

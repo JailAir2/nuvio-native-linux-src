@@ -9,6 +9,7 @@
 #include "cwretido.h"
 #include "focoprof.h"
 #include "posterprov.h"
+#include "postercomum.h"
 #include "corviva.h"
 // NV_LEVE (tools/tizen.sh --leve): build de diagnostico sem a animacao do
 // cartaz em foco, um dos suspeitos do travamento de #72.
@@ -2466,6 +2467,8 @@ static void homeMarcarURL(const char *url, float largura) {
 
 static void homeAtualizarReferenciasArte(void) {
   int r, i;
+  printf("[home] art references: %d rows\n", nFileiras);
+  fflush(stdout);
   cachearte_limpar_referencias_grupo(NV_CACHE_ARTE_GRUPO_HOME);
   for (r = 0; r < nFileiras; r++) {
     int limite = fileiras[r].n < 8 ? fileiras[r].n : 8;

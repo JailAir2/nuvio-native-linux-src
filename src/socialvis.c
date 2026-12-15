@@ -4,6 +4,7 @@
 #include "socialvis.h"
 #include "catalogo.h"
 #include "artemetahub.h"
+#include "postercomum.h"
 #include "recomenda.h"
 #include "perfis.h"
 #include "dados.h"

@@ -8,6 +8,7 @@
 #include <math.h>
 #else
 #include "gfx.h"
+#include "layout.h"
 #include "ponteiro.h"
 #include <math.h>
 #endif
