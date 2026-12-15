@@ -196,7 +196,7 @@ static void doCatalogo(void) {
       snprintf(e->imdb, sizeof e->imdb, "%s", it->imdb);
       snprintf(e->tipo, sizeof e->tipo, "%s", it->tipo);
       snprintf(e->titulo, sizeof e->titulo, "%s", it->titulo);
-      snprintf(e->poster, sizeof e->poster, "%s", it->poster);
+      snprintf(e->poster, sizeof e->poster, "%s", postercomum_item(it));
       snprintf(e->arte, sizeof e->arte, "%s", it->backdrop);
       e->temporada = it->temporada;
       e->episodio = it->episodio;
@@ -233,7 +233,7 @@ static void doServidorPorAmigo(const RecContato *c) {
     if (k >= 0) {
       const CatItem *it = cat_item(k);
       if (it) {
-        snprintf(e->poster, sizeof e->poster, "%s", it->poster);
+        snprintf(e->poster, sizeof e->poster, "%s", postercomum_item(it));
         snprintf(e->arte, sizeof e->arte, "%s", it->backdrop);
       }
     }
@@ -326,7 +326,7 @@ static void svDeRecEvento(const RecEvento *r, SvEvento *e) {
     const CatItem *it = cat_item(k);
     if (it) {
       snprintf(e->arte, sizeof e->arte, "%s", it->backdrop);
-      if (!e->poster[0]) snprintf(e->poster, sizeof e->poster, "%s", it->poster);
+      if (!e->poster[0]) snprintf(e->poster, sizeof e->poster, "%s", postercomum_item(it));
     }
   }
 }
@@ -634,7 +634,7 @@ static void completarArteFeed(void) {
       it = d;
     }
     if (it) {
-      if (!e->poster[0]) snprintf(e->poster, sizeof e->poster, "%s", it->poster);
+      if (!e->poster[0]) snprintf(e->poster, sizeof e->poster, "%s", postercomum_item(it));
       if (!e->arte[0]) snprintf(e->arte, sizeof e->arte, "%s", it->backdrop);
     }
   }

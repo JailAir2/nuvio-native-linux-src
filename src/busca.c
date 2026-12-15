@@ -29,6 +29,7 @@
 #include "menu.h"
 #include "busca.h"
 #include "posterprov.h"
+#include "postercomum.h"
 #include "idioma.h"
 #include "gfx.h"
 #include "text.h"
@@ -1087,7 +1088,7 @@ static int menuNoResultado(void) {
   if (!ci) return 0;
   // "Melhor resultado" mostra o backdrop deitado; o cartaz em pe usa o poster.
   arte = itemFoco.rect.w > itemFoco.rect.h ? itemFoco.arte
-       : (ci->poster[0] ? ci->poster : ci->backdrop);
+       : postercomum_item(ci);
   if (!arte || !arte[0]) arte = itemFoco.arte;
   registrarConsulta();
   return ctxlista_abrir(itemFoco.indice, itemFoco.rect, arte);
@@ -2028,7 +2029,7 @@ static void desenhaResultados(Uint32 agora) {
           if (f > 0.01f)
             gfx_rect((GfxRect){ p.x - 16, p.y - 4, p.w + 32, p.h + 40 }, 0, GFX_SOMBRA, 1.0f, 0, 0, 0.5f,
                      0, 0, 0, 0.50f * f);
-          { const char *arte = (ci->poster[0] ? ci->poster : ci->backdrop);
+          { const char *arte = postercomum_item(ci);
             if (!arte[0]) arte = ci->backdrop[0] ? ci->backdrop : NULL;
             GLuint tex = arte ? tex_obter_larg(arte, p.w) : 0;
             float aArte = revela_arte(&revRes[r][c], tex != 0, agora);

@@ -1355,8 +1355,9 @@ static const char *arte_por_formato(const CatItem *item, int deitado) {
   }
   // POSTER PERSONALIZADO (posterprov.h): so o cartaz retrato de card. Desligado
   // (padrao) ou sem id que o provedor entenda, devolve item->poster como veio.
-  { const char *p = posterprov_card_formato(item->origem, item->imdb, item->tmdb, item->tipo,
-                                            item->poster, 0);
+  // v2.30: o caminho unico (postercomum.h): addon de arte, cartaz do item,
+  // fundo, arte de canal/pasta. So sem as quatro o card fica com o titulo.
+  { const char *p = postercomum_item(item);
     if (p && p[0]) return p; }
   return item->backdrop[0] ? item->backdrop : NULL;
 }
@@ -2473,7 +2474,7 @@ static void homeAtualizarReferenciasArte(void) {
       int idx = fileiraItemIndice(&fileiras[r], i);
       const CatItem *it = cat_item(idx);
       if (!it) continue;
-      homeMarcarURL(it->poster, largura);
+      homeMarcarURL(postercomum_item(it), largura);
       homeMarcarURL(it->logo, largura * 0.65f);
       homeMarcarURL(it->backdrop, largura);
     }
@@ -2945,8 +2946,43 @@ static int heroiCuradoriaIndice(void) {
   return idx;
 }
 
+// v3.1: NEW CATALOGS AND ROWS. A chosen row with no published catalog window
+// (a new add-on catalog, or a row just added) needs one discovery cycle to
+// bring its items. Home asks for it by itself and remounts as soon as the
+// catalog changes, with no restart.
+static Uint32 homeCicloPedidoEm;
+static int homeCicloPedido, homeViuCatalogo;
+static void homePedirFileirasNovas(void) {
+  static Uint32 ultimo;
+  Uint32 agora = SDL_GetTicks();
+  int n, i, j, falta = 0;
+  if (cat_n_fileiras() > 0) homeViuCatalogo = 1;
+  if (!homeViuCatalogo) return;   // first load still running
+  if (agora - ultimo < 1000u) return;
+  ultimo = agora;
+  n = fil_n();
+  if (n < 1) return;
+  for (i = 0; i < n && !falta; i++) {
+    const char *ch = fil_chave(i);
+    int achou = 0;
+    if (!ch || !ch[0] || fil_oculta(ch) || fil_escolhida(ch) < 0) continue;
+    for (j = 0; j < cat_n_fileiras(); j++) {
+      const CatFileira *cf = cat_fileira(j);
+      if (cf && !strcmp(cf->chave, ch)) { achou = 1; break; }
+    }
+    if (!achou) falta = 1;
+  }
+  if (!falta) { homeCicloPedido = 0; return; }
+  if (homeCicloPedido && agora - homeCicloPedidoEm < 4000u) return;
+  homeCicloPedido = 1; homeCicloPedidoEm = agora;
+  printf("[home] new row or catalog without data: discovery cycle\n");
+  fflush(stdout);
+  desc_repetir_silencioso();
+}
+
 static void sincronizarFileiras(void) {
   desc_ocultar_vistos_atualizar();
+  homePedirFileirasNovas();
   int nCat = cat_n_fileiras(), r, destino = 0;
   int assin = assinaturaPrefs();
   // #392: reservas expiram em 30 s, mesmo sem nova resposta da rede.
@@ -3010,6 +3046,8 @@ static void sincronizarFileiras(void) {
   ultRetRev = cw_retido_rev();
   ultCurRev = curRev;
   unsigned revisao = 2166136261u;
+  revisao = (revisao ^ catRev) * 16777619u;   // v3.1: any catalog publication remounts
+  revisao = (revisao ^ (unsigned)nCat) * 16777619u;
   revisao = (revisao ^ itensRev) * 16777619u;
   revisao = (revisao ^ (unsigned)reservaEstado) * 16777619u;
   // A escolha LOCAL de fileiras entra na mesma assinatura do catalogo: ordem,

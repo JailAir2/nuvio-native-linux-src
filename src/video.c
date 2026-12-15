@@ -448,17 +448,18 @@ int video_iniciar(void) {
     if (sysinfo(&si) == 0) availMb = (unsigned long long)si.freeram * si.mem_unit / 1048576ULL;
     if (availMb < 512) availMb = 512;   // cache do mpv nao zera por leitura instavel
 #endif
+    // v3.1: the read-ahead cache is never below 128 MiB for any source.
     if (availMb < 1024) {
-      mpv_set_option_string(g_mpv, "demuxer-max-bytes", "24MiB");
-      mpv_set_option_string(g_mpv, "demuxer-max-back-bytes", "8MiB");
+      mpv_set_option_string(g_mpv, "demuxer-max-bytes", "128MiB");
+      mpv_set_option_string(g_mpv, "demuxer-max-back-bytes", "16MiB");
       mpv_set_option_string(g_mpv, "vd-lavc-threads", "2");
     } else if (availMb < 2560) {
-      mpv_set_option_string(g_mpv, "demuxer-max-bytes", "48MiB");
-      mpv_set_option_string(g_mpv, "demuxer-max-back-bytes", "16MiB");
+      mpv_set_option_string(g_mpv, "demuxer-max-bytes", "128MiB");
+      mpv_set_option_string(g_mpv, "demuxer-max-back-bytes", "24MiB");
       mpv_set_option_string(g_mpv, "vd-lavc-threads", "4");
     } else if (availMb < 5120) {
-      mpv_set_option_string(g_mpv, "demuxer-max-bytes", "96MiB");
-      mpv_set_option_string(g_mpv, "demuxer-max-back-bytes", "32MiB");
+      mpv_set_option_string(g_mpv, "demuxer-max-bytes", "256MiB");
+      mpv_set_option_string(g_mpv, "demuxer-max-back-bytes", "48MiB");
       mpv_set_option_string(g_mpv, "vd-lavc-threads", "6");
     } else {
       // v2.21: o cache a frente sobe de 150 para 600 MiB. E o mesmo limite que
@@ -468,7 +469,7 @@ int video_iniciar(void) {
       mpv_set_option_string(g_mpv, "vd-lavc-threads", "8");
     }
     printf("[video] libmpv auto profile (free RAM=%llu MB) cache-the-frente=%d MiB\n",
-           availMb, availMb < 1024 ? 24 : availMb < 2560 ? 48 : availMb < 5120 ? 96 : 600);
+           availMb, availMb < 2560 ? 128 : availMb < 5120 ? 256 : 600);
     fflush(stdout);
   }
   mpv_set_option_string(g_mpv, "demuxer-donate-buffer", "yes");

@@ -64,6 +64,7 @@
 #include "menu.h"
 #include "biblioteca.h"
 #include "posterprov.h"
+#include "postercomum.h"
 #include "contalib.h"
 #include "salvos.h"
 #include "artemetahub.h"
@@ -1069,7 +1070,7 @@ static void menuNaCelula(int i) {
       int nc = colunas(), r = i / nc, c = i % nc;
       float x = bibX() + c * passoColuna() + (BIB_CARD_W - w) * 0.5f;
       float y = gradeY() + r * passoLinha() - scrollY + (BIB_POSTER_H - h) * 0.5f;
-      const char *arte = (ci->poster[0] ? ci->poster : ci->backdrop);
+      const char *arte = postercomum_item(ci);
       ctx_abrir_cartaz(idx, (GfxRect){ x, y, w, h }, arte);
     } else ctx_abrir(idx);
   }
@@ -1816,7 +1817,7 @@ static void desenhaCartaz(const CatItem *ci, GfxRect base, float f, float a,
   float bw = base.w * esc, bh = base.h * esc;
   GfxRect card = { base.x - (bw - base.w) * 0.5f, base.y - (bh - base.h) * 0.5f, bw, bh };
   float raio = raioPx(14.0f * esc, card.w, card.h);
-  const char *arte = ci ? (ci->poster[0] ? ci->poster : ci->backdrop) : NULL;
+  const char *arte = ci ? postercomum_item(ci) : NULL;
   if (arte && !arte[0]) arte = NULL;
   // O teto de decodificacao sai da largura pedida: a do cartaz EM FOCO (238),
   // para a arte nao amolecer quando ele sobe.
@@ -2075,7 +2076,7 @@ static void desenhaLinhaTitulo(const CatItem *ci, float y, float f, float a) {
   float xProgDir = xNotaIni - BIB_COL_PROG_GAP;
   GfxRect mini = { r.x + BIB_LIN_PAD, y + (BIB_LIN_H - BIB_LIN_MINI_H) * 0.5f,
                    BIB_LIN_MINI_W, BIB_LIN_MINI_H };
-  const char *arte = ci ? (ci->poster[0] ? ci->poster : ci->backdrop) : NULL;
+  const char *arte = ci ? postercomum_item(ci) : NULL;
   if (arte && !arte[0]) arte = NULL;
   GLuint tex = arte ? tex_obter_larg(arte, BIB_LIN_MINI_W) : 0;
   float raioMini = raioPx(8.0f, mini.w, mini.h);

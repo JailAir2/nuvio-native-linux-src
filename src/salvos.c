@@ -100,6 +100,56 @@ void salvos_id_titulo(const char *id, char *out, size_t tam) {
   out[k] = 0;
 }
 
+// --- ID DE ARTE (v2.32) ------------------------------------------------------
+//
+// "<tipo>:<valor>", com tipo imdb/tmdb/tvdb/addon. O valor e o id do TITULO,
+// nao o do episodio. Nunca se inventa id: sem id nao se grava nada, e a linha
+// continua valida.
+static void idArteDe(const char *id, char *out, size_t tam) {
+  if (!out || tam < 1) return;
+  out[0] = 0;
+  if (!id || !id[0]) return;
+  if (!strncmp(id, "tt", 2)) snprintf(out, tam, "imdb:%s", id);
+  else if (!strncmp(id, "tmdb:", 5)) snprintf(out, tam, "tmdb:%s", id + 5);
+  else if (!strncmp(id, "tvdb:", 5)) snprintf(out, tam, "tvdb:%s", id + 5);
+  else snprintf(out, tam, "addon:%s", id);
+}
+
+// "tipo:valor" -> tipo e valor. 1 quando parece um id de arte: tipo so com
+// letras minusculas e valor nao vazio. Qualquer outra coisa nao e id.
+static int dividirIdArte(const char *s, char *tipo, size_t nt, char *valor, size_t nv) {
+  const char *c;
+  size_t i, n;
+  if (!s || !s[0]) return 0;
+  c = strchr(s, ':');
+  if (!c || c == s || !c[1]) return 0;
+  n = (size_t)(c - s);
+  if (n + 1 > nt) return 0;
+  for (i = 0; i < n; i++)
+    if (s[i] < 'a' || s[i] > 'z') return 0;
+  memcpy(tipo, s, n);
+  tipo[n] = 0;
+  snprintf(valor, nv, "%s", c + 1);
+  return 1;
+}
+
+void salvos_arte_campos(const SalvoItem *s, char *id, size_t tam, long *tmdb) {
+  char tipo[16], valor[64];
+  if (id && tam) id[0] = 0;
+  if (tmdb) *tmdb = 0;
+  if (!s) return;
+  if (!dividirIdArte(s->idArte, tipo, sizeof tipo, valor, sizeof valor)) {
+    if (id && tam) snprintf(id, tam, "%s", s->id);
+    return;
+  }
+  if (!strcmp(tipo, "imdb")) { if (id && tam) snprintf(id, tam, "%s", valor); }
+  else if (!strcmp(tipo, "tmdb")) {
+    if (tmdb) *tmdb = atol(valor);
+    if (id && tam) snprintf(id, tam, "tmdb:%s", valor);
+  } else if (!strcmp(tipo, "addon")) { if (id && tam) snprintf(id, tam, "%s", valor); }
+  else if (id && tam) snprintf(id, tam, "%s:%s", tipo, valor);
+}
+
 static int acharLocal(const char *imdb) {
   int i;
   if (!imdb || !imdb[0]) return -1;
@@ -135,11 +185,14 @@ static void gravar(void) {
   size_t k = 0;
   int i;
   if (!buf) return;
+  // v2: o id de arte entra como ULTIMO campo, depois do titulo (que continua
+  // sem separador proprio). Linha sem id de arte sai com o campo vazio.
+  k += (size_t)snprintf(buf + k, cap - k, "# nuvio salvos v2\n");
   for (i = 0; i < nItens && k + 1 < cap; i++)
-    k += (size_t)snprintf(buf + k, cap - k, "%s\t%s\t%lld\t%d\t%s\t%s\t%s\n",
+    k += (size_t)snprintf(buf + k, cap - k, "%s\t%s\t%lld\t%d\t%s\t%s\t%s\t%s\n",
                           itens[i].id, itens[i].tipo, itens[i].quandoS,
                           itens[i].nota, itens[i].meta, itens[i].poster,
-                          itens[i].titulo);
+                          itens[i].titulo, itens[i].idArte);
   { char nome[32];
     nomeArquivo(nome, sizeof nome, perfilSalvos);
     dados_gravar(nome, buf); }
@@ -200,12 +253,19 @@ void salvos_iniciar(void) {
 
 static void lerBuffer(char *b) {
   char *linha, *prox;
+  // A VERSAO VEM DO CABECALHO, e nao da contagem de campos: numa linha v2 o id
+  // de arte e o ULTIMO campo, depois do titulo — e o titulo e o unico campo que
+  // pode conter TAB, entao so da para separa-lo assim, de tras para frente.
+  // Cabecalho v1 (ou nenhum) le exatamente como antes.
+  int v2 = b && b[0] == '#' && strstr(b, "salvos v2") != NULL;
   for (linha = b; linha && *linha && nItens < SALVOS_MAX; linha = prox) {
     char *p, *id, *tipo, *quando, *nota, *meta, *poster, *titulo;
     char *fim = strchr(linha, '\n');
+    char arte[96];
     prox = fim ? fim + 1 : NULL;
     if (fim) *fim = 0;
     if (linha[0] == '#' || !linha[0]) continue;
+    arte[0] = 0;
     p = linha;
     id     = campo(&p);
     tipo   = campo(&p);
@@ -215,8 +275,20 @@ static void lerBuffer(char *b) {
     poster = campo(&p);
     // O TITULO E O ULTIMO CAMPO de proposito: ele e o unico que pode conter
     // qualquer coisa, e sendo o ultimo nao precisa de separador depois dele.
+    // Na v2 o id de arte vem depois dele, e e recortado do fim da linha.
     titulo = p ? p : (char *)"";
-    if (strncmp(id, "tt", 2)) continue;
+    if (v2 && p) {
+      char *ult = strrchr(p, '\t'), tp[16], vl[64];
+      // Recorta quando o campo e um id, ou quando e o campo vazio que o nosso
+      // gravador escreve. Sem isso o titulo guardaria um TAB no fim.
+      if (ult && (dividirIdArte(ult + 1, tp, sizeof tp, vl, sizeof vl) || !ult[1])) {
+        if (ult[1]) snprintf(arte, sizeof arte, "%s", ult + 1);
+        *ult = 0;
+      }
+    }
+    // Linha sem id de titulo e sem id de arte nao serve para nada. O id de arte
+    // e o que deixa entrar um titulo que so tem id de addon ("tmdb:278").
+    if (strncmp(id, "tt", 2) && !arte[0]) continue;
     // ARQUIVO GRAVADO POR VERSAO ANTERIOR pode ter o mesmo titulo duas vezes:
     // salvar pelo card de "Continuar assistindo" guardava "tt123:1:2", e o
     // mesmo titulo salvo pelo detalhe entrava de novo como "tt123". A primeira
@@ -230,6 +302,7 @@ static void lerBuffer(char *b) {
       snprintf(s->meta, sizeof s->meta, "%s", meta);
       snprintf(s->poster, sizeof s->poster, "%s", poster);
       snprintf(s->titulo, sizeof s->titulo, "%s", titulo);
+      snprintf(s->idArte, sizeof s->idArte, "%s", arte);
       s->quandoS = atoll(quando);
       s->nota = atoi(nota); }
   }
@@ -308,6 +381,7 @@ static int definir(const CatItem *ci, int salvo, int gesto) {
       snprintf(s->titulo, sizeof s->titulo, "%s", ci->titulo);
       snprintf(s->poster, sizeof s->poster, "%s", ci->poster);
       snprintf(s->meta, sizeof s->meta, "%s", ci->meta);
+      idArteDe(s->id, s->idArte, sizeof s->idArte);
       s->nota = ci->nota;
       s->quandoS = (long long)time(NULL); }
   } else {

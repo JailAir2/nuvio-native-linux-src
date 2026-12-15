@@ -50,6 +50,7 @@
 #include "aovivo.h"
 #include "fontecache.h"
 #include "ajustes.h"
+#include "postercomum.h"   /* ajustes_acento: cor do anel de foco */
 #include "ponteiro.h"
 #include "rolagemtoque.h"
 #include "telefoneui.h"
@@ -3196,7 +3197,9 @@ static void canalParaItem(const GCanal *c, CatItem *dst) {
   snprintf(dst->tipo,    sizeof dst->tipo,    "%s",
            !strcasecmp(c->tipo, "tv") ? "tv" : "channel");
   snprintf(dst->titulo,  sizeof dst->titulo,  "%s", c->nome);
-  snprintf(dst->poster,  sizeof dst->poster,  "%s", c->logo);
+  postercomum_iniciar();
+  snprintf(dst->poster,  sizeof dst->poster,  "%s",
+           postercomum_campos(NULL, NULL, 0, "channel", NULL, NULL, c->logo));
   snprintf(dst->backdrop,sizeof dst->backdrop,"%s", c->logo);
   snprintf(dst->sinopse, sizeof dst->sinopse, "%s", c->desc);
   snprintf(dst->genero,  sizeof dst->genero,  "%s · %s",

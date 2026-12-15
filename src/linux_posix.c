@@ -345,6 +345,7 @@ int nv_posix_extplayer_open(const char *url, const char *titulo, const char *pkg
 #include <SDL2/SDL.h>
 #include "nvlog.h"
 #include "esmaecer.h"
+#include "teclado.h"
 
 #define NV_MAX_JOY 8
 // v2.1: ZONA MORTA MEDIDA NO DECK. O log do dono mostrava o eixo 1 parado em
@@ -494,10 +495,10 @@ static int teclaDe(int botao, SDL_Keycode *sym, SDL_Scancode *sc) {
     case SDL_CONTROLLER_BUTTON_B:          *sym = SDLK_ESCAPE; *sc = SDL_SCANCODE_ESCAPE; return 1;
     case SDL_CONTROLLER_BUTTON_BACK:       *sym = SDLK_ESCAPE; *sc = SDL_SCANCODE_ESCAPE; return 1;
     case SDL_CONTROLLER_BUTTON_Y:          *sym = SDLK_BACKSPACE; *sc = SDL_SCANCODE_BACKSPACE; return 1;
-    // v2.25: o botao OESTE (Quadrado do DualShock, X do Xbox) apaga um
-    // caractere no teclado da tela. Fora do teclado ele nao faz nada; a tela
-    // cheia continua no F11 do teclado fisico.
-    case SDL_CONTROLLER_BUTTON_X:          *sym = SDLK_BACKSPACE; *sc = SDL_SCANCODE_BACKSPACE; return 1;
+    // v3.1: o botao OESTE (Quadrado do DualShock, X do Xbox) e F11 como
+    // sempre (tela cheia). No teclado da tela, main.c troca o F11 por
+    // Backspace: um aperto, um caractere apagado.
+    case SDL_CONTROLLER_BUTTON_X:          *sym = SDLK_F11; *sc = SDL_SCANCODE_F11; return 1;
     // v2.9: L1/LB e R1/RB andam entre os chips do topo dos menus.
     case SDL_CONTROLLER_BUTTON_LEFTSHOULDER:  *sym = SDLK_LEFTBRACKET;  *sc = SDL_SCANCODE_LEFTBRACKET;  return 1;
     case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: *sym = SDLK_RIGHTBRACKET; *sc = SDL_SCANCODE_RIGHTBRACKET; return 1;
@@ -655,7 +656,7 @@ int nv_posix_gamepad_evento(union SDL_Event *ev) {
       // v2.9: L1/R1 do controle sem mapeamento (DualShock 4 cru).
       case 4: sym = SDLK_LEFTBRACKET; break;
       case 5: sym = SDLK_RIGHTBRACKET; break;
-      case 2: sym = SDLK_BACKSPACE; break;      // v2.25: quadrado cru = apagar
+      case 2: sym = SDLK_F11; break;            // v3.1: quadrado cru = F11 (tela cheia / apagar no teclado)
       default: return 1;
     }
     // v1.8: mesmo cuidado do controle mapeado — um aperto, um passo.

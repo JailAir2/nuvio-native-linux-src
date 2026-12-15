@@ -4367,10 +4367,11 @@ void player_evento(const SDL_Event *e) {
   // do SDL: o relogio da propria tecla repete em player_atualizar.
   if (k == SDLK_LEFTBRACKET || k == SDLK_RIGHTBRACKET ||
       k == SDLK_VOLUMEUP || k == SDLK_VOLUMEDOWN) {
-    if (!e->key.repeat)
+    if (!e->key.repeat) {
       volumePasso(k == SDLK_RIGHTBRACKET || k == SDLK_VOLUMEUP ? 1 : -1);
+      volProx = SDL_GetTicks() + PLR_VOL_ATRASO_MS;
+    }
     volTecla = k;
-    volProx = SDL_GetTicks() + PLR_VOL_ATRASO_MS;
     return;
   }
   // PAINEL DE INFORMACOES (v2.24): fica de pe ate a pessoa fechar — o X, o
@@ -4955,10 +4956,41 @@ static void desenharInfo(float a) {
 static void p2pSeguir(Uint32 agora) {
   static Uint32 seguirEm, logEm;
   static uint64_t logUsado, ultOff, ultJanela;
+  static double dirBufAnt;
+  static Uint32 dirMsAnt;
   uint64_t tam = 0, teto = 0, livre = 0, off = 0, janela = 0;
   double pos, adiante = 0.0, alvo = PLR_ALVO_SEG;
   P2pmEstado e;
-  if (!comVideo || ehCanal() || !p2pmotor_ativo()) return;
+  if (!comVideo || ehCanal()) return;
+  if (!p2pmotor_ativo()) {
+    // v3.1: direct link (HTTP). mpv reads the stream ahead in its own demuxer
+    // thread while the video plays, into the demuxer cache (at least 128 MiB),
+    // so the player never waits on a whole block. Same 5 s log line as torrents.
+    if (!logEm || agora - logEm >= 5000u) {
+      VideoTec tec;
+      double kbps, bufSeg, bytes, vbps = 0.0;
+      Uint32 dt = dirMsAnt ? agora - dirMsAnt : 0;
+      memset(&tec, 0, sizeof tec);
+      video_tec_atual(&tec);
+      pos = video_pos();
+      if (!isfinite(pos) || pos < 0.0) pos = posSeg;
+      bufSeg = video_buffer_fim() - pos;
+      if (bufSeg < 0.0) bufSeg = 0.0;
+      kbps = (tec.vbitrate > 0 ? (double)tec.vbitrate : (double)tec.abitrate) / 8.0;
+      if (dt >= 200u && kbps > 0.0) {
+        vbps = (bufSeg - dirBufAnt) / ((double)dt / 1000.0) * kbps;
+        if (vbps < 0.0) vbps = 0.0;
+      }
+      dirBufAnt = bufSeg; dirMsAnt = agora | 1u;
+      bytes = bufSeg * kbps;
+      alvo = (double)ajustes_buffer_alvo();
+      printf("[buffer] cache=%.1f MiB buffer=%.1f s alvo=%.0f s baixando=%.2f MiB/s pos=%.1f/%.1f s fonte=direct\n",
+             bytes / 1048576.0, bufSeg, alvo, vbps / 1048576.0, pos, duracaoSeg);
+      fflush(stdout);
+      logEm = agora | 1u;
+    }
+    return;
+  }
   if (seguirEm && agora - seguirEm < 1000u) {
     if (!logEm || agora - logEm < 5000u) return;
   }

@@ -26,6 +26,7 @@
 #include "explorar.h"
 #include "mapa.h"
 #include "posterprov.h"
+#include "postercomum.h"
 #include "catalogo.h"
 #include "descoberta.h"
 #include "tex_cache.h"
@@ -215,7 +216,7 @@ static GfxRect crescer(GfxRect r, float s) {
 
 // Cartaz com esqueleto enquanto a arte nao chega; `f` e o foco (0..1).
 static void cartaz(const MapaObra *obra, GfxRect r, float f, float a) {
-  const char *url = obra->poster;
+  const char *url = postercomum_campos(NULL, obra->imdb, obra->tmdb, obra->tipo, obra->poster, NULL, NULL);
   float largura=EX_TEX_LARG;
 #ifdef NV_TOUCH_UI
   if(telefoneui_ativo())largura=fmaxf(largura,r.w*gfx_escala());

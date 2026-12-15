@@ -2246,8 +2246,14 @@ int main(int argc, char **argv) {
       // F11 em linux_posix.c, e o F11 alterna a janela, como o Windows ja faz
       // logo abaixo. v2.15: sem icone no canto (a barra lateral tem a linha).
       if ((e.type == SDL_KEYDOWN || e.type == SDL_KEYUP) && e.key.keysym.sym == SDLK_F11) {
-        if (e.type == SDL_KEYDOWN && !e.key.repeat) nvTelaCheiaAlternar();
-        continue;
+        if (teclado_aberto()) {
+          // v3.1: no teclado da tela o botao oeste apaga um caractere.
+          e.key.keysym.sym = SDLK_BACKSPACE;
+          e.key.keysym.scancode = SDL_SCANCODE_BACKSPACE;
+        } else {
+          if (e.type == SDL_KEYDOWN && !e.key.repeat) nvTelaCheiaAlternar();
+          continue;
+        }
       }
 #endif
       // webOS Back uses scancode 482, sym 0. Normalize both edges below so
@@ -2266,7 +2272,7 @@ int main(int argc, char **argv) {
       if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_ESCAPE)
         e.key.keysym.sym = SDLK_AC_BACK;
 #if defined(NV_LINUX_DESKTOP) && !defined(_WIN32)
-      if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_BACKSPACE)
+      if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_BACKSPACE && !teclado_aberto())
         e.key.keysym.sym = SDLK_AC_BACK;
 #endif
 #ifdef _WIN32
