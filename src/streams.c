@@ -846,6 +846,10 @@ void stream_lista_acrescentar(const Stream *l, int qtd, int ordemAddon) {
     printf("[fonte] memory insuficiente to %d sources\n", k);
     return;
   }
+  // A PRIMEIRA TRACO de um publicacao progressiva carimba o alvo. addons.c
+  // publica sem chamar stream_definir_lista, e sem isso o checado de outro
+  // titulo ve a lista como alheia e recomeca a busca (o loop do fonte).
+  if (n == 0) snprintf(alvoLista, sizeof alvoLista, "%s", alvoPedido);
   memcpy(lista + n, nova, sizeof(Stream) * (size_t)k);
   for (i = 0; i < k; i++)
     chave[n + i] = ((unsigned)(ordemAddon < 0 ? 0 : ordemAddon) << 16) | (unsigned)(i & 0xFFFF);
@@ -862,7 +866,7 @@ void stream_lista_acrescentar(const Stream *l, int qtd, int ordemAddon) {
   pthread_mutex_unlock(&verTrava);
   selosAgendar(total - k, k);
   free(nova);
-  printf("[fonte] +%d of %s (list with %d)\n", k, l[0].provedor, n);
+  printf("[fonte] +%d of %s (list with %d) alvo=%s\n", k, l[0].provedor, n, alvoLista);
   fflush(stdout);
   if (aberta) atualizarProvedores();
   // A linha em foco muda de lugar quando entra fonte acima dela (os grupos tem
