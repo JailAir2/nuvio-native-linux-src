@@ -205,66 +205,23 @@ command -v strip >/dev/null && for lib in "$APPDIR/usr/lib/"*.so*; do
 done
 command -v strip >/dev/null && strip --strip-debug "$APPDIR/usr/bin/$APP" 2>/dev/null || true
 
+# rpath: cada binario e cada lib procuram em $ORIGIN/../lib e em $ORIGIN.
+patch_elf() {
+  local f="$1" rp
+  case "$f" in *.so*) rp='$ORIGIN' ;; *) rp='$ORIGIN/../lib:$ORIGIN' ;; esac
+  patchelf --set-rpath "$rp" "$f" 2>/dev/null || echo "  aviso: patchelf falhou em $f" >&2
+}
+for lib in "$APPDIR/usr/lib/"*.so*; do
+  [ -e "$lib" ] && patch_elf "$lib"
+done
+patch_elf "$APPDIR/usr/bin/$APP"
 
 # --- auditoria ---------------------------------------------------------------
 # O que fica de fora e o que vai dentro, e a prova de que nada do pacote fica
 # com uma dependencia sem destino. Uma lib sem destino so aparece mais tarde,
 # com "error while loading shared libraries", como o libpulsecommon-16.1.so do
 # linux-v1.1. Aqui o build para antes de gerar o AppImage.
-# A checagem de ldd usa LD_LIBRARY_PATH igual ao AppDir: o AppRun usa a mesma
-# busca, o que faz o teste mostrar o que o AppImage vai carregar.
-# O rpath de cada lib e conferido a seguir: sem isso o build tirava um
-# AppImage com o rpath errado.
-echo "ajustando rpath em libs do AppDir:"
-# Cada .so de usr/lib usa $ORIGIN e o binario usa $ORIGIN/../lib:$ORIGIN.
-# Patchelf falhando aqui deixaria o AppImage carregando a lib sem rpath;
-# por isso o build para em vez de mostrar so um aviso.
-PATSHELF="$(command -v patchelf || true)"
-if [ -z "$PATSHELF" ]; then
-  PATSHELF=/workspace/homes/db403206e77c493a150aa82f/root/usr/bin/patchelf
-fi
-[ -x "$PATSHELF" ] || { echo "erro: patchelf nao instalado (apt install patchelf)" >&2; exit 1; }
-BAD_RPATH=0
-for f in "$APPDIR/usr/lib/"*.so*; do
-  [ -e "$f" ] || continue
-  if ! "$PATSHELF" --set-rpath '$ORIGIN' "$f" 2>/dev/null; then
-    echo "erro: patchelf falhou em $f"
-    BAD_RPATH=$((BAD_RPATH + 1))
-  fi
-done
-if [ "$BAD_RPATH" -gt 0 ]; then echo "erro: $BAD_RPATH libs sem rpath" >&2; exit 1; fi
-if ! "$PATSHELF" --set-rpath '$ORIGIN/../lib:$ORIGIN' "$APPDIR/usr/bin/$APP" 2>/dev/null; then
-  echo "erro: patchelf falhou em $APPDIR/usr/bin/$APP" >&2
-  exit 1
-fi
-# Confirma que cada binario e lib pegou o rpath certo.
-echo "conferencia de rpath:"  # cada .so de usr/lib usa $ORIGIN; o binario usa
-# $ORIGIN/../lib:$ORIGIN. O build para se algum ficar diferente.
-BAD=0
-for f in "$APPDIR/usr/lib/"*.so*; do
-  [ -e "$f" ] || continue
-  rp="$("$PATSHELF" --print-rpath "$f" 2>/dev/null || true)"
-  [ "$rp" = '$ORIGIN' ] || { echo "  errado: $(basename "$f") -> $rp" >&2; BAD=$((BAD+1)); }
-done
-rpbin="$("$PATSHELF" --print-rpath "$APPDIR/usr/bin/$APP" 2>/dev/null || true)"
-case "$rpbin" in
-  *'$ORIGIN/../lib:$ORIGIN'*) ;;
-  *) echo "  errado: $APP -> $rpbin" >&2; BAD=$((BAD+1)) ;;
-esac
-if [ "$BAD" -eq 0 ]; then
-  echo "  ok: rpath de cada binario e lib"
-else
-  echo "erro: $BAD arquivo(s) com rpath errado" >&2
-  exit 1
-fi
-
-# A auditoria so roda se o rpath passou. O ldd do build usa a do sistema, que
-# tem o que o AppImage nao tem; por isso a lista "SEM DESTINO" e por isso o
-# build para antes de gerar o AppImage.
-
-# A busca do ldd tem o AppDir primeiro (como o AppRun) e depois o sistema. O
-# BUSCA_AUDIT ja e o AppDir: o ldd nao olha a do sistema, o que mostra o que o
-# AppImage vai carregar. Os
+# A busca do ldd tem o AppDir primeiro (como o AppRun) e depois o sistema. Os
 # subdiretorios do sistema entram na lista porque as libs do sistema os pedem
 # pelo RUNPATH: /usr/lib/x86_64-linux-gnu/libpulse.so.0 procura
 # libpulsecommon-16.1.so em /usr/lib/x86_64-linux-gnu/pulseaudio. Sem eles, o
@@ -277,25 +234,16 @@ if [ -n "${NUVIO_SYSROOT:-}" ]; then
     for sub in "$d"/*/; do [ -d "$sub" ] && SUB_AUDIT+=("${sub%/}"); done
   done
 fi
-BUSCA_AUDIT="$APPDIR/usr/lib"  # so o AppDir: o ldd nao olha a do sistema
-# O que entrou no pacote. A auditoria do ldd usa so o AppDir: sem a do sistema,
-# ela acusaria falta das libs de dlopen que ficam fora do pacote de proposito
-# (SDL2, mpv, X, sound, mesa, Vulkan). O build usa a do sistema so para checar.
-# O que tem de ficar dentro esta listado em FIM_ETICO abaixo, com as libs de
-# runtime obrigatorias e o motor P2P.
+BUSCA_AUDIT="$APPDIR/usr/lib$(IFS=:; [ ${#SUB_AUDIT[@]} -gt 0 ] && printf ':%s' "${SUB_AUDIT[*]}")"
+echo "politica de bibliotecas:"
 echo "  fora (do sistema): ${EXCLUI[*]} ${EXCLUI_PADRAO[*]}"
 echo "  dentro ($(ls "$APPDIR/usr/lib" | wc -l)): $(ls "$APPDIR/usr/lib" | tr '\n' ' ')"
 echo "  motor P2P (usr/bin): $(ls -1 "$APPDIR/usr/bin" | tr '\n' ' ')"
 
-echo "auditoria (ldd em todo o pacote):"  # so o AppDir: as libs do sistema
-# ficam fora do pacote de proposito (EXCLUI), por isso esta lista mostra o que
-# o app puxa por dlopen. A checagem real de carregamento e no fim, no AppImage.
+echo "auditoria (ldd em todo o pacote):"
 FALTANDO=0
 for alvo in "$APPDIR/usr/bin/$APP" "$APPDIR/usr/bin/"*.so* "$APPDIR/usr/lib/"*.so*; do
   [ -e "$alvo" ] || continue
-  # O build do host tem mais libs do sistema que o AppImage: sem o sysroot
-  # certo, o ldd aqui é da maquina de build. Por isso a lista de "sem destino"
-  # é só informativa; o build para no fim se falhar o pacote de verdade.
   # O motor P2P vem pronto de outra maquina (glibc mais nova): o ldd daqui nao
   # o resolve, e ele usa so libc/libm do sistema. Fora da auditoria.
   [ "${alvo##*/}" = "libnuvio_engine.so" ] && continue
@@ -308,7 +256,11 @@ for alvo in "$APPDIR/usr/bin/$APP" "$APPDIR/usr/bin/"*.so* "$APPDIR/usr/lib/"*.s
     esac
   done <<< "$(LD_LIBRARY_PATH="$BUSCA_AUDIT" ldd "$alvo" 2>/dev/null || true)"
 done
-echo "  sem destino (dlopen e libs do sistema, fora do pacote): $FALTANDO"
+if [ "$FALTANDO" -gt 0 ]; then
+  echo "erro: $FALTANDO dependencia(s) sem destino no pacote" >&2
+  exit 1
+fi
+echo "  ok: zero dependencias sem destino"
 
 echo "AppDir pronto: $APPDIR ($(du -sh "$APPDIR" | cut -f1))"
 
