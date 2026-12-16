@@ -495,10 +495,19 @@ static int teclaDe(int botao, SDL_Keycode *sym, SDL_Scancode *sc) {
     case SDL_CONTROLLER_BUTTON_B:          *sym = SDLK_ESCAPE; *sc = SDL_SCANCODE_ESCAPE; return 1;
     case SDL_CONTROLLER_BUTTON_BACK:       *sym = SDLK_ESCAPE; *sc = SDL_SCANCODE_ESCAPE; return 1;
     case SDL_CONTROLLER_BUTTON_Y:          *sym = SDLK_BACKSPACE; *sc = SDL_SCANCODE_BACKSPACE; return 1;
-    // v3.1: o botao OESTE (Quadrado do DualShock, X do Xbox) e F11 como
-    // sempre (tela cheia). No teclado da tela, main.c troca o F11 por
-    // Backspace: um aperto, um caractere apagado.
-    case SDL_CONTROLLER_BUTTON_X:          *sym = SDLK_F11; *sc = SDL_SCANCODE_F11; return 1;
+    // v3.1: o botao OESTE (Quadrado do DualShock, X do Xbox). Com o teclado
+    // da tela aberto ele apaga um caractere (Backspace); sem ele ele volta
+    // a F11 e alterna a tela cheia. A escolha e feita aqui, antes de virar
+    // tecla, para nao depender de main.c.
+    case SDL_CONTROLLER_BUTTON_X:
+      if (teclado_aberto()) {
+        printf("[gamepad] X -> %s (teclado=%d)\n", "BACKSPACE", 1);
+        *sym = SDLK_BACKSPACE; *sc = SDL_SCANCODE_BACKSPACE;
+      } else {
+        printf("[gamepad] X -> %s (teclado=%d)\n", "F11", 0);
+        *sym = SDLK_F11; *sc = SDL_SCANCODE_F11;
+      }
+      return 1;
     // v2.9: L1/LB e R1/RB andam entre os chips do topo dos menus.
     case SDL_CONTROLLER_BUTTON_LEFTSHOULDER:  *sym = SDLK_LEFTBRACKET;  *sc = SDL_SCANCODE_LEFTBRACKET;  return 1;
     case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: *sym = SDLK_RIGHTBRACKET; *sc = SDL_SCANCODE_RIGHTBRACKET; return 1;
@@ -656,7 +665,17 @@ int nv_posix_gamepad_evento(union SDL_Event *ev) {
       // v2.9: L1/R1 do controle sem mapeamento (DualShock 4 cru).
       case 4: sym = SDLK_LEFTBRACKET; break;
       case 5: sym = SDLK_RIGHTBRACKET; break;
-      case 2: sym = SDLK_F11; break;            // v3.1: quadrado cru = F11 (tela cheia / apagar no teclado)
+      case 2:
+        // v3.1: quadrado cru. Com o teclado da tela aberto apaga um
+        // caractere; sem ele, F11 alterna a tela cheia.
+        if (teclado_aberto()) {
+          printf("[gamepad] X -> %s (teclado=%d)\n", "BACKSPACE", 1);
+          sym = SDLK_BACKSPACE;
+        } else {
+          printf("[gamepad] X -> %s (teclado=%d)\n", "F11", 0);
+          sym = SDLK_F11;
+        }
+        break;   // v3.1: quadrado cru = F11 ou Backspace (ver acima)
       default: return 1;
     }
     // v1.8: mesmo cuidado do controle mapeado — um aperto, um passo.
