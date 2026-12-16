@@ -1085,10 +1085,12 @@ static void desenharConteudo(int m, GfxRect r, float a, Uint32 agora) {
       gfx_cor((GfxRect){ x + (float)t1.w + 12.0f, yc - PONTO_ENQ * 0.5f, PONTO_ENQ, PONTO_ENQ }, 0.5f, cr, cg, cb, a);
     }
     desempenho_linha(dsMostra, x + (float)t1.w + (pontoEnquete ? 12.0f + PONTO_ENQ : 0.0f), yc, a);
-    // v2.29: a bateria do controle AO LADO da pilula, nunca dentro dela: o
-    // relogio nao muda de lugar (o dono pediu assim).
-    bateria_iniciar();
-    bateria_desenhar(r.x - 14.0f, yc, a);
+    // v3.1.2: a bateria do controle fica AO LADO da pilula, fora do recorte
+    // que cortava o glifo e a porcentagem a esquerda. Em qualquer estado.
+    if (aPil > 0.01f && modalT <= 0.0f && corpoT <= 0.0f) {
+      bateria_iniciar();
+      bateria_desenhar(r.x - 14.0f, r.y + r.h * 0.5f, a);
+    }
     if (bh > 0.0f) desempenho_corpo(dsMostra, (GfxRect){ r.x, r.y + NV_ILHA_H, r.w, r.h - NV_ILHA_H }, a);
     return;
   }
