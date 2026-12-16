@@ -7875,8 +7875,6 @@ static void homeResidencia(void) {
       int idx = fileiraItemIndice(&fileiras[r], c);
       tex_residencia_marcar(arte_por_identidade(idx,
         (tipo == FILEIRA_CONTINUE || tipo == FILEIRA_RETORNO) ? 3 : deitado), r);
-      // Expanded cards may have a second cached landscape variant.
-      if (!deitado) tex_residencia_marcar(arte_por_identidade(idx, 1), r);
     }
   }
 }
@@ -8351,12 +8349,13 @@ static void home_desenhar_(Uint32 agora) {
           // de `landscapePoster` -> `background` -> `backdrop` -> `poster`
           // (homeScreen.js:3155), nao do poster 2:3 — usar o retrato aqui faria o
           // shader recortar a cabeca de todo mundo para caber em 16:9.
-          // Aberto, o card mostra a arte DEITADA: e para isso que ele abre.
-          // A troca acontece na metade do caminho, quando a moldura ja tem
-          // largura de 16:9 e o retrato comecaria a ser recortado feio.
+          // O cartao focado fica sempre no retrato, mesmo aberto. Um poster
+          // deitado no meio da animacao traz outra arte do addon e o card
+          // gira para paisagem e volta (o loop do bug). Soo um cartao de fato
+          // deitado, ou uma linha de continuacao/retorno, pede arte deitada.
           caminho = arte_por_identidade(idxCat,
                                         (tipo == FILEIRA_CONTINUE || tipo == FILEIRA_RETORNO) ? 3
-                                        : (abre > 0.5f || deitado));
+                                        : deitado);
 
           // `!focoHero` E A CONDICAO QUE FALTAVA AQUI, e e o mesmo defeito que
           // o anel de foco ja tinha resolvido dez linhas acima (linha 1747).
