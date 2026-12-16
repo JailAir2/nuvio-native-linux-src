@@ -1065,6 +1065,7 @@ static float larguraConteudo(int m, TxtLinha *t1, TxtLinha *t2) {
 
 static void desenharConteudo(int m, GfxRect r, float a, Uint32 agora) {
   TxtLinha t1, t2;
+  float aPil;
   float cw, x, yc = r.y + r.h * 0.5f;
   if (a < 0.01f) return;
   if (m == M_AVISO) { desenharAviso(&mostraA, r, a); return; }
@@ -1087,6 +1088,9 @@ static void desenharConteudo(int m, GfxRect r, float a, Uint32 agora) {
     desempenho_linha(dsMostra, x + (float)t1.w + (pontoEnquete ? 12.0f + PONTO_ENQ : 0.0f), yc, a);
     // v3.1.2: a bateria do controle fica AO LADO da pilula, fora do recorte
     // que cortava o glifo e a porcentagem a esquerda. Em qualquer estado.
+    aPil = 1.0f;
+    if (modalT > 0.0f) { aPil = 1.0f - modalT * 3.0f; if (aPil < 0.0f) aPil = 0.0f; }
+    else { aPil = 1.0f - corpoT * 10.0f; if (aPil < 0.0f) aPil = 0.0f; }
     if (aPil > 0.01f && modalT <= 0.0f && corpoT <= 0.0f) {
       bateria_iniciar();
       bateria_desenhar(r.x - 14.0f, r.y + r.h * 0.5f, a);
