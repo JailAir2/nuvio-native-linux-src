@@ -548,10 +548,19 @@ void fil_definir_hero_fonte(const char *chave) {
 // As primeiras `limite` linhas LIGADAS, na ordem local, sao a home; as ligadas
 // depois disso sao a FILA (entram sozinhas quando alguem sai); as ocultas estao
 // fora. Ver fil_estado. Devolve, para a linha i, quantas ligadas ha antes dela.
+// #v3.1.2: semDecl so exclui quando a linha nao tem escolha propria. A pessoa
+// que ADICIONA um catalogo que ninguem declarou nesta sessao precisa vencer a
+// marca runtime do fil_marcar_declaradas: fil_adicionar limpa o marcado, mas
+// ele pode voltar em um ciclo depois do add, e a linha continua sendo escolhida
+// pela pessoa. semDecl && !visPessoal e o que excluir ("ninguem declarou e
+// ninguem escolheu").
+static int semDeclSemEscolha(const Linha *l) { return l->semDecl && !l->visPessoal; }
+
+
 static int posicaoLigada(int i) {
   int k, p = 0;
   for (k = 0; k < i && k < nLinhas; k++)
-    if (!linhas[k].oculta && !linhas[k].ocultaConta && !linhas[k].emColecao && !linhas[k].semAddon && !linhas[k].semDecl &&
+    if (!linhas[k].oculta && !linhas[k].ocultaConta && !linhas[k].emColecao && !linhas[k].semAddon && !semDeclSemEscolha(&linhas[k]) &&
         fil_origem_de(linhas[k].chave) == FIL_ORIGEM_CATALOGO) p++;
   return p;
 }
@@ -563,7 +572,7 @@ static int posicaoLigada(int i) {
 static void ocultarAlem(int n) {
   int i, p = 0;
   for (i = 0; i < nLinhas; i++) {
-    if (linhas[i].oculta || linhas[i].ocultaConta || linhas[i].emColecao || linhas[i].semAddon || linhas[i].semDecl ||
+    if (linhas[i].oculta || linhas[i].ocultaConta || linhas[i].emColecao || linhas[i].semAddon || semDeclSemEscolha(&linhas[i]) ||
         fil_origem_de(linhas[i].chave) != FIL_ORIGEM_CATALOGO) continue;
     if (p >= n) { linhas[i].oculta = OC_PESSOA; linhas[i].fila = 0; }
     p++;
@@ -614,7 +623,7 @@ int fil_estado(int i) {
   int r = FIL_FORA;
   pthread_mutex_lock(&trava);
   garantir();
-  if (i >= 0 && i < nLinhas && !linhas[i].oculta && !linhas[i].ocultaConta && !linhas[i].emColecao && !linhas[i].semAddon && !linhas[i].semDecl)
+  if (i >= 0 && i < nLinhas && !linhas[i].oculta && !linhas[i].ocultaConta && !linhas[i].emColecao && !linhas[i].semAddon && !semDeclSemEscolha(&linhas[i]))
     r = fil_origem_de(linhas[i].chave) != FIL_ORIGEM_CATALOGO ||
         posicaoLigada(i) < limite ? FIL_NA_HOME : FIL_NA_FILA;
   pthread_mutex_unlock(&trava);
@@ -631,7 +640,7 @@ int fil_estado_chave(const char *chave) {
   pthread_mutex_lock(&trava);
   garantir();
   i = achar(chave);
-  if (i >= 0) r = linhas[i].oculta || linhas[i].ocultaConta || linhas[i].emColecao || linhas[i].semAddon || linhas[i].semDecl ? FIL_FORA
+  if (i >= 0) r = linhas[i].oculta || linhas[i].ocultaConta || linhas[i].emColecao || linhas[i].semAddon || semDeclSemEscolha(&linhas[i]) ? FIL_FORA
                 : (fil_origem_de(linhas[i].chave) != FIL_ORIGEM_CATALOGO ||
                    posicaoLigada(i) < limite ? FIL_NA_HOME : FIL_NA_FILA);
   pthread_mutex_unlock(&trava);
@@ -642,7 +651,7 @@ int fil_n_na_home(void) {
   int i, p = 0, livres = 0;
   pthread_mutex_lock(&trava);
   garantir();
-  for (i = 0; i < nLinhas; i++) if (!linhas[i].oculta && !linhas[i].ocultaConta && !linhas[i].emColecao && !linhas[i].semAddon && !linhas[i].semDecl) {
+  for (i = 0; i < nLinhas; i++) if (!linhas[i].oculta && !linhas[i].ocultaConta && !linhas[i].emColecao && !linhas[i].semAddon && !semDeclSemEscolha(&linhas[i])) {
     if (fil_origem_de(linhas[i].chave) == FIL_ORIGEM_CATALOGO) p++;
     else livres++;
   }
@@ -654,7 +663,7 @@ int fil_n_capacidade(void) {
   pthread_mutex_lock(&trava);
   garantir();
   for (int i = 0; i < nLinhas; i++)
-    if (!linhas[i].oculta && !linhas[i].ocultaConta && !linhas[i].emColecao && !linhas[i].semAddon && !linhas[i].semDecl &&
+    if (!linhas[i].oculta && !linhas[i].ocultaConta && !linhas[i].emColecao && !linhas[i].semAddon && !semDeclSemEscolha(&linhas[i]) &&
         fil_origem_de(linhas[i].chave) == FIL_ORIGEM_CATALOGO) p++;
   int n = p < limite ? p : limite;
   pthread_mutex_unlock(&trava);
@@ -666,7 +675,7 @@ int fil_n_fila(void) {
   pthread_mutex_lock(&trava);
   garantir();
   for (i = 0; i < nLinhas; i++)
-    if (!linhas[i].oculta && !linhas[i].ocultaConta && !linhas[i].emColecao && !linhas[i].semAddon && !linhas[i].semDecl &&
+    if (!linhas[i].oculta && !linhas[i].ocultaConta && !linhas[i].emColecao && !linhas[i].semAddon && !semDeclSemEscolha(&linhas[i]) &&
         fil_origem_de(linhas[i].chave) == FIL_ORIGEM_CATALOGO) p++;
   pthread_mutex_unlock(&trava);
   return p > limite ? p - limite : 0;
@@ -695,6 +704,10 @@ int fil_adicionar(int i, int *estado) {
   // Adicionar tambem vence o "desligado" vindo da ordem da conta: sem isto a
   // tela dizia "Added to Home" e a linha ficava em "Not on Home".
   linhas[i].ocultaConta = 0;
+  // #v3.1.2: adicionar tambem vence "sem addon"/"sem declaracao": sem isto
+  // a linha continuava excluida da Home e o contador nao subia.
+  linhas[i].semAddon = 0;
+  linhas[i].semDecl = 0;   // explicit add wins over the undeclared mark
   linhas[i].nova = 0;
   for (j = nLinhas - 1; j >= 0; j--) if (!linhas[j].oculta && j != i) { ultimo = j; break; }
   // Ja esta depois do ultimo ligado: nao ha para onde ir.
@@ -748,7 +761,7 @@ void fil_normalizar(void) {
   if (w != nLinhas) { nLinhas = w; revisao++; }
   for (i = 0; i < nLinhas; i++) {
     int nova = linhas[i].nova;
-    if (linhas[i].oculta || linhas[i].ocultaConta || linhas[i].emColecao || linhas[i].semAddon || linhas[i].semDecl) {
+    if (linhas[i].oculta || linhas[i].ocultaConta || linhas[i].emColecao || linhas[i].semAddon || semDeclSemEscolha(&linhas[i])) {
       if (nova && (linhas[i].oculta || linhas[i].ocultaConta)) { linhas[i].nova = 0; mudou = 1; }
       continue;
     }
@@ -1567,7 +1580,7 @@ const char *fil_titulo(int i) {
   if (i < 0 || i >= nLinhas) return "";
   return linhas[i].titulo[0] ? linhas[i].titulo : linhas[i].chave;
 }
-int fil_linha_oculta(int i) { return (i >= 0 && i < nLinhas && (linhas[i].oculta || linhas[i].ocultaConta || linhas[i].emColecao || linhas[i].semAddon || linhas[i].semDecl)) ? 1 : 0; }
+int fil_linha_oculta(int i) { return (i >= 0 && i < nLinhas && (linhas[i].oculta || linhas[i].ocultaConta || linhas[i].emColecao || linhas[i].semAddon || semDeclSemEscolha(&linhas[i]))) ? 1 : 0; }
 int fil_linha_sem_addon(int i) { return (i >= 0 && i < nLinhas && linhas[i].semAddon) ? 1 : 0; }
 int fil_linha_tipo(int i)   { return (i >= 0 && i < nLinhas) ? linhas[i].tipo : FIL_TIPO_AUTO; }
 int fil_linha_tam(int i)    { return (i >= 0 && i < nLinhas) ? linhas[i].tam : FIL_TAM_PADRAO; }
@@ -1927,7 +1940,7 @@ int fil_mover(int i, int direcao) {
     // ligadas na ordem.
     j = i + dir;
     while (j >= 0 && j < nLinhas &&
-           (linhas[j].oculta || linhas[j].ocultaConta || linhas[j].emColecao || linhas[j].semAddon || linhas[j].semDecl)) j += dir;
+           (linhas[j].oculta || linhas[j].ocultaConta || linhas[j].emColecao || linhas[j].semAddon || semDeclSemEscolha(&linhas[j]))) j += dir;
     if (j >= 0 && j < nLinhas) {
       Linha t = linhas[i]; linhas[i] = linhas[j]; linhas[j] = t;
       // A partir do primeiro movimento a ordem local EXISTE e passa a vencer

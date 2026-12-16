@@ -1262,25 +1262,45 @@ int main(void) {
     fil_adicionar(fil_teste_achar("vivo_movie_quota"), &state);
     assert(state == (full ? FIL_NA_FILA : FIL_NA_HOME));
     assert(fil_escolhida("vivo_movie_quota") == count);
-    // Refresh eligibility (ajustes.c fileirasReagir): the explicit add stays
-    // chosen and seen even though fil_linha_oculta() excludes it by semDecl.
+    // #v3.1.2: after the add the explicit row is chosen and VISIBLE: the
+    // undeclared mark (semDecl) no longer hides a row with the person's own
+    // choice (visPessoal). It must be FIL_NA_HOME when it fits, FIL_NA_FILA
+    // when the Home is full, and it must count in fil_n_na_home.
     { int qi = fil_teste_achar("vivo_movie_quota");
-      assert(qi >= 0 && fil_linha_oculta(qi) && fil_linha_vista(qi));
-      assert(fil_escolhida("vivo_movie_quota") < fil_limite() == !full); }
+      assert(qi >= 0 && !fil_linha_oculta(qi));
+      assert(fil_escolhida("vivo_movie_quota") == count);
+      assert(fil_estado_chave("vivo_movie_quota") == state); }
     fil_normalizar();
-    assert(fil_escolhida("vivo_movie_quota") == count);
-    assert(fil_estado_chave("vivo_movie_quota") == FIL_FORA);
-    assert(fil_n_na_home() == count && fil_n_capacidade() == count && fil_n_fila() == 0);
+    // The fresh discovery re-marked semDecl. The add still wins over that
+    // mark, so the state must not change.
+    assert(fil_estado_chave("vivo_movie_quota") == state);
+    assert(fil_n_na_home() == count + (full ? 0 : 1));
+    assert(fil_n_capacidade() == count + (full ? 0 : 1));
+    assert(fil_n_fila() == (full ? 1 : 0));
     // The next discovery admits the explicitly selected catalog.
     if (!full) selected[2] = "vivo_movie_quota";
     fil_marcar_declaradas(selected, count + 1, 1);
     fil_registrar("vivo_movie_quota", "", "Vivo", "movie", 5);
     fil_normalizar();
+    // The add stays on the Home even with the manifest now declaring it, and
+    // with it still undeclared (semDecl returns in a later cycle).
     assert(fil_estado_chave("vivo_movie_quota") == state);
-    assert(fil_n_na_home() == 3 && fil_n_fila() == full);
+    assert(fil_n_na_home() == count + (full ? 0 : 1) && fil_n_fila() == (full ? 1 : 0));
+    // #v3.1.2: a row nobody declared and nobody chose still takes no slot.
+    fil_esquecer();
+    fil_definir_perfil(1);
+    fil_definir_limite(3);
+    fil_registrar("vivo_movie_a", "", "Vivo", "movie", 5);
+    fil_registrar("vivo_movie_b", "", "Vivo", "movie", 5);
+    fil_registrar("vivo_movie_c", "", "Vivo", "movie", 5);
+    fil_registrar("vivo_movie_quota", "", "Vivo", "movie", 5);
+    fil_marcar_declaradas(decl, 3, 1);
+    fil_registrar_se_couber("vivo_movie_quota", "", "Vivo", "movie");
+    assert(fil_estado_chave("vivo_movie_quota") == FIL_FORA);
+    assert(fil_n_na_home() == 3 && fil_n_fila() == 0);
     fil_definir_perfil(0);
   }
-  puts("ok  #545: explicit additions regain quota priority without consuming unavailable slots");
+  puts("ok  #545: explicit additions keep the Home slot; undeclared nobody chose does not");
 
   // #365: FANTASMAS EM "FORA DA HOME". Removido o addon, as suas linhas
   // "Fora da Home" — a sugestao automatica (oculta=2) e a oculta impunida
