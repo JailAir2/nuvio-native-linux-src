@@ -5575,7 +5575,8 @@ void player_atualizar(float dt, Uint32 agora) {
   { Uint32 mov = ponteiro_last_motion();
     if (mov && (Sint32)(mov - ultimoInput) > 0) { ultimoInput = mov; pausao_activity(); } }
   if (visivel && tocando && !player_carregando() && !episodios_aberto() &&
-      !stream_folha_aberta() && !faixas_aberta() && agora - ultimoInput > PLR_ESCONDE_MS
+      !stream_folha_aberta() && !faixas_aberta() && !infoAberto
+      && agora - ultimoInput > PLR_ESCONDE_MS
 #ifdef NV_TPK
       && !vooAtivo   // the bar stays while the TV is still seeking
 #endif
@@ -7404,10 +7405,12 @@ void player_desenhar(Uint32 agora) {
     }
     return;
   }
-  if (a <= 0.005f) {
+  if (a <= 0.005f && !infoAberto) {
     // O chrome pode estar completamente recolhido enquanto a legenda ainda
     // e conteudo do filme. Desenha-la antes do retorno preserva ASS/SRT/VTT
     // durante a maior parte da reproducao, quando a barra nao esta na tela.
+    // Com a ficha aberta o retorno aqui a esconderia: a info so aparece
+    // mais abaixo, e o painel ficaria para fora de tela.
     desenharLegendaExterna();
     desenharAcoesEpisodio(); return;
   }   // tocando limpo
