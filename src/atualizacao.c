@@ -61,10 +61,13 @@
 // e o host, no proximo arranque, e so depois de reconferir o hash do arquivo
 // encenado. Em QUALQUER duvida o host apaga o staging e volta para a empacotada.
 // No Android o mesmo SHA-256 confere o APK baixado (auto-atualizacao do .apk).
-#if defined(NV_TPK) || defined(NV_ANDROID)
+#if defined(NV_TPK) || defined(NV_ANDROID) || (defined(NV_LINUX_DESKTOP) && !defined(_WIN32))
 #include <stdint.h>
 #include <unistd.h>
 #include <strings.h>
+#if defined(NV_LINUX_DESKTOP) && !defined(_WIN32)
+#include <sys/stat.h>
+#endif
 
 // SHA-256 compacto (FIPS 180-4). So para conferir o anexo baixado; nao ha
 // sha256 alcancavel sob NV_TPK (a libcrypto do aparelho nao e garantida).
@@ -129,9 +132,9 @@ static void at_sha256_hex(const unsigned char *buf, size_t n, char *hex65) {
 }
 #endif
 
-#define AT_URL   "https://api.github.com/repos/iqui27/nuvio-native-legacy/releases/latest"
+#define AT_URL   "https://api.github.com/repos/JailAir2/nuvio-native-linux/releases/latest"
 #define AT_ARQ   "atualizacao-vista.txt"
-#define AT_PAGINA "https://github.com/iqui27/nuvio-native-legacy/releases"
+#define AT_PAGINA "https://github.com/JailAir2/nuvio-native-linux/releases"
 #define AT_APPID  NV_APP_ID
 #define AT_LUNA_PUB "/usr/bin/luna-send-pub"
 #define AT_LOG_INST "/tmp/nuvio-instalar.log"
@@ -215,6 +218,14 @@ static char notas[6144];          // texto ja limpo, linhas separadas por \n
 // alvo nao sabe instalar, e ai nem se procura).
 static char ipkUrl[512];
 static char ipkHash[80];          // sha256 em hex; vazio quando a release nao diz
+#if defined(NV_LINUX_DESKTOP) && !defined(_WIN32)
+static char appUrl[512];          // AppImage asset of the latest release
+static char appHash[80];
+static char appVer[32];
+static int  posUpdate;            // card showing what changed after an update
+#else
+#define posUpdate 0
+#endif
 #ifdef NV_TPK
 // Anexo libnuvio.so desta ABI (auto-atualizacao do .tpk). soUrl/soHash vem do
 // JSON da release; soVer e a tag (== tagNova) que essa .so entrega.
@@ -500,6 +511,31 @@ static int acharSo(const char *corpo, char *dst, size_t tam, char *hash, size_t 
 }
 #endif
 
+#if defined(NV_LINUX_DESKTOP) && !defined(_WIN32)
+// The AppImage asset of the release and its sha256 when GitHub sends a digest.
+static int acharApp(const char *corpo, char *dst, size_t tam, char *hash, size_t tamHash) {
+  const char *p = corpo, *chave = "\"browser_download_url\":";
+  dst[0] = 0;
+  if (hash && tamHash) hash[0] = 0;
+  while ((p = strstr(p, chave)) != NULL) {
+    const char *ini;
+    size_t n;
+    p += strlen(chave);
+    while (*p == ' ') p++;
+    if (*p != '"') continue;
+    ini = ++p;
+    while (*p && *p != '"') p++;
+    n = (size_t)(p - ini);
+    if (n > 9 && n < tam && !strncmp(ini + n - 9, ".AppImage", 9)) {
+      memcpy(dst, ini, n); dst[n] = 0;
+      hashAntesDe(corpo, ini, hash, tamHash);
+      return 1;
+    }
+  }
+  return 0;
+}
+#endif
+
 // Markdown das notas -> linhas de tela. Devolve em `dst`, linhas por \n.
 static void limparNotas(const char *md, char *dst, size_t tam) {
   size_t k = 0;
@@ -560,6 +596,9 @@ static int fioConsulta(void *arg) {
 #ifdef NV_ANDROID
   char lApk[512] = "", lApkH[80] = "";
 #endif
+#if defined(NV_LINUX_DESKTOP) && !defined(_WIN32)
+  char lApp[512] = "", lAppH[80] = "";
+#endif
   (void)arg;
   body[0] = 0;
 #ifdef NV_VIDAA
@@ -583,11 +622,16 @@ static int fioConsulta(void *arg) {
 #ifdef NV_ANDROID
     acharApk(corpo, lApk, sizeof lApk, lApkH, sizeof lApkH);
 #endif
+#if defined(NV_LINUX_DESKTOP) && !defined(_WIN32)
+    acharApp(corpo, lApp, sizeof lApp, lAppH, sizeof lAppH);
+#endif
     free(corpo);
   }
   SDL_LockMutex(mtx);
   if (tag[0]) {
-    const char *v = tag[0] == 'v' ? tag + 1 : tag;
+    const char *v = tag;
+    if (!strncmp(v, "linux-v", 7)) v += 7;
+    else if (v[0] == 'v') v++;
     if (maisNova(v, NV_VERSAO)) {
       if (strcmp(v, tagNova) != 0) geracao++;
       snprintf(tagNova, sizeof tagNova, "%s", v);
@@ -606,7 +650,26 @@ static int fioConsulta(void *arg) {
       snprintf(apkHash, sizeof apkHash, "%s", lApkH);
       snprintf(apkVer, sizeof apkVer, "%s", v);
 #endif
+#if defined(NV_LINUX_DESKTOP) && !defined(_WIN32)
+      snprintf(appUrl, sizeof appUrl, "%s", lApp);
+      snprintf(appHash, sizeof appHash, "%s", lAppH);
+      snprintf(appVer, sizeof appVer, "%s", v);
+#endif
     }
+#if defined(NV_LINUX_DESKTOP) && !defined(_WIN32)
+    else if (!strcmp(v, NV_VERSAO)) {
+      // After an in-app update, show the release notes once as a what's-new card.
+      char *pend = dados_ler("novidades-pendente.txt");
+      if (pend && !strncmp(pend, v, strlen(v)) &&
+          (pend[strlen(v)] == '\n' || pend[strlen(v)] == 0)) {
+        if (!posUpdate || strcmp(tagNova, v) != 0) geracao++;
+        posUpdate = 1;
+        snprintf(tagNova, sizeof tagNova, "%s", v);
+        limparNotas(body, notas, sizeof notas);
+      }
+      free(pend);
+    }
+#endif
     printf("[atualizacao] instalada %s, in the GitHub %s%s (consulta %d)\n", NV_VERSAO, v,
            tagNova[0] ? " -- NOVA" : "", consultas + 1);
     fflush(stdout);
@@ -927,8 +990,95 @@ static int podeAtualizarApk(void) {
 static int podeAtualizarApk(void) { return 0; }
 #endif
 
+#if defined(NV_LINUX_DESKTOP) && !defined(_WIN32)
+// BAIXA O APPIMAGE para <atual>.new, CONFERE o sha256 quando a release manda um
+// digest e troca o arquivo em uso por rename atomico. Nada e carregado em
+// processo: a proxima abertura usa o AppImage novo sozinha.
+typedef struct { FILE *f; long long n; int erro; } AppBaixo;
+static int appGravar(const char *d, size_t n, void *u) {
+  AppBaixo *b = (AppBaixo *)u;
+  if (b->erro) return 0;
+  if (fwrite(d, 1, n, b->f) != n) { b->erro = 1; return 0; }
+  b->n += (long long)n;
+  return 1;
+}
+static int appHashArquivo(const char *caminho, char *hex) {
+  FILE *f = fopen(caminho, "rb");
+  At_Sha s;
+  unsigned char buf[65536];
+  size_t n;
+  if (!f) return 0;
+  at_sha_init(&s);
+  while ((n = fread(buf, 1, sizeof buf, f)) > 0) at_sha_up(&s, buf, n);
+  fclose(f);
+  at_sha_fim(&s, hex);
+  return 1;
+}
+static void appFalhou(void) {
+  SDL_LockMutex(mtx); estado = AT_FALHOU; SDL_UnlockMutex(mtx);
+}
+static int fioInstalarApp(void *arg) {
+  const char *path = getenv("APPIMAGE");
+  char tmp[700], hex[65], ver[32], url[512], esperado[80];
+  FILE *f;
+  int st = 0, ok = 0;
+  long long bytes = 0;
+  AppBaixo b;
+  (void)arg;
+  SDL_LockMutex(mtx);
+  snprintf(ver, sizeof ver, "%s", appVer);
+  snprintf(url, sizeof url, "%s", appUrl);
+  snprintf(esperado, sizeof esperado, "%s", appHash);
+  SDL_UnlockMutex(mtx);
+  if (!path || !path[0] || !url[0]) {
+    printf("[atualizacao] AppImage path or URL missing\n"); fflush(stdout);
+    appFalhou(); return 0;
+  }
+  snprintf(tmp, sizeof tmp, "%s.new", path);
+  f = fopen(tmp, "wb");
+  if (!f) {
+    printf("[atualizacao] cannot write %s\n", tmp); fflush(stdout);
+    appFalhou(); return 0;
+  }
+  memset(&b, 0, sizeof b); b.f = f;
+  ok = rede_baixar_fluxo(url, 600, NULL, appGravar, &b, 0, &st, &bytes);
+  if (fflush(f) != 0) ok = 0;
+  fclose(f);
+  if (!ok || bytes <= 0) {
+    printf("[atualizacao] AppImage download failed (HTTP %d, %lld bytes)\n", st, bytes);
+    fflush(stdout);
+    unlink(tmp); appFalhou(); return 0;
+  }
+  printf("[atualizacao] AppImage downloaded: %lld bytes (HTTP %d)\n", bytes, st);
+  fflush(stdout);
+  SDL_LockMutex(mtx); snprintf(instPasso, sizeof instPasso, "Verificando"); SDL_UnlockMutex(mtx);
+  if (esperado[0]) {
+    if (!appHashArquivo(tmp, hex) || strcasecmp(hex, esperado) != 0) {
+      printf("[atualizacao] AppImage sha256 mismatch\n"); fflush(stdout);
+      unlink(tmp); appFalhou(); return 0;
+    }
+  }
+  SDL_LockMutex(mtx); snprintf(instPasso, sizeof instPasso, "Install"); SDL_UnlockMutex(mtx);
+  chmod(tmp, 0755);
+  if (rename(tmp, path) != 0) {
+    printf("[atualizacao] AppImage rename failed: %s\n", path); fflush(stdout);
+    unlink(tmp); appFalhou(); return 0;
+  }
+  { char linha[48]; snprintf(linha, sizeof linha, "%s\n", ver); dados_gravar("novidades-pendente.txt", linha); }
+  dados_gravar(AT_ARQ, "0\n");
+  printf("[atualizacao] AppImage replaced: %s (ver %s)\n", path, ver); fflush(stdout);
+  SDL_LockMutex(mtx); estado = AT_PRONTO; SDL_UnlockMutex(mtx);
+  return 0;
+}
+static int podeAtualizarApp(void) {
+  return appUrl[0] && appVer[0] && estado == AT_PARADO;
+}
+#else
+static int podeAtualizarApp(void) { return 0; }
+#endif
+
 // Ha um botao de acao (instalar .ipk na LG, ou encenar .so nova no .tpk)?
-static int podeAgir(void) { return podeInstalar() || podeAtualizarTpk() || podeAtualizarApk(); }
+static int podeAgir(void) { return podeInstalar() || podeAtualizarTpk() || podeAtualizarApk() || podeAtualizarApp(); }
 
 // Quanto da para rolar: o que sobra das notas alem da janela. 0 = cabe tudo.
 static float rolarMax(void) {
@@ -1102,6 +1252,13 @@ static void fechar(void) {
   aberto = 0;
   snprintf(s, sizeof s, "%s\n", tagNova);
   dados_gravar(AT_ARQ, s);
+#if defined(NV_LINUX_DESKTOP) && !defined(_WIN32)
+  if (posUpdate) {
+    char p[600];
+    posUpdate = 0;
+    if (dados_caminho(p, sizeof p, "novidades-pendente.txt")) remove(p);
+  }
+#endif
 }
 
 void atualizacao_abrir(void) {
@@ -1160,6 +1317,16 @@ void atualizacao_evento(const SDL_Event *e) {
       else { SDL_LockMutex(mtx); estado = AT_FALHOU; SDL_UnlockMutex(mtx); }
       return;
     }
+#if defined(NV_LINUX_DESKTOP) && !defined(_WIN32)
+    if (podeAtualizarApp() && foco == 0) {
+      SDL_Thread *t;
+      SDL_LockMutex(mtx); estado = AT_INSTALANDO; instPct = 0.0f; instPasso[0] = 0; SDL_UnlockMutex(mtx);
+      t = SDL_CreateThread(fioInstalarApp, "nv-instalar-app", NULL);
+      if (t) { SDL_DetachThread(t); fioInst = t; }
+      else { SDL_LockMutex(mtx); estado = AT_FALHOU; SDL_UnlockMutex(mtx); }
+      return;
+    }
+#endif
 #ifdef NV_TPK
     if (podeAtualizarTpk() && foco == 0) {
       SDL_Thread *t;
@@ -1569,7 +1736,7 @@ void atualizacao_desenhar(Uint32 agora) {
   x = C.x + AT_PADX; w = C.w - 2.0f * AT_PADX;
   // KICKER POR ESTADO (aprovado): disco de 44 com o icone + a marca em caixa
   // alta. Disponivel/Baixando/Instalando no acento, Pronto verde, Falhou vermelho.
-  { const char *kic = "aj_download", *kt = i18n("Atualização disponível");
+  { const char *kic = "aj_download", *kt = posUpdate ? i18n("O que mudou para você") : i18n("Atualização disponível");
     char up[96];
     float yc = C.y + AT_PADY + 22.0f;
     ajustes_acento(&cr, &cg, &cb);
@@ -1593,7 +1760,8 @@ void atualizacao_desenhar(Uint32 agora) {
 
   // TITULO 64/800, "Voce esta na" 26 a 60%, e o resumo 24 a 72%.
   y = C.y + AT_PADY + 44.0f + 18.0f;
-  snprintf(buf, sizeof buf, i18n("Nuvio %s"), tagNova);
+  if (posUpdate) snprintf(buf, sizeof buf, i18n("Novidades da %s"), tagNova);
+  else snprintf(buf, sizeof buf, i18n("Nuvio %s"), tagNova);
   { TxtLinha l = txt_linha(TXT_AJ_NUM64, buf, AT_TX, 255);
     txt_desenhar_alpha(l, x - 1.0f, y + (77.0f - (float)l.h) * 0.5f, ca); y += 77.0f; }
   // A VARIANTE NO CARTAO. Sem isto a pessoa le "Você está na 1.1.2" e vai para
@@ -1773,6 +1941,11 @@ void atualizacao_desenhar(Uint32 agora) {
       botaoAt(bx, yc, 0, i18n("Depois"), NULL, 0.0f, foco == 1 ? 1.0f : 0.0f, ca);
       k2[0] = "\xe2\x86\x91 \xe2\x86\x93"; r2[0] = i18n("Mais notas");
       k2[1] = i18n("Voltar"); r2[1] = i18n("Fechar");
+      if (mais) dicas(xd, yc, k2, r2, 2, ca); else dicas(xd, yc, k2 + 1, r2 + 1, 1, ca);
+    } else if (posUpdate) {
+      float yc = y + 36.0f;
+      k2[0] = "\xe2\x86\x91 \xe2\x86\x93"; r2[0] = i18n("Mais notas");
+      k2[1] = "OK"; r2[1] = i18n("Fechar");
       if (mais) dicas(xd, yc, k2, r2, 2, ca); else dicas(xd, yc, k2 + 1, r2 + 1, 1, ca);
     } else {
       // SEM INSTALADOR NESTA PLATAFORMA: o endereco da pagina e o QR dele.

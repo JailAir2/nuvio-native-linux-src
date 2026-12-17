@@ -2957,28 +2957,45 @@ static Uint32 homeCicloPedidoEm;
 static int homeCicloPedido, homeViuCatalogo;
 static void homePedirFileirasNovas(void) {
   static Uint32 ultimo;
+  static Uint32 espera = 4000u;
+  static int tentativas;
+  static unsigned long assinatura;
   Uint32 agora = SDL_GetTicks();
   int n, i, j, falta = 0;
+  unsigned long assin = 2166136261u;
   if (cat_n_fileiras() > 0) homeViuCatalogo = 1;
   if (!homeViuCatalogo) return;   // first load still running
-  if (agora - ultimo < 1000u) return;
+  if (agora - ultimo < espera) return;
   ultimo = agora;
   n = fil_n();
   if (n < 1) return;
-  for (i = 0; i < n && !falta; i++) {
+  for (i = 0; i < n; i++) {
     const char *ch = fil_chave(i);
     int achou = 0;
     if (!ch || !ch[0] || fil_oculta(ch) || fil_escolhida(ch) < 0) continue;
+    // v3.1.6: only rows the editor puts on Home now. A queued row (home full)
+    // is not requested by discovery by design; counting it here made Home ask
+    // for a full discovery cycle every few seconds, forever.
+    if (fil_estado_chave(ch) != FIL_NA_HOME) continue;
+    for (const unsigned char *q = (const unsigned char *)ch; *q; q++)
+      assin = (assin ^ *q) * 16777619u;
     for (j = 0; j < cat_n_fileiras(); j++) {
       const CatFileira *cf = cat_fileira(j);
       if (cf && !strcmp(cf->chave, ch)) { achou = 1; break; }
     }
     if (!achou) falta = 1;
   }
-  if (!falta) { homeCicloPedido = 0; return; }
+  if (!falta) { homeCicloPedido = 0; tentativas = 0; espera = 4000u; assinatura = 0; return; }
+  // A row with no data (error or empty catalog) may stay without data. Retry
+  // only when the set of chosen rows changes, and stop after three tries:
+  // every cycle costs add-on and Simkl requests (v3.1.6).
+  if (assin != assinatura) { assinatura = assin; tentativas = 0; espera = 4000u; }
+  if (tentativas >= 3) { homeCicloPedido = 0; return; }
   if (homeCicloPedido && agora - homeCicloPedidoEm < 4000u) return;
+  tentativas++;
+  espera = tentativas <= 1 ? 4000u : tentativas == 2 ? 20000u : 60000u;
   homeCicloPedido = 1; homeCicloPedidoEm = agora;
-  printf("[home] new row or catalog without data: discovery cycle\n");
+  printf("[home] new row or catalog without data: discovery cycle %d\n", tentativas);
   fflush(stdout);
   desc_repetir_silencioso();
 }

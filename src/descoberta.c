@@ -1771,7 +1771,9 @@ static int dentroDeColecaoVisivel(const Decl *d) {
 
 static int desligada(const Decl *d) {
   int i;
-  if (dentroDeColecaoVisivel(d)) return 1;
+  // v3.1.6: an explicit add on this TV also wins a visible collection and the
+  // old hidden list, as it already wins the account order.
+  if (dentroDeColecaoVisivel(d) && !fil_adicionada_na_tv(d->chave)) return 1;
   // A escolha feita NA TV (Ajustes -> Fileiras da Home) vem primeiro. Ela e
   // local de proposito e nunca sobe para a conta — a trava esta no topo de
   // catordem.h e repetida em fileiras.h. Sem esta precedencia, desligar uma
@@ -1782,7 +1784,8 @@ static int desligada(const Decl *d) {
   // continua valendo.
   if (catordem_oculta(d->chave, d->desativar) && !fil_adicionada_na_tv(d->chave)) return 1;
   for (i = 0; i < nPrefOff; i++)
-    if (!strcmp(prefOff[i], d->chave) || !strcmp(prefOff[i], d->desativar)) return 1;
+    if (!strcmp(prefOff[i], d->chave) || !strcmp(prefOff[i], d->desativar))
+      return fil_adicionada_na_tv(d->chave) ? 0 : 1;
   return 0;
 }
 
@@ -4181,6 +4184,16 @@ static int ordenarCandidatos(Decl *decls, int nDecl, int *ordem, int nFixas,
       ordem[j] = atual;
     }
     for (k = 0; k < nResto; k++) ordem[nOrdem++] = resto[k];
+  }
+  // v3.1.6: a row the person ADDED on this TV is requested before the saved
+  // snapshot order. Without this a new row falls behind every snapshot row and
+  // the limit cuts it off, so it never gets data and never shows on Home.
+  { int w = 0, depois[DECL_MAX], nDepois = 0, k2;
+    for (k2 = 0; k2 < nOrdem; k2++) {
+      if (fil_adicionada_na_tv(decls[ordem[k2]].chave)) ordem[w++] = ordem[k2];
+      else depois[nDepois++] = ordem[k2];
+    }
+    for (k2 = 0; k2 < nDepois; k2++) ordem[w++] = depois[k2];
   }
   return nOrdem;
 }

@@ -2256,6 +2256,14 @@ int main(int argc, char **argv) {
       // de cursor do webOS ficam la; o que ele traduz em tecla chega a
       // app_evento como se viesse do D-pad.
 #if defined(NV_LINUX_DESKTOP) && !defined(_WIN32)
+      // v3.1.6: the gamepad layer below swallows the press that wakes the
+      // screensaver, so it never became Return. Catch OK here first.
+      if (esmaecer_descanso() &&
+          ((e.type == SDL_CONTROLLERBUTTONDOWN &&
+            (e.cbutton.button == SDL_CONTROLLER_BUTTON_A ||
+             e.cbutton.button == SDL_CONTROLLER_BUTTON_START)) ||
+           (e.type == SDL_JOYBUTTONDOWN && (e.jbutton.button == 0 || e.jbutton.button == 9))))
+        descanso_pedir_abrir();
       if (nv_posix_gamepad_evento((union SDL_Event *)&e)) { /* virou tecla */ }
 #endif
       if (ponteiro_evento(&e, app_evento)) continue;

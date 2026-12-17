@@ -822,6 +822,14 @@ int simkl_perfil(PerfilDados *d) {
     if (!settings || !itens) {
       free(settings); free(itens);
       settings = itens = NULL;
+      // Last saved profile for this account: the stats page still opens when
+      // Simkl is rate limited or offline, or right after the month changes.
+      settings = simkl_cache_ler_token(tk, "prof-last-settings", h);
+      itens = simkl_cache_ler_token(tk, "prof-last-items", h);
+      if (!settings || !itens) {
+        free(settings); free(itens);
+        settings = itens = NULL;
+      }
     }
   }
   if (!settings || !itens) {
@@ -851,6 +859,8 @@ int simkl_perfil(PerfilDados *d) {
       simkl_cache_gravar_token(tkAtual, chave, h, settings);
       snprintf(chave, sizeof chave, "prof-%s-items", tag);
       simkl_cache_gravar_token(tkAtual, chave, h, itens);
+      simkl_cache_gravar_token(tkAtual, "prof-last-settings", h, settings);
+      simkl_cache_gravar_token(tkAtual, "prof-last-items", h, itens);
     }
     memset(tkAtual, 0, sizeof tkAtual);
   }
@@ -922,13 +932,35 @@ static void atividadesInvalidar(void) {
   pthread_mutex_unlock(&travaAtiv);
 }
 
+// Last good activities signature, per Simkl account. When Simkl cannot be
+// reached (quota, network), callers still get the last signature so the copies
+// saved under it (rows, resume, lists, profile) stay readable. v3.1.6
+static void assGuardarDisco(unsigned long conta, unsigned long h) {
+  char nome[64], buf[32];
+  if (!conta || !h) return;
+  snprintf(nome, sizeof nome, "simkl-%08lx-ass.txt", conta);
+  snprintf(buf, sizeof buf, "%08lx\n", h);
+  dados_gravar_leve(nome, buf);
+}
+static unsigned long assLerDisco(unsigned long conta) {
+  char nome[64], *b;
+  unsigned long h = 0;
+  if (!conta) return 0;
+  snprintf(nome, sizeof nome, "simkl-%08lx-ass.txt", conta);
+  b = dados_ler(nome);
+  if (b) { h = (unsigned long)strtoul(b, NULL, 16); free(b); }
+  return h;
+}
+
 static unsigned long atividades(SmkPedido pedido) {
   unsigned long conta = assinar(pedido.aut), h = 0;
   time_t agora = time(NULL);
   int st = 0;
   char *r;
   pthread_mutex_lock(&travaAtiv);
-  if (assRecente && assRecenteEm && agora - assRecenteEm >= 0 && agora - assRecenteEm < 15 &&
+  // Simkl asks clients not to poll /sync/activities like a timer. Five minutes
+  // keeps the cache honest without spending the daily quota (v3.1.6).
+  if (assRecente && assRecenteEm && agora - assRecenteEm >= 0 && agora - assRecenteEm < 300 &&
       assRecenteConta == conta) {
     h = assRecente;
     pthread_mutex_unlock(&travaAtiv);
@@ -942,6 +974,10 @@ static unsigned long atividades(SmkPedido pedido) {
     pthread_mutex_lock(&travaAtiv);
     assRecente = h; assRecenteConta = conta; assRecenteEm = time(NULL);
     pthread_mutex_unlock(&travaAtiv);
+    assGuardarDisco(conta, h);
+  } else {
+    h = assLerDisco(conta);
+    if (h) printf("[simkl] activities unavailable; using the last saved signature\n");
   }
   return h;
 }

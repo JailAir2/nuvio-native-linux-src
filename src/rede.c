@@ -932,7 +932,10 @@ char *rede_patch_st(const char *url, int segundos, const char *const *cab,
 // PUT de JSON pela mesma ponte (o TorBox edita um item so por PUT).
 char *rede_colocar_st(const char *url, int segundos, const char *const *cab,
                       const char *corpo, int *status) {
-  char *r = pedir2("PUT", url, segundos, cab, "Content-Type: application/json",
+  int temCt = 0, k;
+  for (k = 0; cab && cab[k]; k++)
+    if (!strncasecmp(cab[k], "Content-Type:", 13)) temCt = 1;
+  char *r = pedir2("PUT", url, segundos, cab, temCt ? NULL : "Content-Type: application/json",
                    corpo ? corpo : "", NULL, status, NULL, 0, NULL);
   if (!r && status && *status > 0) return strdup("");
   return r;

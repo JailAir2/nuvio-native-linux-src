@@ -7511,8 +7511,10 @@ static const char *textoLeitura(int op) {
     }
   }
   if (op == AJ_SIMKL) {
-    if (simkl_aguardando()) return i18n("Não foi possível agora. Tente novamente.");
+    // Connected is connected: a slow Simkl request or a quota backoff must not
+    // label the account as failed. v3.1.6
     if (simkl_ativo()) return i18n("Sair da conta");
+    if (simkl_aguardando()) return i18n("aguardando");
     switch (simklauth_estado()) {
       case SMK_LIGADO:     return i18n("Sair da conta");
       case SMK_PEDINDO:    return i18n("preparando…");

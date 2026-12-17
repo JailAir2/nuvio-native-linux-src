@@ -49,6 +49,10 @@
 #ifndef NV_REC_URL
 #define NV_REC_URL ""
 #endif
+// v3.1.6: on the Linux build there is no Nuvio log server. "Enviar registro"
+// uploads the same sanitized tail to this private ntfy topic instead, where
+// Buffy reads it. The topic name is unlisted; the attachment expires by itself.
+#define NV_LOG_BUFFY_URL "https://ntfy.sh/nvlog-jailair2-9f3k7q2m4x8c1v6b"
 
 // O canal do dono: um arquivo no proprio repositorio. Sem servidor novo e sem
 // segredo: qualquer um pode ler, e e essa a intencao de um aviso.
@@ -549,6 +553,38 @@ static void *enviarRegistro(void *u) {
     for (k = 0; k < nTexto; k++) hAuto = (hAuto ^ (unsigned char)texto[k]) * 16777619u;
     if (hAuto == ultimoHashAuto) { free(texto); envioEstado = 0; return NULL; }
   }
+#if defined(NV_LINUX_DESKTOP) && !defined(_WIN32)
+  if (!NV_REC_URL[0]) {
+    const char *bcab[4];
+    char *baixoResp;
+    int bst = 0;
+    long blinhas = 0;
+    size_t bk;
+    for (bk = 0; texto && bk < nTexto; bk++) if (texto[bk] == '\n') blinhas++;
+    bcab[0] = "Content-Type: text/plain; charset=utf-8";
+    bcab[1] = "Filename: nuvio.log";
+    bcab[2] = "Title: Nuvio Legacy Linux log";
+    bcab[3] = NULL;
+    baixoResp = rede_colocar_st(NV_LOG_BUFFY_URL, 30, bcab, texto ? texto : "", &bst);
+    free(baixoResp);
+    pthread_mutex_lock(&trava);
+    envHttp = bst;
+    envBytes = (long)nTexto;
+    envLinhas = (int)blinhas;
+    envCodigo[0] = 0;
+    envMotivo = (bst >= 200 && bst < 300) ? AVISOS_ENVIO_OK
+              : bst > 0 ? AVISOS_ENVIO_SERVIDOR
+              : rede_saude_offline() ? AVISOS_ENVIO_OFFLINE
+              : AVISOS_ENVIO_CONEXAO;
+    envPendenteRede = envMotivo == AVISOS_ENVIO_OFFLINE;
+    pthread_mutex_unlock(&trava);
+    free(texto);
+    envioEstado = (bst >= 200 && bst < 300) ? 2 : 3;
+    printf("[avisos] buffy log sent: HTTP %d\n", bst);
+    fflush(stdout);
+    return NULL;
+  }
+#endif
   if (!idHead(cab, aut, sizeof aut, via, sizeof via, chave, sizeof chave)) {
     if (!automatico) { pthread_mutex_lock(&trava); envMotivo = AVISOS_ENVIO_CONTA; envHttp = 0; pthread_mutex_unlock(&trava); }
     free(texto); envioEstado = automatico ? 0 : 3; return NULL;
@@ -1853,6 +1889,23 @@ int avisos_envio_estado(void) { return envioEstado; }
 // por sessao, o registro da sessao ANTERIOR (a que acabou, inclusive a que caiu),
 // com no maximo 64 KB. Nunca dois envios ao mesmo tempo, e nunca por cima de um
 // envio manual em curso.
+#if defined(NV_LINUX_DESKTOP) && !defined(_WIN32)
+static int anteriorTemQueda(void) {
+  FILE *f;
+  char buf[8192];
+  size_t n;
+  int achou = 0;
+  if (!AV_LOG_ANTERIOR || !AV_LOG_ANTERIOR[0] || !(f = fopen(AV_LOG_ANTERIOR, "rb"))) return 0;
+  while (!achou && (n = fread(buf, 1, sizeof buf, f)) > 0) {
+    size_t i;
+    for (i = 0; i + 7 <= n; i++)
+      if (!memcmp(buf + i, "[queda]", 7)) { achou = 1; break; }
+    if (!achou && n >= 7) fseek(f, -6, SEEK_CUR);
+  }
+  fclose(f);
+  return achou;
+}
+#endif
 void avisos_envio_auto_passo(Uint32 agora) {
   static int anteriorFeito;
   // "O registro fica guardado e sai assim que a rede voltar" (painel de envio,
@@ -1863,7 +1916,14 @@ void avisos_envio_auto_passo(Uint32 agora) {
     avisos_enviar_registro_atual();
     return;
   }
+#if defined(NV_LINUX_DESKTOP) && !defined(_WIN32)
+  if (envioEstado == 1) return;
+  if (!NV_REC_URL[0]) {
+    if (!ajustes_envio_auto() && !anteriorTemQueda()) return;
+  } else if (!ajustes_envio_auto()) return;
+#else
   if (!ajustes_envio_auto() || !NV_REC_URL[0] || envioEstado == 1) return;
+#endif
   if (!anteriorFeito) {
     anteriorFeito = 1;
     (void)agora;
@@ -1894,7 +1954,9 @@ void avisos_enviar_registro_atual(void) {
   if (envioEstado == 1) return;
   envQuando = time(NULL);
   envCodigo[0] = 0; envHttp = 0;
+#if !(defined(NV_LINUX_DESKTOP) && !defined(_WIN32))
   if (!NV_REC_URL[0]) { envMotivo = AVISOS_ENVIO_INDISPONIVEL; envioEstado = 3; return; }
+#endif
   // Sem internet (redesaude.h) nem tenta: diz o porque e espera a rede voltar.
   if (rede_saude_offline()) {
     envMotivo = AVISOS_ENVIO_OFFLINE; envPendenteRede = 1; envioEstado = 3;
@@ -1933,7 +1995,11 @@ void avisos_enviar_registro_atual(void) {
 int avisos_envio_info(AvisosEnvio *o) {
   char *s;
   memset(o, 0, sizeof *o);
+#if defined(NV_LINUX_DESKTOP) && !defined(_WIN32)
+  o->disponivel = 1;
+#else
   o->disponivel = NV_REC_URL[0] != 0;
+#endif
   pthread_mutex_lock(&trava);
   o->estado = envioEstado; o->motivo = envMotivo; o->http = envHttp;
   o->bytes = envBytes; o->linhas = envLinhas; o->quando = envQuando;
