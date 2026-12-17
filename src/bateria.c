@@ -367,6 +367,75 @@ static int formaDe(const Ident *id) {
   return BAT_FORMA_GENERICA;
 }
 
+// ------------------------------------------------------------------ desconectar
+
+// Desconecta SO o controle Bluetooth (org.bluez.Device1.Disconnect no aparelho).
+// O Bluetooth do aparelho continua ligado; o controle volta a conectar quando
+// for ligado de novo, porque a pareacao continua guardada.
+static time_t btVerificadoEm;
+static int btConectado;
+
+static int bluezCaminhoControle(char *caminho, size_t tam) {
+  Ident id;
+  if (identidade(&id) && id.mac[0]) {
+    char mc[24];
+    macCaminho(id.mac, mc, sizeof mc);
+    for (int h = 0; h < 4; h++) {
+      snprintf(caminho, tam, "/org/bluez/hci%d/dev_%s", h, mc);
+      if (bluezConectado(caminho) == 1) return 1;
+    }
+  }
+  // Sem MAC no /proc: percorre a arvore do BlueZ atras de um aparelho de jogo conectado
+  {
+    char arvore[2048], saida[256];
+    if (!rodar("busctl --system tree org.bluez", arvore, sizeof arvore)) return 0;
+    for (char *l = arvore, *fim; l && *l; l = fim) {
+      char *f = strchr(l, '\n');
+      fim = f ? f + 1 : NULL;
+      if (f) *f = 0;
+      while (*l == ' ' || *l == '`' || *l == '-' || *l == '|') l++;
+      if (strncmp(l, "/org/bluez/", 11) || !strstr(l, "dev_")) continue;
+      if (bluezConectado(l) != 1) continue;
+      if (bluezProp(l, "org.bluez.Device1", "Class", saida, sizeof saida) > 0) {
+        int cls = numeroNoFim(saida);
+        if ((cls & 0x0F00) == 0x0500) { snprintf(caminho, tam, "%s", l); return 1; }
+      }
+      if (bluezProp(l, "org.bluez.Device1", "Alias", saida, sizeof saida) > 0 &&
+          nomeDeControle(saida)) { snprintf(caminho, tam, "%s", l); return 1; }
+    }
+  }
+  return 0;
+}
+
+// 1 = ha um controle Bluetooth conectado. Guarda o resultado por 5 s para o
+// desenho do player nao chamar o busctl a cada quadro.
+int bateria_bluetooth_conectado(void) {
+  time_t agora = time(NULL);
+  if (agora - btVerificadoEm >= 5) {
+    char caminho[160];
+    btConectado = bluezCaminhoControle(caminho, sizeof caminho);
+    btVerificadoEm = agora;
+  }
+  return btConectado;
+}
+
+// Desconecta o controle Bluetooth. 1 = mandou o pedido ao BlueZ.
+int bateria_desconectar_controle(void) {
+  char caminho[160], cmd[400];
+  if (!bluezCaminhoControle(caminho, sizeof caminho)) {
+    btConectado = 0;
+    btVerificadoEm = time(NULL);
+    return 0;
+  }
+  snprintf(cmd, sizeof cmd, "busctl --system call org.bluez %s org.bluez.Device1 Disconnect", caminho);
+  int ok = rodar(cmd, NULL, 0);
+  btConectado = 0;
+  btVerificadoEm = time(NULL);
+  printf("[bateria] disconnect %s: %s\n", caminho, ok ? "ok" : "failed");
+  fflush(stdout);
+  return ok;
+}
+
 // ------------------------------------------------------------------ o fio
 
 static void publicar(int presente, int nivel, int fonte, int forma, const char *nome) {

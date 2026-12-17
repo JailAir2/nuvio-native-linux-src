@@ -34,5 +34,10 @@ const char *bateria_nome(void);
 // Desenha alinhado a direita em xDir, centrado em yc. Pinta o glifo, a
 // porcentagem e, com foco, o nome do controle.
 void bateria_desenhar(float xDir, float yc, float a);
+// 1 = ha um controle ligado por Bluetooth agora.
+int  bateria_bluetooth_conectado(void);
+// Desliga SO o controle Bluetooth (o Bluetooth do aparelho fica ligado).
+// 1 = pedido enviado ao BlueZ.
+int  bateria_desconectar_controle(void);
 
 #endif

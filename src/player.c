@@ -43,6 +43,7 @@
 #include "extras.h"
 #include "video.h"
 #include "seekprobe.h"
+#include "bateria.h"
 #include "faixas.h"
 #include "gfx.h"
 #include "text.h"
@@ -239,7 +240,7 @@ extern int trakt_scrobble_alvo(int, const TraktScrobbleAlvo *, double, double,
 // Na serie, Anterior/Proximo ficam ao lado do Play; o restante conserva a ordem.
 enum { PLR_PLAY, PLR_CC, PLR_AUDIO, PLR_ASPECTO,
        PLR_FONTES, PLR_EPISODIOS, PLR_PROXIMO, PLR_REINICIAR, PLR_NESTE,
-       PLR_INFO, PLR_TELACHEIA, PLR_NBTNS };
+       PLR_INFO, PLR_TELACHEIA, PLR_DESCONECTAR, PLR_NBTNS };
 
 // Avanco em curso: enquanto vale, posSeg e do DONO e nao do pipeline.
 static int    scrubbing, scrubPassos, scrubTocava, scrubDir, scrubToque;
@@ -3434,6 +3435,7 @@ static int transporteAcoes(PlrAcao a[PLR_NBTNS]) {
   if (temUltimoBotao()) a[n++] = (PlrAcao){PLR_EPISODIOS, 1};
   if (serie) a[n++] = (PlrAcao){PLR_NESTE, 1};
   a[n++] = (PlrAcao){PLR_INFO, 1};
+  if (bateria_bluetooth_conectado()) a[n++] = (PlrAcao){PLR_DESCONECTAR, 1};
 #ifdef NV_LINUX_DESKTOP
   // v2.23 (fix 5B): o botao de tela cheia na fileira, com o mesmo icone da
   // linha "Tela cheia" da barra lateral. O X, o F11 e a barra lateral seguem.
@@ -4302,6 +4304,16 @@ static int ativarBotao(int i, int repetiu) {
 #ifdef NV_LINUX_DESKTOP
     case PLR_TELACHEIA: nv_tela_cheia_alternar(); break;
 #endif
+    case PLR_DESCONECTAR:
+      // So o controle: o Bluetooth do aparelho fica ligado, e o controle
+      // reconecta sozinho quando for ligado de novo. O botao some em seguida.
+      if (bateria_desconectar_controle()) {
+        botao = PLR_PLAY;
+        player_toast_ex("Controle desconectado", 2200, "aj_unlink", 0);
+      } else {
+        player_toast_ex("Nenhum controle Bluetooth conectado", 2200, "aj_triangle-alert", 1);
+      }
+      break;
     case PLR_EPISODIOS:
       if (ehCanal()) pedGuia = 1;
       else if (epE > 0) episodios_abrir(idxAtual(), epT, epE);
@@ -5828,6 +5840,7 @@ static const char *iconeBotao(int i) {
     case PLR_NESTE:     return "pl_users";
     case PLR_INFO:      return "pl_info";
     case PLR_TELACHEIA: return "aj_maximize-2";
+    case PLR_DESCONECTAR: return "aj_unlink";
     default:            return epE > 0 ? "pl_list-video" : "pl_film";
   }
 }
@@ -5843,6 +5856,7 @@ static const char *rotuloBotao(int i) {
     case PLR_NESTE:     return "Neste episódio";
     case PLR_INFO:      return "Informações";
     case PLR_TELACHEIA: return "Tela cheia";
+    case PLR_DESCONECTAR: return "Desconectar controle";
     default:            return ehCanal() ? "Guia" : epE > 0 ? "Epis\xc3\xb3""dios" : "Relacionados";
   }
 }
