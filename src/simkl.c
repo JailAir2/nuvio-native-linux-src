@@ -438,6 +438,12 @@ const char *simkl_rota_historico(int visto) {
 }
 
 // ------------------------------------------------------------ transporte
+static int smkReqNo;
+static void smkLogPedido(char metodo, const char *caminho, int st) {
+  int n = __sync_add_and_fetch(&smkReqNo, 1);
+  printf("[simkl] request #%d: %c %s -> HTTP %d\n", n, metodo, caminho ? caminho : "?", st);
+  fflush(stdout);
+}
 
 // Um pedido a api. `consulta` vai DEPOIS dos tres parametros obrigatorios.
 // `metodo`: 'G' GET, 'P' POST, 'D' DELETE. O token entra so no cabecalho, e
@@ -461,6 +467,7 @@ static char *pedirComToken(char metodo, const char *caminho, const char *consult
   if (metodo == 'P')      r = rede_postar_st(url, 20, cab, corpo ? corpo : "", st);
   else if (metodo == 'D') r = rede_apagar(url, 20, cab, st);
   else                    r = provedorBaixarSt(url, 25, cab, st);
+  smkLogPedido(metodo, caminho, *st);
   return r;
 }
 
@@ -537,6 +544,7 @@ static char *pedir(SmkPedido pedido, char metodo, const char *caminho, const cha
     else {
       int next = -1;
       r = provedorGet(url, 25, cab, st, &next, 1);
+      smkLogPedido(metodo, caminho, *st);
       if (r && *st == 401 && tent == 0 && renovarPedido(&pedido)) {
         free(r); r = NULL; continue;
       }
@@ -549,6 +557,7 @@ static char *pedir(SmkPedido pedido, char metodo, const char *caminho, const cha
         char paged[720]; page = next;
         snprintf(paged, sizeof paged, "%s&page=%d&limit=500", url, page);
         char *part = provedorGet(paged, 25, cab, st, &next, page);
+        smkLogPedido('G', caminho, *st);
         char *a = strchr(all, '['), *b = part ? strchr(part, '[') : NULL;
         if (!a || !b || *st < 200 || *st >= 300) { free(all); free(part); return NULL; }
         const char *ae = js_fim(a), *be = js_fim(b);

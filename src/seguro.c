@@ -14,10 +14,14 @@
 #include <string.h>
 #include "seguro.h"
 #include "dados.h"
+#ifndef NV_VERSAO
+#define NV_VERSAO "dev"
+#endif
 
 static struct {
   int sessao, rapidas, aberta, estavel, perfilSeguro;
   unsigned uptime, avisos;
+  char versao[32];
 } S;
 static SegMud mud[SEG_MAX_MUD];
 static int nMud;
@@ -29,7 +33,7 @@ static void salvar(int leve) {
   char buf[SEG_MAX_MUD * 96 + 128];
   size_t u = 0;
   int i;
-  u += (size_t)snprintf(buf + u, sizeof buf - u, "nvseguro 1\n");
+  u += (size_t)snprintf(buf + u, sizeof buf - u, "nvseguro 2\nv %s\n", NV_VERSAO);
   u += (size_t)snprintf(buf + u, sizeof buf - u, "c %d %d %d %d %d %u %u\n",
                         S.sessao, S.rapidas, S.aberta, S.estavel,
                         S.perfilSeguro, S.uptime, S.avisos);
@@ -51,7 +55,9 @@ static void carregar(void) {
   for (p = t; *p; ) {
     char *fim = strchr(p, '\n');
     if (fim) *fim = 0;
-    if (p[0] == 'c' && p[1] == ' ') {
+    if (p[0] == 'v' && p[1] == ' ') {
+      snprintf(S.versao, sizeof S.versao, "%s", p + 2);
+    } else if (p[0] == 'c' && p[1] == ' ') {
       sscanf(p + 2, "%d %d %d %d %d %u %u", &S.sessao, &S.rapidas, &S.aberta,
              &S.estavel, &S.perfilSeguro, &S.uptime, &S.avisos);
     } else if (p[0] == 'm' && p[1] == ' ' && nMud < SEG_MAX_MUD) {
@@ -86,6 +92,15 @@ const SegDecisao *seguro_iniciar(int anteriorCaiu, long agora, SegAplicar aplica
   dec.ultimoT = S.uptime;
   perfilAnterior = S.perfilSeguro;
 
+  // An update replaces the binary while settings stay on disk. If the version
+  // changed, do not treat an unclean end of the old version as proof against
+  // these settings: confirm them instead of undoing the person's setup.
+  int versaoNova = S.versao[0] && strcmp(S.versao, NV_VERSAO) != 0;
+  if (versaoNova && anteriorCaiu) {
+    printf("[seguro] versao %s -> %s: falha anterior ignorada, ajustes mantidos\n",
+           S.versao, NV_VERSAO);
+    anteriorCaiu = 0;
+  }
   if (anteriorCaiu) {
     // QUEDA RAPIDA = a sessao estava aberta no diario e nunca chegou a 60 s.
     // Sem `aberta` (primeiro arranque desta versao, arquivo apagado) nao ha

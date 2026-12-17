@@ -419,6 +419,8 @@ SmkPoll simklauth_classificar(int st, const char *corpo, char *tk, unsigned tam)
   const char *fim;
   if (tk && tam) tk[0] = 0;
   if (st == 429) return SMK_POLL_LENTO;
+  // A 4xx is a refusal, not a slow network. Repeating it only spends quota.
+  if (st >= 400 && st < 500 && st != 408) return SMK_POLL_NEGADO;
   if (!corpo || st < 200 || st >= 300) return SMK_POLL_FALHA;
   fim = corpo + strlen(corpo);
   if (tk && tam && js_texto(corpo, fim, "access_token", tk, tam) && tk[0]) return SMK_POLL_OK;
