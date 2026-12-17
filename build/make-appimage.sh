@@ -44,11 +44,39 @@ EXCLUI_PADRAO=(
 echo "teste de texto:"
 python3 tools/check_texto.py
 
+MOTOR_DIR="${NUVIO_P2P_MOTOR_DIR:-${NUVIO_P2P_MOTOR:-$HOME/.nuvio-p2p-motor}/linux}"
+# CMake needs the header next to the .so. If the motor folder only has the
+# .so, stage one in build/ with the engine header from this repo.
+MOTOR_CMAKE=""
+if [ "${NUVIO_P2P_MOTOR:-}" != none ]; then
+  if [ -s "$MOTOR_DIR/libnuvio_engine.so" ] && [ -s "$MOTOR_DIR/include/nuvio_engine/nuvio_engine.h" ]; then
+    MOTOR_CMAKE="$MOTOR_DIR"
+  elif [ -s "$MOTOR_DIR/libnuvio_engine.so" ] && [ -s "$RAIZ/engine/include/nuvio_engine/nuvio_engine.h" ]; then
+    MOTOR_CMAKE="$RAIZ/build/p2p-motor"
+    rm -rf "$MOTOR_CMAKE"
+    mkdir -p "$MOTOR_CMAKE/include"
+    cp -a "$RAIZ/engine/include/nuvio_engine" "$MOTOR_CMAKE/include/"
+    cp -a "$MOTOR_DIR/libnuvio_engine.so" "$MOTOR_CMAKE/libnuvio_engine.so"
+  fi
+fi
+
 if [ "$BUILD" = 1 ]; then
-  cmake -S . -B build/linux -DCMAKE_BUILD_TYPE=Release
+  if [ -n "$MOTOR_CMAKE" ]; then
+    cmake -S . -B build/linux -DCMAKE_BUILD_TYPE=Release -DNV_P2P_MOTOR=ON -DNV_P2P_MOTOR_DIR="$MOTOR_CMAKE"
+  else
+    cmake -S . -B build/linux -DCMAKE_BUILD_TYPE=Release -DNV_P2P_MOTOR=OFF
+  fi
   cmake --build build/linux -j"$(nproc)"
 fi
 [ -x "$BIN" ] || { echo "erro: $BIN nao existe" >&2; exit 1; }
+if [ -n "$MOTOR_CMAKE" ]; then
+  # The P2P boundary only compiles with NV_P2P_MOTOR. Without this check an
+  # AppImage can carry the .so while the binary still has no engine at all.
+  if ! grep -q "libnuvio_engine.so missing from the package" "$BIN"; then
+    echo "erro: binario compilado sem o motor P2P (NV_P2P_MOTOR)" >&2
+    exit 1
+  fi
+fi
 
 rm -rf "$APPDIR"
 mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/lib" "$APPDIR/usr/share/nuvio" \
@@ -60,7 +88,6 @@ install -m755 "$BIN" "$APPDIR/usr/bin/$APP"
 # p2pmotor_motor.c a abre por dlopen no diretorio do executavel. Dentro do
 # AppImage esse diretorio e usr/bin, entao a .so mora ali (nao em usr/lib).
 # Sem motor NAO se empacota: ja saiu um linux-v1.1 que so falhava no Deck.
-MOTOR_DIR="${NUVIO_P2P_MOTOR_DIR:-${NUVIO_P2P_MOTOR:-$HOME/.nuvio-p2p-motor}/linux}"
 if [ "${NUVIO_P2P_MOTOR:-}" = none ]; then
   echo "motor P2P: DESLIGADO de proposito (NUVIO_P2P_MOTOR=none)" >&2
 else
