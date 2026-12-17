@@ -1789,20 +1789,23 @@ static void desenhaTeclado(float dy, float a) {
   ajustes_acento(&ar, &ag, &ab);
   for (f = 0; f <= kbFil; f++)
     for (c = 0; c < kbColunas(f); c++) {
-      float k = animTecla[f][c], esc = 1.0f + 0.08f * k;
+      float k = animTecla[f][c];
       GfxRect b = teclaRect(f, c), t;
       const char *s = "", *ic = NULL;
       int tom;
       b.y += dy; b.x += sx;
-      t = (GfxRect){ b.x - b.w * (esc - 1) * 0.5f, b.y - b.h * (esc - 1) * 0.5f, b.w * esc, b.h * esc };
-      // Tecla em repouso: branco a 7 % no vidro, cinza opaco no solido; o foco
-      // e a pilula cheia no acento (foco de botao), como ja era.
-      if (ajustes_vidro()) gfx_cor(t, 0.16f, 1, 1, 1, .07f * a);
-      else gfx_cor(t, 0.16f, .125f, .13f, .153f, a);
+      t = b;
+      // v3.1.4: mesma tecla do teclado da busca. Raio 20, neutro de 7 % no
+      // vidro (o mesmo ajustes_ui_neutro da busca) e pilula cheia no acento,
+      // sem crescer nem brilhar no foco.
+      { const float g = gfx_opacidade_grupo;
+        gfx_opacidade_grupo = g * a * (1.0f - k);
+        ajustes_ui_neutro(t, 20.0f, 0.07f);
+        gfx_opacidade_grupo = g; }
       if (k > 0.01f) {
-        gfx_rect((GfxRect){ t.x - 12, t.y - 12, t.w + 24, t.h + 24 }, 0, GFX_SOMBRA, 1.0f, 0, 0, 0.5f,
-                 ar, ag, ab, 0.28f * k * a);
-        gfx_cor(t, 0.16f, ar, ag, ab, k * a);
+        gfx_rect((GfxRect){ t.x - 14, t.y - 2, t.w + 28, t.h + 30 }, 0, GFX_SOMBRA, 1.0f, 0, 0, 0.5f,
+                 ar, ag, ab, 0.32f * k * a);
+        gfx_cor(t, 20.0f / t.h, ar, ag, ab, k * a);
       }
       if (ponteiro_ativo() && kbAberto) {
 #ifdef NV_TOUCH_UI
@@ -1819,13 +1822,14 @@ static void desenhaTeclado(float dy, float a) {
         case K_FALAR:   ic = "aj_mic"; break;
         case K_TECLADO: ic = "aj_keyboard"; break;
       }
-      tom = (int)anim_mistura(226.0f, (float)ajustes_tinta_foco(), k);
+      tom = (int)anim_mistura(243.0f, (float)ajustes_tinta_foco(), k);
       if (ic) gfx_icone((GfxRect){ t.x + (t.w - 30) * 0.5f, t.y + (t.h - 30) * 0.5f, 30, 30 }, ic,
                         tom / 255.0f, tom / 255.0f, tom / 255.0f, a);
       else {
+        TxtEstilo est = f < kbFil ? TXT_G26B : TXT_AJ_SEG;
         TxtLinha l = spTelefone()
-          ? txt_linha_corta(f < kbFil ? TXT_PAINEL_ITEM : TXT_CAPTION, s, tom, tom, tom, 255, t.w - 12.0f)
-          : txt_linha(f < kbFil ? TXT_PAINEL_ITEM : TXT_CAPTION, s, tom, tom, tom, 255);
+          ? txt_linha_corta(est, s, tom, tom, tom, 255, t.w - 8.0f)
+          : txt_linha(est, s, tom, tom, tom, 255);
         txt_desenhar_alpha(l, t.x + (t.w - l.w) * 0.5f, t.y + (t.h - l.h) * 0.5f, a);
       }
     }

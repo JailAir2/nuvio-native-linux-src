@@ -18,7 +18,7 @@
 
 // Forma do glifo, tirada de vendor:product e do nome. Desenho proprio, de
 // traco, no mesmo peso dos outros icones: nao e logo copiado.
-enum { BAT_FORMA_GENERICA, BAT_FORMA_DS4, BAT_FORMA_DUALSENSE, BAT_FORMA_XBOX };
+enum { BAT_FORMA_GENERICA, BAT_FORMA_DS4, BAT_FORMA_DUALSENSE, BAT_FORMA_XBOX, BAT_FORMA_STEAM, BAT_FORMA_SWITCH };
 // Fonte que deu o numero.
 enum { BAT_FONTE_NENHUMA, BAT_FONTE_BLUEZ, BAT_FONTE_SYSFS, BAT_FONTE_UPOWER };
 

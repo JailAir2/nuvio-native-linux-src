@@ -77,7 +77,10 @@ static int nomeDeControle(const char *n) {
 static int identidade(Ident *id) {
   char texto[8192];
   char *p;
+  Ident reserva;
+  int temReserva = 0;
   memset(id, 0, sizeof *id);
+  memset(&reserva, 0, sizeof reserva);
   arquivoLer("/proc/bus/input/devices", texto, sizeof texto);
   if (!texto[0]) return 0;
   for (p = texto; p && *p; ) {
@@ -109,17 +112,30 @@ static int identidade(Ident *id) {
       }
       bloco = f ? f + 1 : NULL;
     }
-    // controle conhecido pelo nome, ou com MAC de Bluetooth: fica com ele
+    // controle conhecido pelo nome, ou com MAC de Bluetooth: fica com ele.
+    // v3.1.4: o controle embutido do Steam Deck (Valve) fica de reserva: um
+    // controle externo com bateria propria passa na frente dele.
     if (achouNome || (mac[0] && forn > 0)) {
-      snprintf(id->nome, sizeof id->nome, "%s", nome);
-      snprintf(id->mac, sizeof id->mac, "%s", mac);
-      id->fornecedor = forn;
-      id->produto = prod;
-      return 1;
+      if (forn == 0x28de) {
+        if (!temReserva) {
+          snprintf(reserva.nome, sizeof reserva.nome, "%s", nome);
+          snprintf(reserva.mac, sizeof reserva.mac, "%s", mac);
+          reserva.fornecedor = forn;
+          reserva.produto = prod;
+          temReserva = 1;
+        }
+      } else {
+        snprintf(id->nome, sizeof id->nome, "%s", nome);
+        snprintf(id->mac, sizeof id->mac, "%s", mac);
+        id->fornecedor = forn;
+        id->produto = prod;
+        return 1;
+      }
     }
     prox = bloco;
     p = prox;
   }
+  if (temReserva) { *id = reserva; return 1; }
   return 0;
 }
 
@@ -234,7 +250,8 @@ static int sysfsLer(const Ident *id, int *nivel) {
     int doControle = 0;
     if (strcasestr(e->d_name, "sony") || strcasestr(e->d_name, "dualsense") ||
         strcasestr(e->d_name, "dualshock") || strcasestr(e->d_name, "xbox") ||
-        strcasestr(e->d_name, "microsoft") || strcasestr(e->d_name, "hid"))
+        strcasestr(e->d_name, "microsoft") || strcasestr(e->d_name, "hid") ||
+        strcasestr(e->d_name, "steam"))   // v3.1.4: power_supply "steam-<serial>" do hid-steam
       doControle = 1;
     if (!doControle && mc[0] && strcasestr(e->d_name, mc)) doControle = 1;
     if (!doControle) continue;
@@ -294,6 +311,33 @@ static int upowerLer(const Ident *id, int *nivel) {
   return 0;
 }
 
+// Bateria do proprio Steam Deck. O controle embutido (Valve 28de:1205) nao
+// tem bateria separada: ele usa a bateria do aparelho. Le a primeira bateria
+// do sistema (escopo System), nunca as de controle (Device).
+static int bateriaDoAparelho(int *nivel) {
+  DIR *d = opendir("/sys/class/power_supply");
+  struct dirent *e;
+  if (!d) return 0;
+  while ((e = readdir(d)) != NULL) {
+    char caminho[300], tipo[32] = "", escopo[32] = "", cap[32] = "";
+    int v;
+    if (e->d_name[0] == '.') continue;
+    snprintf(caminho, sizeof caminho, "/sys/class/power_supply/%s/type", e->d_name);
+    arquivoLer(caminho, tipo, sizeof tipo);
+    if (strcasecmp(tipo, "Battery")) continue;
+    snprintf(caminho, sizeof caminho, "/sys/class/power_supply/%s/scope", e->d_name);
+    arquivoLer(caminho, escopo, sizeof escopo);
+    if (escopo[0] && !strcasecmp(escopo, "Device")) continue;
+    snprintf(caminho, sizeof caminho, "/sys/class/power_supply/%s/capacity", e->d_name);
+    arquivoLer(caminho, cap, sizeof cap);
+    if (!cap[0]) continue;
+    v = atoi(cap);
+    if (v >= 0 && v <= 100) { *nivel = v; closedir(d); return 1; }
+  }
+  closedir(d);
+  return 0;
+}
+
 // ------------------------------------------------------------------ forma
 
 static int formaDe(const Ident *id) {
@@ -305,6 +349,8 @@ static int formaDe(const Ident *id) {
     return BAT_FORMA_DS4;
   }
   if (id->fornecedor == 0x045e || strcasestr(n, "Xbox")) return BAT_FORMA_XBOX;
+  if (id->fornecedor == 0x28de || strcasestr(n, "Valve") || strcasestr(n, "Steam")) return BAT_FORMA_STEAM;
+  if (id->fornecedor == 0x057e || strcasestr(n, "Switch") || strcasestr(n, "Pro Controller")) return BAT_FORMA_SWITCH;
   return BAT_FORMA_GENERICA;
 }
 
@@ -360,9 +406,15 @@ static void lerUmaVez(void) {
   if (bluezLer(&id, &nivel, nome, sizeof nome) && nivel >= 0) fonte = BAT_FONTE_BLUEZ;
   else if (sysfsLer(&id, &nivel)) fonte = BAT_FONTE_SYSFS;
   else if (upowerLer(&id, &nivel)) fonte = BAT_FONTE_UPOWER;
+  // v3.1.4: o controle embutido do Steam Deck usa a bateria do aparelho.
+  else if (id.fornecedor == 0x28de && (id.produto == 0x1205 || strcasestr(id.nome, "Steam Deck"))) {
+    if (bateriaDoAparelho(&nivel)) fonte = BAT_FONTE_SYSFS;
+  }
 
   forma = formaDe(&id);
   if (!nome[0]) snprintf(nome, sizeof nome, "%s", id.nome);
+  // O nome cru do /proc e "Valve Software Steam Controller": na tela fica curto.
+  if (id.fornecedor == 0x28de && id.produto == 0x1205) snprintf(nome, sizeof nome, "%s", "Steam Deck");
 
   if (nivel < 0) {
     publicar(1, -1, BAT_FONTE_NENHUMA, forma, nome);
@@ -463,51 +515,46 @@ static void contorno(float x, float y, float w, float h, float r, float g, float
 // O glifo do controle: traco proprio, sem logo copiado. Cada forma e um
 // contorno com os dois analógicos; o DualSense leva as duas alças maiores.
 static void glifo(int forma, float x, float y, float a, float r, float g, float b) {
-  const float w = 26.0f, h = 15.0f;
+  // v3.1.4: cada controle tem o seu icone, um PNG branco com alfa em
+  // art/icones (mesmo caminho de gfx_icone dos outros icones do app):
+  //   pad_ds4, pad_dualsense, pad_xbox, pad_steamdeck.
+  // O controle desconhecido continua no desenho de traco de antes.
+  const char *ic = NULL;
   switch (forma) {
-    case BAT_FORMA_DS4:
-      contorno(x, y, w, h, r, g * 0.98f, b, a);
-      gfx_cor((GfxRect){ x + 5.0f, y + 5.5f, 4.0f, 4.0f }, 2.0f, r, g, b, a);
-      gfx_cor((GfxRect){ x + 17.0f, y + 5.5f, 4.0f, 4.0f }, 2.0f, r, g, b, a);
-      break;
-    case BAT_FORMA_DUALSENSE:
-      contorno(x, y - 1.0f, w, h + 3.0f, r, g, b, a);
-      gfx_cor((GfxRect){ x + 5.0f, y + 4.5f, 4.5f, 4.5f }, 2.25f, r, g, b, a);
-      gfx_cor((GfxRect){ x + 16.5f, y + 4.5f, 4.5f, 4.5f }, 2.25f, r, g, b, a);
-      barra(x + 10.5f, y + 5.0f, 5.0f, 1.6f, r, g, b, a);
-      break;
-    case BAT_FORMA_XBOX:
-      contorno(x + 1.0f, y + 2.0f, w - 2.0f, h - 2.0f, r, g, b, a);
-      gfx_cor((GfxRect){ x + 6.0f, y + 7.0f, 4.0f, 4.0f }, 2.0f, r, g, b, a);
-      gfx_cor((GfxRect){ x + 16.0f, y + 4.5f, 4.0f, 4.0f }, 2.0f, r, g, b, a);
-      break;
-    default:
-      contorno(x, y, w, h, r, g, b, a);
-      barra(x + w * 0.5f - 2.5f, y + 4.0f, 5.0f, 1.6f, r, g, b, a);
-      barra(x + w * 0.5f - 0.8f, y + 2.2f, 1.6f, 5.2f, r, g, b, a);
-      break;
+    case BAT_FORMA_DS4:       ic = "pad_ds4"; break;
+    case BAT_FORMA_DUALSENSE: ic = "pad_dualsense"; break;
+    case BAT_FORMA_XBOX:      ic = "pad_xbox"; break;
+    case BAT_FORMA_STEAM:     ic = "pad_steamdeck"; break;
+    case BAT_FORMA_SWITCH:    ic = "pad_switchpro"; break;
+    default:                  ic = "pad_generic"; break;
   }
+  if (ic) {
+    // A caixa e 26 x 26 (o icone e quadrado); o desenho ocupa ~26 x 15 dentro.
+    gfx_icone((GfxRect){ x, y, 26.0f, 26.0f }, ic, r, g, b, a);
+    return;
+  }
+  { const float w = 26.0f, h = 15.0f;
+    y += 5.5f;
+    contorno(x, y, w, h, r, g, b, a);
+    barra(x + w * 0.5f - 2.5f, y + 4.0f, 5.0f, 1.6f, r, g, b, a);
+    barra(x + w * 0.5f - 0.8f, y + 2.2f, 1.6f, 5.2f, r, g, b, a); }
 }
 
-// Pilula de carga: contorno com o nub, cheia ate o nivel.
-static void pilula(float x, float y, float a, int nivel, float r, float g, float b) {
-  const float w = 24.0f, h = 11.0f;
-  contorno(x, y, w, h, r, g, b, a);
-  barra(x + w + 1.0f, y + 3.0f, 2.0f, h - 6.0f, r, g, b, a);    // o nub
-  if (nivel > 0) {
-    float cheio = (w - 5.0f) * ((float)nivel / 100.0f);
-    if (cheio < 1.0f) cheio = 1.0f;
-    barra(x + 2.5f, y + 2.5f, cheio, h - 5.0f, r, g, b, a * 0.9f);
-  }
+// Pilula de carga: os mesmos icones Lucide do resto do app (aj_battery*),
+// no traco 2/24 e no branco da ilha. O desenho a mao de antes saiu.
+static const char *iconeBateria(int nivel) {
+  if (nivel < 0) return "aj_battery";
+  if (nivel < 20) return "aj_battery-low";
+  if (nivel < 60) return "aj_battery-medium";
+  return "aj_battery-full";
 }
 
 void bateria_desenhar(float xDir, float yc, float a) {
   int nivel, forma, fonte;
-  const char *nome;
   char txt[96];
   TxtLinha linha;
   float x, largura;
-  float cr = 0.95f, cg = 0.95f, cb = 0.94f;   // o mesmo branco da ilha
+  float cr = 0.953f, cg = 0.949f, cb = 0.937f;   // o mesmo branco da ilha (243,242,239)
   int baixa;
   if (a < 0.01f) return;
   if (!ajustes_bateria_ligada()) return;
@@ -515,7 +562,6 @@ void bateria_desenhar(float xDir, float yc, float a) {
   nivel = bateria_nivel();
   forma = bateria_forma();
   fonte = bateria_fonte();
-  nome = bateria_nome();
   baixa = nivel >= 0 && nivel < 20;
   if (baixa) { cr = 1.0f; cg = 0.45f; cb = 0.42f; }
 
@@ -523,19 +569,13 @@ void bateria_desenhar(float xDir, float yc, float a) {
   else snprintf(txt, sizeof txt, "%d%%", nivel);
   linha = txt_linha(TXT_ILHA_CORPO, txt, (int)(cr * 255), (int)(cg * 255), (int)(cb * 255), 255);
 
-  largura = 26.0f + 8.0f + 26.0f + 8.0f + (float)linha.w;
-  if (ilha_relogio_focado() && nome[0]) largura += 10.0f + (float)txt_largura(TXT_CAPTION2, nome);
+  largura = 26.0f + 8.0f + 24.0f + 8.0f + (float)linha.w;
   x = xDir - largura;
 
-  glifo(forma, x, yc - 9.0f, a * 0.92f, cr, cg, cb);
+  glifo(forma, x, yc - 13.0f, a * 0.92f, cr, cg, cb);
   x += 26.0f + 8.0f;
-  pilula(x, yc - 6.5f, a * 0.92f, nivel < 0 ? 0 : nivel, cr, cg, cb);
-  x += 26.0f + 8.0f;
+  gfx_icone((GfxRect){ x, yc - 12.0f, 24.0f, 24.0f }, iconeBateria(nivel), cr, cg, cb, a * 0.92f);
+  x += 24.0f + 8.0f;
   txt_desenhar_alpha(linha, x, yc - (float)linha.h * 0.5f, a);
-  x += (float)linha.w;
-  if (ilha_relogio_focado() && nome[0]) {
-    TxtLinha nl = txt_linha_corta(TXT_CAPTION2, nome, (int)(cr * 255), (int)(cg * 255), (int)(cb * 255), 255, 220.0f);
-    txt_desenhar_alpha(nl, x + 10.0f, yc - (float)nl.h * 0.5f, a * 0.75f);
-  }
   (void)fonte;
 }

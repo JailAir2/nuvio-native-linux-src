@@ -4054,6 +4054,9 @@ int app_teclado_na_tela(void) {
   // desktop/TV. Sem isto o teclado_aberto() ficava falso e o Quadrado caia
   // no F11, alternando tela cheia em vez de apagar a letra.
   if (tela == TELA_BUSCA) return 1;
+  // v3.1.4: a busca de Ajustes (spotlight) tem teclado proprio (kbAberto) e
+  // nao passa por teclado_aberto(); sem isto o Quadrado virava F11 ali.
+  if (spot_teclado_app_aberto()) return 1;
   return 0;
 }
 

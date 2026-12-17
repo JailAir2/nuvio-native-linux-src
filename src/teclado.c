@@ -1655,10 +1655,11 @@ static void teDesenhar(Uint32 agora) {
       // a tecla fica ERGUIDA, e o estado dela, nao o foco.
       int ligada = (kc == TE_K_CAIXA && caixa) || (kc == TE_K_SINAIS && camada) ||
                    (pcLayout && extra && c == 0 && pcShift);
-      // As teclas de camada sao largas: 10% de 848 px passaria da ilha.
-      float esc = 1.0f + (extra ? 0.0f : TE_ESCALA * k * (cam ? 0.3f : 1.0f));
-      float alfaTxt = 0.9f;
-      TxtEstilo est = TXT_AJ_TIT28;
+      // v3.1.4: mesma tecla do teclado da busca: nao cresce no foco e usa a
+      // mesma letra (TXT_G26B) e o mesmo rotulo de comando (TXT_AJ_SEG).
+      float esc = 1.0f;
+      float alfaTxt = (k >= 0.5f ? 1.0f : 0.9f);
+      TxtEstilo est = TXT_G26B;
       GfxRect t;
       const char *s;
       char ch[2];
@@ -1668,10 +1669,10 @@ static void teDesenhar(Uint32 agora) {
       t.w = base.w * esc; t.h = base.h * esc;
       t.x = base.x - (t.w - base.w) * 0.5f;
       t.y = base.y - (t.h - base.h) * 0.5f;
-      if (extra) teNeutro(t, t.h * 0.5f, 0.08f, 0.141f, 0.149f, 0.173f, a);
+      if (extra) teNeutro(t, 20.0f, 0.07f, 0.125f, 0.129f, 0.153f, a);
       else if (ligada) teNeutro(t, 20.0f * esc, 0.17f, 0.235f, 0.243f, 0.275f, a);
       else teNeutro(t, 20.0f * esc, 0.07f, 0.125f, 0.129f, 0.153f, a);
-      if (k > 0.01f) teAcento(t, extra ? t.h * 0.5f : 20.0f * esc, k, a);
+      if (k > 0.01f) teAcento(t, 20.0f * esc, k, a);
       if (ehAtalho(f)) { s = ATALHOS_EMAIL[c]; est = TXT_AJ_ESTADO; }
       else if (cam) {
         est = TXT_AJ_SEG;
@@ -1682,7 +1683,7 @@ static void teDesenhar(Uint32 agora) {
           // esta na dica da base. Na camada de sinais nao ha letra para
           // mudar: a seta esmaece.
           s = caixa == 2 ? "\xE2\x87\xAA" : "\xE2\x87\xA7";   // U+21EA, U+21E7 (Inter)
-          est = TXT_AJ_TIT28;
+          est = TXT_G26B;
           alfaTxt = camada ? 0.4f : (caixa ? 1.0f : 0.85f);
         } else if (kc == TE_K_SINAIS) { s = camada ? "abc" : "#+="; alfaTxt = 0.85f; }
         else { s = i18n("espaço"); alfaTxt = 0.85f; }
