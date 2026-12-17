@@ -15,7 +15,7 @@
 #include "text.h"
 
 #define BAT_PRIMEIRA_S  2
-#define BAT_INTERVALO_S 60
+#define BAT_INTERVALO_S 15
 #define BAT_LINHA       256
 
 // O que o fio publica. Tudo protegido por batMt.
@@ -180,6 +180,13 @@ static int numeroNoFim(const char *s) {
   return v;
 }
 
+// -1 = BlueZ nao respondeu, 0 = desconectado, 1 = conectado.
+static int bluezConectado(const char *caminho) {
+  char saida[256];
+  if (bluezProp(caminho, "org.bluez.Device1", "Connected", saida, sizeof saida) <= 0) return -1;
+  return strstr(saida, "true") ? 1 : 0;
+}
+
 static int bluezLer(const Ident *id, int *nivel, char *nome, size_t tamNome) {
   char caminho[160], saida[256];
   if (id->mac[0]) {
@@ -187,6 +194,7 @@ static int bluezLer(const Ident *id, int *nivel, char *nome, size_t tamNome) {
     macCaminho(id->mac, mc, sizeof mc);
     for (int h = 0; h < 4; h++) {
       snprintf(caminho, sizeof caminho, "/org/bluez/hci%d/dev_%s", h, mc);
+      if (bluezConectado(caminho) == 0) continue;   // stale entry after the pad turns off
       if (bluezProp(caminho, "org.bluez.Battery1", "Percentage", saida, sizeof saida) < 0) continue;
       int v = numeroNoFim(saida);
       if (v < 0 || v > 100) continue;
@@ -217,6 +225,7 @@ static int bluezLer(const Ident *id, int *nivel, char *nome, size_t tamNome) {
       while (*l == ' ' || *l == '`' || *l == '-' || *l == '|') l++;
       if (strncmp(l, "/org/bluez/", 11) || !strstr(l, "dev_")) continue;
       tentativas++;
+      if (bluezConectado(l) != 1) continue;   // only a connected pad counts
       if (bluezProp(l, "org.bluez.Battery1", "Percentage", saida, sizeof saida) < 0) continue;
       int v = numeroNoFim(saida);
       if (v < 0 || v > 100) continue;
