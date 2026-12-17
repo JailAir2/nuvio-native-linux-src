@@ -2,6 +2,7 @@
 // ela existe (sem Trakt, o "+" nao guardava nada) e por que ela nao e uma
 // quarta superficie de biblioteca.
 #include "salvos.h"
+#include "addonevent.h"
 #include "ajustes.h"
 #include "dados.h"
 #include <stdio.h>
@@ -395,6 +396,12 @@ static int definir(const CatItem *ci, int salvo, int gesto) {
   }
   revisao++;
   gravar();
+  if (gesto) {
+    char idTitulo[64];
+    salvos_id_titulo(ci->imdb, idTitulo, sizeof idTitulo);
+    ae_library_evento(ci->tipo[0] ? ci->tipo : "movie", idTitulo,
+                       salvo ? "libraryAdd" : "libraryRemove", NULL);
+  }
   return 1;
 }
 

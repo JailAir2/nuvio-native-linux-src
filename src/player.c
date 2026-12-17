@@ -95,6 +95,7 @@ extern int cat_episodio_existe_final(int, const char *, int, int) NV_PERFIL_OPCI
 extern int trakt_scrobble_alvo(int, const TraktScrobbleAlvo *, double, double,
                               double, int) NV_PERFIL_OPCIONAL;
 #include "watchstate_envio.h"
+#include "addonevent.h"
 #include "perfisessao.h"
 #include "sync.h"
 #include "parental.h"
@@ -2534,6 +2535,9 @@ static void wsEmitir(int ev, int played, int duracaoBoa) {
   e.durMs = duracaoBoa && isfinite(duracaoSeg) && duracaoSeg >= 120.0f ?
             (long long)((double)duracaoSeg * 1000.0) : 0;
   wsenvio_emitir(&e);
+  if (ev == WS_START) ae_player_evento(e.tipo, e.videoId, "start", e.posMs, e.durMs);
+  else if (ev == WS_PAUSE) ae_player_evento(e.tipo, e.videoId, "pause", e.posMs, e.durMs);
+  else if (ev == WS_STOP) ae_player_evento(e.tipo, e.videoId, "stop", e.posMs, e.durMs);
 }
 
 // A sessao ainda e a do snapshot? (troca de episodio sem passar por fecharSessao)

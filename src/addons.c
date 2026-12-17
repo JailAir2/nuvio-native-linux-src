@@ -29,6 +29,7 @@
 #include "legextras.h"
 #include "watchstate.h"
 #include "watchstate_envio.h"
+#include "addonevent.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -95,6 +96,7 @@ static struct {
   char streamTipos[64];
   char streamPref[ADD_PREF_MAX][ADD_PREF_TAM]; int nStreamPref;
   WsDecl ws;     // resource "watch_state" v2 (watchstate.h); zerado = nao participa
+  AddonEventosDecl tr; // resources "player" and "library" (addonevent.h)
 } addon[ADD_MAX];
 static pthread_mutex_t addonTrava = PTHREAD_MUTEX_INITIALIZER;
 static uint64_t statsEscopo;
@@ -2061,6 +2063,13 @@ int addons_watchstate(int i, WsDecl *out) {
   return 1;
 }
 
+int addons_tracking(int i, AddonEventosDecl *out) {
+  if (i < 0 || i >= nAddon || !addon[i].ativo || !out) return 0;
+  if (!addon[i].tr.player.ativo && !addon[i].tr.library.ativo) return 0;
+  *out = addon[i].tr;
+  return 1;
+}
+
 static int identidadeDoManifesto(int i, const char *corpo) {
   char id[sizeof addon[i].id];
   if (corpo && js_texto_raiz(corpo, "id", id, sizeof id) && id[0]) {
@@ -2161,6 +2170,7 @@ static void capacidadesDoManifesto(int i, const char *corpo) {
     if (js_texto_raiz(corpo, "name", nome, sizeof nome) && nome[0])
       snprintf(addon[i].nome, sizeof addon[i].nome, "%s", nome); }
   ws_decl_ler(corpo, &addon[i].ws);   // antes dos retornos cedo, como o id
+  ae_decl_ler(corpo, &addon[i].tr);
   // CATALOGOS DE CANAL, antes do retorno cedo de "resources": um manifesto
   // sem resources legivel ainda declara catalogs[], e o guia precisa deles.
   { const char *p = js_array(corpo, NULL, "catalogs");

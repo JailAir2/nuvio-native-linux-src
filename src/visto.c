@@ -1,4 +1,5 @@
 #include "visto.h"
+#include "addonevent.h"
 #include "perfisessao.h"
 #include "trakt.h"
 #include "simkl.h"
@@ -73,21 +74,29 @@ int visto_reenviar(const char *imdb, const char *tipo, const VistoPar *pares, in
 
 void visto_iniciar(void) { contapend_reenviar_com(visto_reenviar); }
 
+static pthread_mutex_t envioTrava = PTHREAD_MUTEX_INITIALIZER;
+
 int visto_episodios_ja(const char *imdb, const char *tipo, const VistoPar *pares,
                        int n, int visto, int destinos) {
   int ok = 1;
   if (!imdb || !imdb[0] || !pares || n < 1) return 0;
   if (n > VT_LOTE) n = VT_LOTE;
+  pthread_mutex_lock(&envioTrava);
   NvPerfilSessao sessao = nv_perfil_sessao_ler();
-  if (!nv_perfil_sessao_travar(sessao)) return 0;
+  if (!nv_perfil_sessao_travar(sessao)) { pthread_mutex_unlock(&envioTrava); return 0; }
   long long ms = contapend_gesto(imdb, tipo, pares, n, visto, destinos, NULL, 0);
+  nv_perfil_sessao_destravar();
   // Ordem: Trakt, Simkl, conta. Nenhum depende do outro; a falha de um nao
-  // impede os seguintes (cada um diz no log o que aconteceu).
+  // impede os seguintes (cada um diz no log o que aconteceu). A rede corre
+  // sem a trava de publicacao do perfil.
   int trackers = destinos & (VISTO_TRAKT | VISTO_SIMKL);
   int enviados = visto_reenviar(imdb, tipo, pares, n, visto, trackers, NULL, 0, NULL);
-  contapend_confirmar_gesto(imdb, pares, n, ms, enviados);
+  if (nv_perfil_sessao_travar(sessao)) {
+    contapend_confirmar_gesto(imdb, pares, n, ms, enviados);
+    nv_perfil_sessao_destravar();
+  } else enviados = 0;
   ok &= enviados == trackers;
-  nv_perfil_sessao_destravar();
+  pthread_mutex_unlock(&envioTrava);
   // A CONTA PASSA PELO JORNAL (contapend.c): o gesto fica em disco antes da
   // rede e so sai de la com 2xx. Era uma RPC solta — sem rede, a marca se
   // perdia. Quem ja registrou (visto_episodios) manda VISTO_CONTA_JORNAL.
@@ -101,16 +110,21 @@ int visto_titulo_ja(const char *imdb, const char *tipo, const int *temporadas,
                     int nt, int visto, int destinos) {
   int ok = 1;
   if (!imdb || !imdb[0]) return 0;
+  pthread_mutex_lock(&envioTrava);
   NvPerfilSessao sessao = nv_perfil_sessao_ler();
-  if (!nv_perfil_sessao_travar(sessao)) return 0;
+  if (!nv_perfil_sessao_travar(sessao)) { pthread_mutex_unlock(&envioTrava); return 0; }
   long long ms = contapend_gesto(imdb, tipo, NULL, 0, visto, destinos, temporadas, nt);
+  nv_perfil_sessao_destravar();
   int trackers = destinos & (VISTO_TRAKT | VISTO_SIMKL);
   int enviados = visto_reenviar(imdb, tipo, NULL, 0, visto, trackers,
                                 temporadas, nt, NULL);
-  contapend_confirmar_gesto(imdb, NULL, 0, ms, enviados);
-  if (enviados) ok &= contapend_reenviar_overrides(imdb, ms) >= 0;
+  if (nv_perfil_sessao_travar(sessao)) {
+    contapend_confirmar_gesto(imdb, NULL, 0, ms, enviados);
+    if (enviados) ok &= contapend_reenviar_overrides(imdb, ms) >= 0;
+    nv_perfil_sessao_destravar();
+  } else enviados = 0;
   ok &= enviados == trackers;
-  nv_perfil_sessao_destravar();
+  pthread_mutex_unlock(&envioTrava);
   if (destinos & VISTO_CONTA) {
     ok &= contapend_enviar() >= 0 ? 1 : 0;
   }
@@ -133,9 +147,12 @@ typedef struct {
 static void *fio(void *u) {
   Envio *e = (Envio *)u;
   // The UI/journal already received the gesture before this worker started.
-  // Serialize tracker writes with retries through confirmation.
-  // ponytail: profile-wide gate; use per-item gates if write throughput matters.
-  if (!nv_perfil_sessao_travar(e->sessao)) { free(e); return NULL; }
+  // Serialize tracker writes with retries through confirmation. The profile
+  // publication lock covers only journal work; network calls run without it.
+  pthread_mutex_lock(&envioTrava);
+  if (!nv_perfil_sessao_travar(e->sessao)) {
+    pthread_mutex_unlock(&envioTrava); free(e); return NULL;
+  }
   // Keep only journal entries still owned by this queued gesture.
   int n = 0, temAlvoTrakt = 0;
   for (int i = 0; i < e->n; i++)
@@ -148,8 +165,10 @@ static void *fio(void *u) {
   e->n = n;
   if (e->temAlvoTrakt) e->temAlvoTrakt = temAlvoTrakt;
   if (e->titulo ? !contapend_gesto_atual(e->imdb, 0, 0, e->ms) : !n) {
-    nv_perfil_sessao_destravar(); free(e); return NULL;
+    nv_perfil_sessao_destravar();
+    pthread_mutex_unlock(&envioTrava); free(e); return NULL;
   }
+  nv_perfil_sessao_destravar();
   // A catalog revision during identity capture makes this Trakt batch unsafe.
   // Mark that destination handled in the retry journal without sending a
   // potentially wrong numeric pair later; independent destinations proceed.
@@ -173,9 +192,12 @@ static void *fio(void *u) {
            : simkl_episodios_marcar(e->imdb, e->pares, e->n, e->visto);
     if (ok) enviados |= VISTO_SIMKL;
   }
-  contapend_confirmar_gesto(e->imdb, e->pares, e->n, e->ms, enviados);
-  if (e->titulo && enviados) contapend_reenviar_overrides(e->imdb, e->ms);
-  nv_perfil_sessao_destravar();
+  if (nv_perfil_sessao_travar(e->sessao)) {
+    contapend_confirmar_gesto(e->imdb, e->pares, e->n, e->ms, enviados);
+    if (e->titulo && enviados) contapend_reenviar_overrides(e->imdb, e->ms);
+    nv_perfil_sessao_destravar();
+  }
+  pthread_mutex_unlock(&envioTrava);
   if (e->destinos & VISTO_CONTA) contapend_enviar(); // each journal record owns its account/profile
   memset(e, 0, sizeof *e);
   free(e);
@@ -240,6 +262,18 @@ static int episodiosEnviar(int indice, const char *imdb, const char *tipo,
 }
 int visto_episodios(const char *imdb, const char *tipo, const VistoPar *pares,
                     int n, int visto, int destinos) {
+  if (imdb && imdb[0] && pares && n > 0) {
+    char lids[VT_LOTE][96];
+    const char *ptrs[VT_LOTE];
+    int i, qtd = n < VT_LOTE ? n : VT_LOTE;
+    for (i = 0; i < qtd; i++) {
+      snprintf(lids[i], sizeof lids[i], "%s:%d:%d", imdb,
+               (int)pares[i].temporada, (int)pares[i].episodio);
+      ptrs[i] = lids[i];
+    }
+    ae_library_episodios(tipo && tipo[0] ? tipo : "series", imdb,
+                         visto ? "watched" : "unwatched", ptrs, qtd);
+  }
   return episodiosEnviar(-1, imdb, tipo, pares, n, visto, destinos);
 }
 int visto_episodios_item(int indice, const char *imdb, const char *tipo,
@@ -249,6 +283,8 @@ int visto_episodios_item(int indice, const char *imdb, const char *tipo,
 int visto_titulo(const char *imdb, const char *tipo, const int *temporadas,
                  int nt, int visto, int destinos) {
   if (!imdb || !imdb[0]) return 0;
+  ae_library_evento(tipo && tipo[0] ? tipo : "movie", imdb,
+                    visto ? "watched" : "unwatched", NULL);
   NvPerfilSessao sessao = nv_perfil_sessao_ler();
   if (!nv_perfil_sessao_travar(sessao)) return 0;
   vistoep_titulo_gesto(imdb, visto);

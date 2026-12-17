@@ -12,6 +12,7 @@
 #ifndef NV_ADDONS_H
 #define NV_ADDONS_H
 #include "watchstate.h"
+#include "addonevent.h"
 #include "addonurl.h"
 #include "fontefalha.h"
 #include <stdint.h>
@@ -321,6 +322,8 @@ int  addons_aceita_id(int i, const char *tipo, const char *id);
 // declaracao para `out` e devolve 1; 0 = nao participa. Quem empurra e
 // watchstate.c, que cruza isto com tipo/ids/evento (ws_decl_aceita).
 int  addons_watchstate(int i, WsDecl *out);
+// The addon declares the Nuvio tracking "player" or "library" resource.
+int  addons_tracking(int i, AddonEventosDecl *out);
 // Protege snapshots de base/identidade/declaracao com a mesma trava dos
 // escritores da lista e do manifesto. Soltar antes de rede ou wsenvio_podar.
 void addons_lista_travar(void);
