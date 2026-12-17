@@ -314,8 +314,11 @@ static int    imagemVista;
 static Uint32 tocandoVisto;
 #endif
 int trailer_suportado(void) {
-#if defined(__APPLE__) || defined(NV_LINUX_DESKTOP)
+#if defined(__APPLE__)
   return falso != 0;
+#elif defined(NV_LINUX_DESKTOP)
+  // Linux desktop: libmpv shares the player's video texture (NV_TEM_MPV).
+  return 1;
 #else
   // O FRACASSO NAO TRAVA, MAS TEM TETO. O deploy mata o processo e relanca
   // em seguida, e o hub LS2 pode demorar para soltar o nome anterior; so o
