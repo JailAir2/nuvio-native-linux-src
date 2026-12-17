@@ -3113,6 +3113,13 @@ static void sincronizarFileiras(void) {
   static Fileira antigas[MAX_FIL];
   int nAntigas = nFileiras;
   memcpy(antigas, fileiras, sizeof antigas);
+  // v3.1.3: o cartao aberto pelo foco nao pode fechar quando a home remonta
+  // (chegada de catalogo, sync). Guarda a CHAVE da fileira aberta e a coluna.
+  char expChave[FIL_CHAVE] = "";
+  int expColunaAntiga = expColuna;
+  float expAbreAntiga = expAbre;
+  if (expFileira >= 0 && expFileira < nFileiras && expAbre > 0.0f)
+    snprintf(expChave, sizeof expChave, "%s", fileiras[expFileira].chave);
 #ifdef NV_TOUCH_UI
   int livresAntes[MAX_FIL], toqueAntes = toqueFileira;
   memcpy(livresAntes, toqueLivreX, sizeof livresAntes);
@@ -3619,6 +3626,13 @@ static void sincronizarFileiras(void) {
         break;
       }
   expFileira = expColuna = -1; expAbre = 0.0f;
+  if (expChave[0]) {
+    for (r = 0; r < nFileiras; r++)
+      if (!strcmp(fileiras[r].chave, expChave)) {
+        expFileira = r; expColuna = expColunaAntiga; expAbre = expAbreAntiga;
+        break;
+      }
+  }
   homeAtualizarReferenciasArte();
   if (nFileiras < 1) return;
   {
@@ -7875,6 +7889,8 @@ static void homeResidencia(void) {
       int idx = fileiraItemIndice(&fileiras[r], c);
       tex_residencia_marcar(arte_por_identidade(idx,
         (tipo == FILEIRA_CONTINUE || tipo == FILEIRA_RETORNO) ? 3 : deitado), r);
+      // Expanded cards may have a second cached landscape variant.
+      if (!deitado) tex_residencia_marcar(arte_por_identidade(idx, 1), r);
     }
   }
 }
@@ -8349,13 +8365,12 @@ static void home_desenhar_(Uint32 agora) {
           // de `landscapePoster` -> `background` -> `backdrop` -> `poster`
           // (homeScreen.js:3155), nao do poster 2:3 — usar o retrato aqui faria o
           // shader recortar a cabeca de todo mundo para caber em 16:9.
-          // O cartao focado fica sempre no retrato, mesmo aberto. Um poster
-          // deitado no meio da animacao traz outra arte do addon e o card
-          // gira para paisagem e volta (o loop do bug). Soo um cartao de fato
-          // deitado, ou uma linha de continuacao/retorno, pede arte deitada.
+          // Aberto, o card mostra a arte DEITADA: e para isso que ele abre.
+          // A troca acontece na metade do caminho, quando a moldura ja tem
+          // largura de 16:9 e o retrato comecaria a ser recortado feio.
           caminho = arte_por_identidade(idxCat,
                                         (tipo == FILEIRA_CONTINUE || tipo == FILEIRA_RETORNO) ? 3
-                                        : deitado);
+                                        : (abre > 0.5f || deitado));
 
           // `!focoHero` E A CONDICAO QUE FALTAVA AQUI, e e o mesmo defeito que
           // o anel de foco ja tinha resolvido dez linhas acima (linha 1747).

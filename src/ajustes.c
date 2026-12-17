@@ -8610,7 +8610,11 @@ static void fileirasReagir(void) {
     // dados e a fileira ficava fora ate outro ciclo de rede. O < teto barra
     // quem esta so na fila (fil_escolhida devolve a posicao mesmo alem dele).
     { int esc = fil_escolhida(fil_chave(i));
-      if (esc >= 0 && esc < teto && fil_linha_vista(i) && !fil_linha_na_home(i)) {
+      // v3.1.3: a fileira ADICIONADA (ou re-adicionada) pode nunca ter sido
+      // buscada nesta sessao (vista=0) porque a descoberta corta o que pede
+      // pelo limite. Sem o ciclo de rede ela fica escolhida, conta em "Na
+      // Home", mas nao tem dados e nao aparece. So fileira de catalogo.
+      if (fil_linha_origem(i) == FIL_ORIGEM_CATALOGO && esc >= 0 && esc < teto && !fil_linha_na_home(i)) {
       printf("[ajustes] %d inside of the limit without data: cycle of network to the exit\n", i);
       fflush(stdout);
       fileirasBusca = 1;

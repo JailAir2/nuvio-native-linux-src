@@ -62,6 +62,16 @@
 int simkl_ativo(void);
 int simkl_aguardando(void);
 
+// Shared, short-lived /sync/activities result for the current Simkl account.
+// One small call per refresh, not one per list. 0 when linked or network fails.
+unsigned long simkl_atividades(void);
+// Disk cache of one Simkl response, keyed by the account token and bound to
+// the /sync/activities signature. NULL when absent, wrong account or stale.
+char *simkl_cache_ler_token(const char *token, const char *chave,
+                            unsigned long assinatura);
+int simkl_cache_gravar_token(const char *token, const char *chave,
+                             unsigned long assinatura, const char *corpo);
+
 // Snapshot mensal da tela Perfil e Stats. A leitura de JSON e separada da
 // rede para os testes cobrirem a forma oficial de /users/settings e
 // /sync/all-items. `agora` escolhe o mes mostrado.
@@ -157,7 +167,8 @@ const char *simkl_rota_historico(int visto);
 // SINCRONAS, bloqueiam ate 20 s: so de um fio (visto.c). 1 = 2xx sem
 // not_found; 0 sem vinculo, sem corpo ou recusado.
 typedef struct {
-  uint64_t sessao, geracao; char aut[400], cid[200], nome[120];
+  uint64_t sessao, geracao; unsigned long long cred;
+  char aut[400], cid[200], nome[120];
 } SimklDestino;
 int simkl_destino_capturar(SimklDestino *);
 int simkl_episodios_marcar_destino(const SimklDestino *, const char *, const VistoPar *, int, int);

@@ -346,6 +346,7 @@ int nv_posix_extplayer_open(const char *url, const char *titulo, const char *pkg
 #include "nvlog.h"
 #include "esmaecer.h"
 #include "teclado.h"
+#include "app.h"
 
 #define NV_MAX_JOY 8
 // v2.1: ZONA MORTA MEDIDA NO DECK. O log do dono mostrava o eixo 1 parado em
@@ -500,7 +501,7 @@ static int teclaDe(int botao, SDL_Keycode *sym, SDL_Scancode *sc) {
     // a F11 e alterna a tela cheia. A escolha e feita aqui, antes de virar
     // tecla, para nao depender de main.c.
     case SDL_CONTROLLER_BUTTON_X:
-      if (teclado_aberto()) {
+      if (app_teclado_na_tela()) {
         printf("[gamepad] X -> %s (teclado=%d)\n", "BACKSPACE", 1);
         *sym = SDLK_BACKSPACE; *sc = SDL_SCANCODE_BACKSPACE;
       } else {
@@ -668,7 +669,7 @@ int nv_posix_gamepad_evento(union SDL_Event *ev) {
       case 2:
         // v3.1: quadrado cru. Com o teclado da tela aberto apaga um
         // caractere; sem ele, F11 alterna a tela cheia.
-        if (teclado_aberto()) {
+        if (app_teclado_na_tela()) {
           printf("[gamepad] X -> %s (teclado=%d)\n", "BACKSPACE", 1);
           sym = SDLK_BACKSPACE;
         } else {

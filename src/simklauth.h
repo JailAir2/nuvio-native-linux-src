@@ -67,6 +67,11 @@ void simklauth_desconectar(void);
 // (simklauth_credencial_copiar): desfaz o vinculo do perfil ATUAL so se ele
 // ainda e essa credencial. Devolve 1 quando desfez; 0 = o 401 era de outra.
 int simklauth_invalidar_se(unsigned long long cred);
+// V2 access tokens last 7 days. Renew with the saved refresh token (180 days,
+// non-rotating) before giving up: 1 = new access token saved, 0 = transient
+// failure or no refresh token (keep the link), -1 = Simkl rejected the refresh
+// token and the link was cleared.
+int simklauth_renovar(unsigned long long cred);
 // POR PERFIL, como o Trakt (simkl-p<N>.txt; simkl.txt antigo vira o do perfil
 // 1). carregar_perfil escolhe o perfil e le; trocar_perfil faz o mesmo so
 // quando o perfil mudou e devolve 1 quando o Simkl estava ou ficou ligado —

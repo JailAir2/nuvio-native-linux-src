@@ -4048,6 +4048,15 @@ static void spotAtender(void) {
 
 int app_no_login(void) { return tela == TELA_LOGIN; }
 
+int app_teclado_na_tela(void) {
+  if (teclado_aberto() || texto_sistema_aberto()) return 1;
+  // TELA_BUSCA tem teclado proprio (grade em busca.c), sempre visivel no
+  // desktop/TV. Sem isto o teclado_aberto() ficava falso e o Quadrado caia
+  // no F11, alternando tela cheia em vez de apagar a letra.
+  if (tela == TELA_BUSCA) return 1;
+  return 0;
+}
+
 int app_na_home(void) {
   return tela == TELA_HOME && homePronta && !player_aberto() && !detail_aberto() &&
          !novidades170_aberto() && !novidades180_aberto() && !novidades20_aberto() &&

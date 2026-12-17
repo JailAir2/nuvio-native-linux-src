@@ -1086,15 +1086,12 @@ static void desenharConteudo(int m, GfxRect r, float a, Uint32 agora) {
       gfx_cor((GfxRect){ x + (float)t1.w + 12.0f, yc - PONTO_ENQ * 0.5f, PONTO_ENQ, PONTO_ENQ }, 0.5f, cr, cg, cb, a);
     }
     desempenho_linha(dsMostra, x + (float)t1.w + (pontoEnquete ? 12.0f + PONTO_ENQ : 0.0f), yc, a);
-    // v3.1.2: a bateria do controle fica AO LADO da pilula, fora do recorte
-    // que cortava o glifo e a porcentagem a esquerda. Em qualquer estado.
+    // A bateria do controle e desenhada fora do recorte da pilula, em
+    // desenharConteudoHostil (mais abaixo): dentro da tesoura o glifo a esquerda
+    // da pilula era cortado inteiro.
     aPil = 1.0f;
     if (modalT > 0.0f) { aPil = 1.0f - modalT * 3.0f; if (aPil < 0.0f) aPil = 0.0f; }
     else { aPil = 1.0f - corpoT * 10.0f; if (aPil < 0.0f) aPil = 0.0f; }
-    if (aPil > 0.01f && modalT <= 0.0f && corpoT <= 0.0f) {
-      bateria_iniciar();
-      bateria_desenhar(r.x - 14.0f, r.y + r.h * 0.5f, a);
-    }
     if (bh > 0.0f) desempenho_corpo(dsMostra, (GfxRect){ r.x, r.y + NV_ILHA_H, r.w, r.h - NV_ILHA_H }, a);
     return;
   }
@@ -2306,6 +2303,14 @@ static void ilha_desenharCorpo_(Uint32 agora) {
       if (aMod > 0.0f) corpoFn((GfxRect){ dir ? x - corpoWa : x, y, corpoWa, corpoHa }, A * aMod, corpoU);
     }
     gfx_sem_recorte();
+    // v3.1.3: a bateria do controle fica AO LADO da pilula, fora da tesoura
+    // que recorta o conteudo interno (R.x+6 .. R.x+R.w-6). Antes o glifo em
+    // R.x-14 caia inteiro fora do recorte e nunca aparecia na Home.
+    bateria_iniciar();
+    // Anexado a borda esquerda de R (o retangulo vivo da ilha, ja com a mola
+    // e o pulso): acompanha a ilha em qualquer expansao/contracao, sempre por
+    // fora da tesoura e sem entrar por cima da pilula.
+    bateria_desenhar(R.x - 14.0f, R.y + R.h * 0.5f, A);
     // Magic Remote: o clique na pilula com um cartao abre o modal.
     if (modalT <= 0.0f && corpoT <= 0.0f && (mostra == M_CARTAO || (mostra == M_ATIVIDADE && ilha_atividade_expansivel())) && A > 0.5f) ponteiro_alvo(r.x, r.y, r.w, r.h, NULL, pontPilula, 0, 0);
     if (modalT <= 0.0f && corpoT <= 0.0f && mostra == M_RELOGIO && relogioQuer && A > 0.5f) ponteiro_alvo(r.x, r.y, r.w, r.h, NULL, pontRelogio, 0, 0);

@@ -2140,9 +2140,26 @@ int main(int argc, char **argv) {
         int age = e.type == SDL_KEYDOWN || e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_FINGERDOWN;
         // OK na vitrine da tela de descanso abre o titulo que esta nela
         // (descanso.h). A tecla continua engolida: quem abre e o app.c.
-        if (e.type == SDL_KEYDOWN && esmaecer_descanso() &&
-            (e.key.keysym.sym == SDLK_RETURN || e.key.keysym.sym == SDLK_KP_ENTER))
-          descanso_pedir_abrir();
+        if (esmaecer_descanso()) {
+          int okNoDescanso = 0;
+          if (e.type == SDL_KEYDOWN &&
+              (e.key.keysym.sym == SDLK_RETURN || e.key.keysym.sym == SDLK_KP_ENTER))
+            okNoDescanso = 1;
+#if defined(NV_LINUX_DESKTOP) && !defined(_WIN32)
+          // O controle chega cru (CONTROLLER/JOY) antes de virar tecla. Sem
+          // reconhecer o OK aqui, o proprio aperto so acorda a tela e o
+          // pedido de abrir se perde. A ou START no mapeado; 0 (Cross) ou 9
+          // (Options) no joystick DualShock 4 sem mapeamento.
+          else if (e.type == SDL_CONTROLLERBUTTONDOWN &&
+                   (e.cbutton.button == SDL_CONTROLLER_BUTTON_A ||
+                    e.cbutton.button == SDL_CONTROLLER_BUTTON_START))
+            okNoDescanso = 1;
+          else if (e.type == SDL_JOYBUTTONDOWN &&
+                   (e.jbutton.button == 0 || e.jbutton.button == 9))
+            okNoDescanso = 1;
+#endif
+          if (okNoDescanso) descanso_pedir_abrir();
+        }
         if (esmaecer_apagado()) {
           printf("[descanso] entrada t=%u type=0x%x sc=%d sym=%d estagio=%d estilo=%d item=%d player=%d trailer=%d/%d video=%d/%d\n",
                  SDL_GetTicks(), e.type,
@@ -2247,7 +2264,7 @@ int main(int argc, char **argv) {
       // F11 em linux_posix.c, e o F11 alterna a janela, como o Windows ja faz
       // logo abaixo. v2.15: sem icone no canto (a barra lateral tem a linha).
       if ((e.type == SDL_KEYDOWN || e.type == SDL_KEYUP) && e.key.keysym.sym == SDLK_F11) {
-        if (teclado_aberto()) {
+        if (app_teclado_na_tela()) {
           // v3.1: no teclado da tela o botao oeste apaga um caractere.
           e.key.keysym.sym = SDLK_BACKSPACE;
           e.key.keysym.scancode = SDL_SCANCODE_BACKSPACE;
@@ -2273,7 +2290,7 @@ int main(int argc, char **argv) {
       if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_ESCAPE)
         e.key.keysym.sym = SDLK_AC_BACK;
 #if defined(NV_LINUX_DESKTOP) && !defined(_WIN32)
-      if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_BACKSPACE && !teclado_aberto())
+      if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_BACKSPACE && !app_teclado_na_tela())
         e.key.keysym.sym = SDLK_AC_BACK;
 #endif
 #ifdef _WIN32

@@ -470,15 +470,38 @@ typedef SimklDestino SmkPedido;
 static SmkPedido pedidoCapturar(void) {
   SmkPedido p = {0}; p.sessao = nv_perfil_sessao_ler();
   if (!nv_perfil_sessao_travar(p.sessao)) return p;
-  const char *token = simklauth_token();
-  if (token && *token && nuvem_simkl_cliente()[0]) {
-    snprintf(p.aut, sizeof p.aut, "Authorization: Bearer %s", token);
-    nuvem_url_escapar(nuvem_simkl_cliente(), p.cid, sizeof p.cid);
-    nuvem_url_escapar(nuvem_simkl_app()[0] ? nuvem_simkl_app() : "nuvio", p.nome, sizeof p.nome);
+  { char tk[400];
+    p.cred = simklauth_credencial_copiar(tk, sizeof tk);
+    if (tk[0] && nuvem_simkl_cliente()[0]) {
+      snprintf(p.aut, sizeof p.aut, "Authorization: Bearer %s", tk);
+      nuvem_url_escapar(nuvem_simkl_cliente(), p.cid, sizeof p.cid);
+      nuvem_url_escapar(nuvem_simkl_app()[0] ? nuvem_simkl_app() : "nuvio", p.nome, sizeof p.nome);
+    }
+    memset(tk, 0, sizeof tk);
   }
   pthread_mutex_lock(&trava); p.geracao = cacheGeracao; pthread_mutex_unlock(&trava);
   nv_perfil_sessao_destravar();
   return p;
+}
+static int renovarPedido(SmkPedido *p) {
+  char tk[400];
+  if (!p || !p->cred || simklauth_renovar(p->cred) <= 0) return 0;
+  p->cred = simklauth_credencial_copiar(tk, sizeof tk);
+  if (!tk[0]) { memset(tk, 0, sizeof tk); return 0; }
+  snprintf(p->aut, sizeof p->aut, "Authorization: Bearer %s", tk);
+  memset(tk, 0, sizeof tk);
+  return 1;
+}
+static void pedidoAtualizarCred(SmkPedido *p) {
+  char tk[400];
+  unsigned long long c;
+  if (!p) return;
+  c = simklauth_credencial_copiar(tk, sizeof tk);
+  if (c && tk[0] && c != p->cred) {
+    p->cred = c;
+    snprintf(p->aut, sizeof p->aut, "Authorization: Bearer %s", tk);
+  }
+  memset(tk, 0, sizeof tk);
 }
 // Profile opening first, private state second; neither lock crosses HTTP.
 static int pedidoTravar(SmkPedido p) {
@@ -499,7 +522,7 @@ static char *pedir(SmkPedido pedido, char metodo, const char *caminho, const cha
                    const char *corpo, int *st) {
   char url[640];
   const char *cab[3];
-  char *r;
+  char *r = NULL;
   *st = 0;
   if (!pedido.aut[0] || (metodo == 'G' && !pedidoAtual(pedido))) return NULL;
   snprintf(url, sizeof url, "%s%s?client_id=%s&app-name=%s&app-version=1.0.1%s%s",
@@ -507,13 +530,19 @@ static char *pedir(SmkPedido pedido, char metodo, const char *caminho, const cha
   cab[0] = pedido.aut;
   cab[1] = "Accept: application/json";
   cab[2] = NULL;
-  if (metodo == 'P')      r = rede_postar_st(url, 20, cab, corpo ? corpo : "", st);
-  else if (metodo == 'D') r = rede_apagar(url, 20, cab, st);
-  else {
-    int next = -1;
-    r = provedorGet(url, 25, cab, st, &next, 1);
-    // Simkl normally returns all items. Follow explicit pagination if present.
-    if (r && strstr(caminho, "/plantowatch")) {
+  for (int tent = 0; tent < 2; tent++) {
+    cab[0] = pedido.aut;
+    if (metodo == 'P')      r = rede_postar_st(url, 20, cab, corpo ? corpo : "", st);
+    else if (metodo == 'D') r = rede_apagar(url, 20, cab, st);
+    else {
+      int next = -1;
+      r = provedorGet(url, 25, cab, st, &next, 1);
+      if (r && *st == 401 && tent == 0 && renovarPedido(&pedido)) {
+        free(r); r = NULL; continue;
+      }
+      if (r && *st >= 200 && *st < 300) {
+        // Simkl normally returns all items. Follow explicit pagination if present.
+        if (strstr(caminho, "/plantowatch")) {
       char *all = r;
       int page = 1;
       while (next > page && page < 64 && pedidoAtual(pedido)) {
@@ -540,7 +569,13 @@ static char *pedir(SmkPedido pedido, char metodo, const char *caminho, const cha
       }
       if (next > page) { free(all); return NULL; }
       r = all;
+        }
+      }
     }
+    if (r && *st == 401 && tent == 0 && renovarPedido(&pedido)) {
+      free(r); r = NULL; continue;
+    }
+    break;
   }
   return r;
 }
@@ -699,9 +734,67 @@ int simkl_perfil_ler(const char *settings, const char *itens,
   return 1;
 }
 
+// Assinatura barata de um corpo (FNV-1a). 0 = sem corpo.
+static unsigned long assinar(const char *s) {
+  unsigned long h = 1469598103UL;
+  if (!s || !*s) return 0;
+  for (; *s; s++) h = (h ^ (unsigned char)*s) * 16777619UL;
+  return h ? h : 1;
+}
+
+// Cache em disco por conta Simkl. O nome usa o hash do token, nunca o token,
+// e o corpo guarda a assinatura de /sync/activities que o produziu. Assim uma
+// lista so e baixada de novo quando a assinatura muda, e uma abertura do app
+// le a copia salva em vez de pedir tudo outra vez.
+static unsigned long contaHash(const char *tk) {
+  return (tk && tk[0]) ? assinar(tk) : 0;
+}
+
+char *simkl_cache_ler_token(const char *token, const char *chave, unsigned long assinatura) {
+  char nome[128], *buf, *nl, *corpo;
+  unsigned long conta;
+  if (!token || !token[0] || !chave || !chave[0] || !assinatura) return NULL;
+  conta = contaHash(token);
+  if (!conta) return NULL;
+  snprintf(nome, sizeof nome, "simkl-%08lx-%s.cache", conta, chave);
+  buf = dados_ler(nome);
+  if (!buf) return NULL;
+  nl = strchr(buf, '\n');
+  if (!nl) { free(buf); return NULL; }
+  *nl = 0;
+  if ((unsigned long)strtoul(buf, NULL, 16) != assinatura) { free(buf); return NULL; }
+  corpo = strdup(nl + 1);
+  free(buf);
+  return corpo;
+}
+
+int simkl_cache_gravar_token(const char *token, const char *chave,
+                             unsigned long assinatura, const char *corpo) {
+  char nome[128], *buf;
+  unsigned long conta;
+  size_t n, cab;
+  if (!token || !token[0] || !chave || !chave[0] || !assinatura || !corpo) return 0;
+  conta = contaHash(token);
+  if (!conta) return 0;
+  snprintf(nome, sizeof nome, "simkl-%08lx-%s.cache", conta, chave);
+  n = strlen(corpo);
+  cab = 40;
+  buf = malloc(cab + n + 1);
+  if (!buf) return 0;
+  snprintf(buf, cab, "%08lx\n", assinatura);
+  memcpy(buf + strlen(buf), corpo, n + 1);
+  int ok = dados_gravar_leve(nome, buf);
+  free(buf);
+  return ok;
+}
+
+static unsigned long atividades(SmkPedido pedido);
+static void atividadesInvalidar(void);
+
 int simkl_perfil(PerfilDados *d) {
-  char inicio[48], consulta[256], tk[300];
+  char inicio[48], consulta[256], tk[300], tag[32];
   unsigned long long credencial;
+  unsigned long h = 0;
   char *settings = NULL, *itens = NULL;
   time_t agora = time(NULL), limite;
   struct tm primeiro, utc;
@@ -709,28 +802,61 @@ int simkl_perfil(PerfilDados *d) {
   if (!d) return 0;
   credencial = simklauth_credencial_copiar(tk, sizeof tk);
   if (!tk[0]) return 0;
-  settings = pedirComToken('G', "/users/settings", NULL, NULL, &st, tk);
-  if (st < 200 || st >= 300) { free(settings); settings = NULL; }
   localtime_r(&agora, &primeiro);
   primeiro.tm_mday = 1; primeiro.tm_hour = primeiro.tm_min = primeiro.tm_sec = 0; primeiro.tm_isdst = -1;
   limite = mktime(&primeiro); gmtime_r(&limite, &utc);
   strftime(inicio, sizeof inicio, "%Y-%m-%dT%H:%M:%SZ", &utc);
   snprintf(consulta, sizeof consulta,
            "date_from=%s&extended=full&include_all_episodes=original&episode_watched_at=yes", inicio);
-  itens = pedirComToken('G', "/sync/all-items/all/all", consulta, NULL, &st, tk);
+  snprintf(tag, sizeof tag, "%08lx", assinar(inicio));
+  { SmkPedido ped = pedidoCapturar();
+    if (ped.aut[0]) h = atividades(ped);
+    pedidoAtualizarCred(&ped);
+    if (ped.aut[0] && ped.cred) credencial = simklauth_credencial_copiar(tk, sizeof tk); }
+  if (h) {
+    char chave[80];
+    snprintf(chave, sizeof chave, "prof-%s-settings", tag);
+    settings = simkl_cache_ler_token(tk, chave, h);
+    snprintf(chave, sizeof chave, "prof-%s-items", tag);
+    itens = simkl_cache_ler_token(tk, chave, h);
+    if (!settings || !itens) {
+      free(settings); free(itens);
+      settings = itens = NULL;
+    }
+  }
+  if (!settings || !itens) {
+    for (int tent = 0; tent < 2; tent++) {
+      st = 0;
+      settings = pedirComToken('G', "/users/settings", NULL, NULL, &st, tk);
+      if (st < 200 || st >= 300) { free(settings); settings = NULL; }
+      if (settings) {
+        itens = pedirComToken('G', "/sync/all-items/all/all", consulta, NULL, &st, tk);
+        if (st < 200 || st >= 300) { free(itens); itens = NULL; }
+        if (itens) break;
+      }
+      if (tent == 0 && st == 401 && simklauth_renovar(credencial) > 0) {
+        credencial = simklauth_credencial_copiar(tk, sizeof tk);
+        free(settings); free(itens); settings = itens = NULL;
+        continue;
+      }
+      break;
+    }
+  }
+  ok = settings && itens && simkl_perfil_ler(settings, itens, d, agora);
+  if (ok && h && settings && itens) {
+    char chave[80], tkAtual[300];
+    unsigned long long c = simklauth_credencial_copiar(tkAtual, sizeof tkAtual);
+    if (c) {
+      snprintf(chave, sizeof chave, "prof-%s-settings", tag);
+      simkl_cache_gravar_token(tkAtual, chave, h, settings);
+      snprintf(chave, sizeof chave, "prof-%s-items", tag);
+      simkl_cache_gravar_token(tkAtual, chave, h, itens);
+    }
+    memset(tkAtual, 0, sizeof tkAtual);
+  }
   memset(tk, 0, sizeof tk);
-  ok = st >= 200 && st < 300 && credencial == simklauth_credencial_copiar(NULL, 0) &&
-       simkl_perfil_ler(settings, itens, d, agora);
   free(settings); free(itens);
   return ok;
-}
-
-// Assinatura barata de um corpo (FNV-1a). 0 = sem corpo.
-static unsigned long assinar(const char *s) {
-  unsigned long h = 1469598103UL;
-  if (!s || !*s) return 0;
-  for (; *s; s++) h = (h ^ (unsigned char)*s) * 16777619UL;
-  return h ? h : 1;
 }
 
 // ------------------------------------------------------------ estado
@@ -775,6 +901,7 @@ void simkl_esquecer(void) {
   __atomic_store_n(&listaEstado, SMK_OP_NENHUMA, __ATOMIC_RELEASE);
   nPlay = nProx = nPtw = 0;
   assCw = assPtw = 0;
+  atividadesInvalidar();
   trocar(&corpoPlay, NULL); trocar(&corpoAssist, NULL);
   trocar(&corpoAssistAnime, NULL);
   trocar(&corpoPtwFilmes, NULL); trocar(&corpoPtwSeries, NULL);
@@ -784,12 +911,45 @@ void simkl_esquecer(void) {
 
 void simkl_abrir_sessao(void) { simkl_esquecer(); }
 
+static pthread_mutex_t travaAtiv = PTHREAD_MUTEX_INITIALIZER;
+static unsigned long assRecente;
+static unsigned long assRecenteConta;
+static time_t assRecenteEm;
+
+static void atividadesInvalidar(void) {
+  pthread_mutex_lock(&travaAtiv);
+  assRecente = 0; assRecenteEm = 0; assRecenteConta = 0;
+  pthread_mutex_unlock(&travaAtiv);
+}
+
 static unsigned long atividades(SmkPedido pedido) {
+  unsigned long conta = assinar(pedido.aut), h = 0;
+  time_t agora = time(NULL);
   int st = 0;
-  char *r = pegar(pedido, "/sync/activities", NULL, &st);
-  unsigned long h = assinar(r);
+  char *r;
+  pthread_mutex_lock(&travaAtiv);
+  if (assRecente && assRecenteEm && agora - assRecenteEm >= 0 && agora - assRecenteEm < 15 &&
+      assRecenteConta == conta) {
+    h = assRecente;
+    pthread_mutex_unlock(&travaAtiv);
+    return h;
+  }
+  pthread_mutex_unlock(&travaAtiv);
+  r = pegar(pedido, "/sync/activities", NULL, &st);
+  h = assinar(r);
   free(r);
+  if (h) {
+    pthread_mutex_lock(&travaAtiv);
+    assRecente = h; assRecenteConta = conta; assRecenteEm = time(NULL);
+    pthread_mutex_unlock(&travaAtiv);
+  }
   return h;
+}
+
+unsigned long simkl_atividades(void) {
+  SmkPedido pedido = pedidoCapturar();
+  if (!pedido.aut[0]) return 0;
+  return atividades(pedido);
 }
 
 int simkl_e_a_seguir(const char *id) {
@@ -817,13 +977,34 @@ int simkl_continuar(CatItem *saida, int max) {
   if (!saida || max <= 0 || !pedido.aut[0]) return 0;
   if (max > SMK_PLAY_MAX) max = SMK_PLAY_MAX;
   h = atividades(pedido);
-  if (!pedidoTravar(pedido)) return 0;
-  if (h && h == assCw && corpoPlay && corpoAssist && corpoAssistAnime) {
-    cPlay = strdup(corpoPlay); cAssist = strdup(corpoAssist);
-    cAnime = strdup(corpoAssistAnime);
-    printf("[simkl] resume: activities unchanged, cached playback/shows/anime bodies\n");
+  pedidoAtualizarCred(&pedido);
+  { char tkCache[400]; simklauth_credencial_copiar(tkCache, sizeof tkCache);
+    if (!pedidoTravar(pedido)) { memset(tkCache, 0, sizeof tkCache); return 0; }
+    if (h && h == assCw && corpoPlay && corpoAssist && corpoAssistAnime) {
+      cPlay = strdup(corpoPlay); cAssist = strdup(corpoAssist);
+      cAnime = strdup(corpoAssistAnime);
+      printf("[simkl] resume: activities unchanged, cached playback/shows/anime bodies\n");
+    }
+    pedidoDestravar();
+    if ((!cPlay || !cAssist || !cAnime) && h && tkCache[0]) {
+      free(cPlay); free(cAssist); free(cAnime);
+      cPlay = simkl_cache_ler_token(tkCache, "cw-play", h);
+      cAssist = simkl_cache_ler_token(tkCache, "cw-shows", h);
+      cAnime = simkl_cache_ler_token(tkCache, "cw-anime", h);
+      if (cPlay && cAssist && cAnime) {
+        if (pedidoTravar(pedido)) {
+          trocar(&corpoPlay, strdup(cPlay)); trocar(&corpoAssist, strdup(cAssist));
+          trocar(&corpoAssistAnime, strdup(cAnime)); assCw = h;
+          pedidoDestravar();
+        }
+        printf("[simkl] resume: saved copy used (activities unchanged)\n");
+      } else {
+        free(cPlay); free(cAssist); free(cAnime);
+        cPlay = cAssist = cAnime = NULL;
+      }
+    }
+    memset(tkCache, 0, sizeof tkCache);
   }
-  pedidoDestravar();
   if (!cPlay || !cAssist || !cAnime) {
     int st = 0; free(cPlay); free(cAssist); free(cAnime);
     cPlay = pegar(pedido, "/sync/playback", NULL, &st);
@@ -833,11 +1014,21 @@ int simkl_continuar(CatItem *saida, int max) {
     cAnime = pegar(pedido, "/sync/all-items/anime/watching", NULL, &st);
     printf("[simkl] anime watching fetch: status=%d body=%s\n", st, cAnime ? "received" : "missing");
     if (pedidoTravar(pedido)) {
-      if (h && cPlay && cAssist && cAnime) {
+      int guardado = h && cPlay && cAssist && cAnime;
+      if (guardado) {
         trocar(&corpoPlay, strdup(cPlay)); trocar(&corpoAssist, strdup(cAssist));
         trocar(&corpoAssistAnime, strdup(cAnime)); assCw = h;
       } else assCw = 0;
       pedidoDestravar();
+      if (guardado) {
+        char tkNow[400];
+        if (simklauth_credencial_copiar(tkNow, sizeof tkNow)) {
+          simkl_cache_gravar_token(tkNow, "cw-play", h, cPlay);
+          simkl_cache_gravar_token(tkNow, "cw-shows", h, cAssist);
+          simkl_cache_gravar_token(tkNow, "cw-anime", h, cAnime);
+        }
+        memset(tkNow, 0, sizeof tkNow);
+      }
     }
   }
   if (!pedidoAtual(pedido)) { free(cPlay); free(cAssist); free(cAnime); return 0; }
@@ -916,12 +1107,33 @@ int simkl_plantowatch(CatItem *saida, int max) {
   SmkPedido pedido = pedidoCapturar();
   if (!saida || max <= 0 || !pedido.aut[0]) return 0;
   h = atividades(pedido);
-  if (!pedidoTravar(pedido)) return 0;
-  if (h && h == assPtw && corpoPtwFilmes && corpoPtwSeries && corpoPtwAnime) {
-    cF = strdup(corpoPtwFilmes); cS = strdup(corpoPtwSeries);
-    cA = strdup(corpoPtwAnime);
+  pedidoAtualizarCred(&pedido);
+  { char tkCache[400]; simklauth_credencial_copiar(tkCache, sizeof tkCache);
+    if (!pedidoTravar(pedido)) { memset(tkCache, 0, sizeof tkCache); return 0; }
+    if (h && h == assPtw && corpoPtwFilmes && corpoPtwSeries && corpoPtwAnime) {
+      cF = strdup(corpoPtwFilmes); cS = strdup(corpoPtwSeries);
+      cA = strdup(corpoPtwAnime);
+    }
+    pedidoDestravar();
+    if ((!cF || !cS || !cA) && h && tkCache[0]) {
+      free(cF); free(cS); free(cA);
+      cF = simkl_cache_ler_token(tkCache, "ptw-movies", h);
+      cS = simkl_cache_ler_token(tkCache, "ptw-shows", h);
+      cA = simkl_cache_ler_token(tkCache, "ptw-anime", h);
+      if (cF && cS && cA) {
+        if (pedidoTravar(pedido)) {
+          trocar(&corpoPtwFilmes, strdup(cF)); trocar(&corpoPtwSeries, strdup(cS));
+          trocar(&corpoPtwAnime, strdup(cA)); assPtw = h;
+          pedidoDestravar();
+        }
+        printf("[simkl] plantowatch: saved copy used (activities unchanged)\n");
+      } else {
+        free(cF); free(cS); free(cA);
+        cF = cS = cA = NULL;
+      }
+    }
+    memset(tkCache, 0, sizeof tkCache);
   }
-  pedidoDestravar();
   if (!cF || !cS || !cA) {
     int st = 0; free(cF); free(cS); free(cA);
     cF = pegar(pedido, "/sync/all-items/movies/plantowatch", NULL, &st);
@@ -929,11 +1141,21 @@ int simkl_plantowatch(CatItem *saida, int max) {
     // Anime e o terceiro tipo do Simkl: vai para o lado das series.
     cA = pegar(pedido, "/sync/all-items/anime/plantowatch", NULL, &st);
     if (pedidoTravar(pedido)) {
-      if (h && cF && cS && cA) {
+      int guardado = h && cF && cS && cA;
+      if (guardado) {
         trocar(&corpoPtwFilmes, strdup(cF)); trocar(&corpoPtwSeries, strdup(cS));
         trocar(&corpoPtwAnime, strdup(cA)); assPtw = h;
       } else assPtw = 0;
       pedidoDestravar();
+      if (guardado) {
+        char tkNow[400];
+        if (simklauth_credencial_copiar(tkNow, sizeof tkNow)) {
+          simkl_cache_gravar_token(tkNow, "ptw-movies", h, cF);
+          simkl_cache_gravar_token(tkNow, "ptw-shows", h, cS);
+          simkl_cache_gravar_token(tkNow, "ptw-anime", h, cA);
+        }
+        memset(tkNow, 0, sizeof tkNow);
+      }
     }
   }
   if (!cF || !cS || !cA) {
@@ -981,6 +1203,7 @@ static void ptwMarcar(const char *id, int dentro) { // caller owns pedidoTravar
   if (dentro && i == nPtw && nPtw < SMK_PTW_MAX) snprintf(ptw[nPtw++], sizeof ptw[0], "%s", id);
   if (!dentro && i < nPtw) { memmove(ptw[i], ptw[i + 1], sizeof ptw[0] * (size_t)(nPtw - i - 1)); nPtw--; }
   assPtw = 0;
+  atividadesInvalidar();
 }
 static void *fioLista(void *u) {
   SmkLista *a = u; char corpo[200], *r; int st = 0, ok;
@@ -1068,16 +1291,26 @@ static int historicoOk(char *r, int st, int visto, const char *id, int qtd, int 
   free(r);
   return ok;
 }
+static void historicoMudou(void) {
+  pthread_mutex_lock(&trava);
+  assCw = 0; assPtw = 0;
+  pthread_mutex_unlock(&trava);
+  atividadesInvalidar();
+}
 static int postarHistoricoComToken(const char *corpo, int visto, const char *id, int qtd,
                                    int serie, const char *tk) {
-  int st = 0;
+  int st = 0, ok;
   char *r = pedirComToken('P', simkl_rota_historico(visto), NULL, corpo, &st, tk);
-  return historicoOk(r, st, visto, id, qtd, serie);
+  ok = historicoOk(r, st, visto, id, qtd, serie);
+  if (ok) historicoMudou();
+  return ok;
 }
 static int postarHistorico(SmkPedido pedido, const char *corpo, int visto, const char *id, int qtd, int serie) {
-  int st = 0;
+  int st = 0, ok;
   char *r = pedir(pedido, 'P', simkl_rota_historico(visto), NULL, corpo, &st);
-  return historicoOk(r, st, visto, id, qtd, serie);
+  ok = historicoOk(r, st, visto, id, qtd, serie);
+  if (ok) historicoMudou();
+  return ok;
 }
 
 // One history POST at a time. Watched-state workers and a scrobble fallback
@@ -1135,6 +1368,7 @@ static void *fioApagar(void *u) {
   if (ok && pedidoTravar(a->pedido)) {
     for (int i = 0; i < nPlay; i++) if (play[i].id == a->id) { play[i].chave[0] = 0; break; }
     assCw = 0; pedidoDestravar();
+    atividadesInvalidar();
   }
   printf("[simkl] playback remover id %lld -> HTTP %d\n", a->id, st); fflush(stdout);
   memset(a, 0, sizeof *a); free(a); return NULL;
@@ -1329,8 +1563,10 @@ static void scrobbleEnviar(const ScrPedido *p) {
     return;
   }
   if (st == 401) {
-    // Token recusado: o vinculo morreu. Nada mais sai ate vincular de novo.
-    if (simklauth_invalidar_se(cred)) simkl_esquecer();
+    // V2 access tokens expire after 7 days. Renew with the saved refresh token
+    // instead of deleting the link on one refused request.
+    int rr = simklauth_renovar(cred);
+    if (rr < 0 && simklauth_invalidar_se(cred)) simkl_esquecer();
     free(r);
     return;
   }
@@ -1354,6 +1590,7 @@ static void scrobbleEnviar(const ScrPedido *p) {
   }
   pthread_mutex_unlock(&travaScr);
   free(r);
+  if (ok) atividadesInvalidar();
   if (acao == SCR_STOP && (ok || scrobbleCairNoHistorico(id, p->token, p->cred))) {
     pthread_mutex_lock(&travaScr);
     scrobbleJornal(p->jornal, id, 0);

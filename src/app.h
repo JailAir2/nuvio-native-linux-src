@@ -49,6 +49,10 @@ int  app_na_home(void);
 int  app_home_recebe_teclas(void);
 // A tela atual e o login (a abertura dissolve o logo sobre o fundo dele).
 int  app_no_login(void);
+// 1 = ha um teclado na tela agora (o modal de teclado, o teclado da Busca ou
+// o teclado do sistema). O botao oeste (Quadrado/X) apaga com ele aberto e
+// so alterna tela cheia quando nao ha teclado nenhum.
+int  app_teclado_na_tela(void);
 
 // Porta de teste: abre o titulo (imdb) como se viesse de uma recomendacao.
 void app_abrir_titulo(const char *imdb);

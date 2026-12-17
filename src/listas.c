@@ -3,6 +3,7 @@
 #include "musica.h"
 #include "trakt.h"
 #include "simklauth.h"
+#include "simkl.h"
 #include "nuvem.h"
 #include "descoberta.h"
 #include "colecoes.h"
@@ -724,16 +725,31 @@ static void *fioSimkl(void *u) {
   char url[40], aut[430];
   const char *cab[3];
   CatItem *lote = NULL;
+  unsigned long sig = 0;
   int n = 0, serie = !strcasecmp(t->midia, "TV");
   snprintf(url, sizeof url, "/sync/all-items/%s/%s", serie ? "shows" : "movies",
            t->estado);
+  if (perfis_sessao_atual(t->sessao)) sig = simkl_atividades();
+  if (perfis_sessao_atual(t->sessao) && simklauth_token()[0]) {
+    snprintf(t->token, sizeof t->token, "%s", simklauth_token());
+  }
   snprintf(aut, sizeof aut, "Authorization: Bearer %s", t->token);
   cab[0] = aut; cab[1] = "Accept: application/json"; cab[2] = NULL;
   // All-items returns a complete snapshot. Size storage from the response,
   // including anime's usual "show" envelope, rather than truncating at 120.
   for (int part = 0; part < 2; part++) {
+    char chave[80];
     if (part) snprintf(url, sizeof url, "/sync/all-items/anime/%s", t->estado);
-    char *corpo = perfis_sessao_atual(t->sessao) ? fioSimklBaixar(url, t, cab) : NULL;
+    snprintf(chave, sizeof chave, "list-%s-%s-%s", t->estado,
+             serie ? "shows" : "movies", part ? "anime" : "main");
+    char *corpo = NULL;
+    if (perfis_sessao_atual(t->sessao) && sig)
+      corpo = simkl_cache_ler_token(t->token, chave, sig);
+    if (!corpo && perfis_sessao_atual(t->sessao)) {
+      corpo = fioSimklBaixar(url, t, cab);
+      if (corpo && sig && perfis_sessao_atual(t->sessao))
+        simkl_cache_gravar_token(t->token, chave, sig, corpo);
+    }
     if (!corpo) { free(lote); lote = NULL; n = 0; break; }
     int count = 0;
     static const char *keys[] = {"movies", "shows", "anime"};

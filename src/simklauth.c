@@ -20,6 +20,7 @@
 // simkl-p1.txt, nunca copiado para outro perfil.
 #define SMK_ARQ_LEGADO "simkl.txt"
 #define SMK_ARQ_FMT    "simkl-p%d.txt"
+#define SMK_REF_FMT    "simkl-refresh-p%d.txt"
 #define SMK_PERFIS     16   // o logout varre p0..16, como fontepref/traktauth
 #define SMK_BASE "https://api.simkl.com"
 // O pedido de PIN devolve `interval` (5 s na pratica); sem ele, 5 s, o passo
@@ -36,6 +37,7 @@ static char deviceCode[200];
 static char url[200];
 static char erro[200];
 static char token[300];
+static char refreshToken[300];
 static unsigned long long credGeracao = 1;
 static unsigned proximoPoll, comecouMs, limiteMs = SMK_LIMITE_PADRAO_MS, passoMs = SMK_POLL_MS;
 static unsigned ultimoAgora;
@@ -109,13 +111,32 @@ static SmkNome arq(int p) {
   snprintf(n.s, sizeof n.s, SMK_ARQ_FMT, p);
   return n;
 }
+static SmkNome arqRefresh(int p) {
+  SmkNome n;
+  snprintf(n.s, sizeof n.s, SMK_REF_FMT, p);
+  return n;
+}
 
 static void gravarEm(int p, const char *tk) {
   char buf[400];
   snprintf(buf, sizeof buf, "%s\n", tk);
   dados_gravar(arq(p).s, buf);
 }
-static void gravar(void) { gravarEm(perfil, token); }
+static void gravarRefreshEm(int p, const char *rt) {
+  char buf[400];
+  if (rt && rt[0]) {
+    snprintf(buf, sizeof buf, "%s\n", rt);
+    dados_gravar(arqRefresh(p).s, buf);
+  } else dados_apagar(arqRefresh(p).s);
+}
+static char *lerRefreshEm(int p) {
+  char *b = dados_ler(arqRefresh(p).s);
+  if (!b) return NULL;
+  { char *fim = b + strlen(b);
+    while (fim > b && (fim[-1] == '\n' || fim[-1] == '\r')) *--fim = 0; }
+  return b;
+}
+static void gravar(void) { gravarEm(perfil, token); gravarRefreshEm(perfil, refreshToken); }
 
 // simkl.txt antigo -> simkl-p1.txt. Idempotente; ver a nota no topo.
 static void migrarLegado(void) {
@@ -132,21 +153,23 @@ static void migrarLegado(void) {
 }
 
 int simklauth_carregar(void) {
-  char *b;
+  char *b, *rb;
   usuarioCopiar(usuarioEstado);
   migrarLegado();
   b = dados_ler(arq(perfil).s);
   if (!b) return 0;
   { char *fim = b + strlen(b);
     while (fim > b && (fim[-1] == '\n' || fim[-1] == '\r')) *--fim = 0; }
+  rb = lerRefreshEm(perfil);
   pthread_mutex_lock(&trava);
   if (b[0] && strcmp(b, "!")) {
     if (strcmp(token, b)) credGeracao++;
     snprintf(token, sizeof token, "%s", b); estado = SMK_LIGADO;
+    snprintf(refreshToken, sizeof refreshToken, "%s", rb ? rb : "");
   }
   int ligado = token[0] != 0;
   pthread_mutex_unlock(&trava);
-  free(b);
+  free(b); free(rb);
   return ligado;
 }
 
@@ -163,7 +186,7 @@ unsigned long long simklauth_credencial_copiar(char *dst, size_t tam) {
 
 static void zerarEstado(void) {
   credGeracao++;
-  token[0] = userCode[0] = url[0] = erro[0] = deviceCode[0] = 0;
+  token[0] = refreshToken[0] = userCode[0] = url[0] = erro[0] = deviceCode[0] = 0;
   tokenNovo = 0;
   comecouMs = 0;
   falhasSeguidas = 0;
@@ -196,6 +219,7 @@ void simklauth_desconectar(void) {
   geracao++;
   zerarEstado();
   dados_gravar(arq(perfil).s, "!");
+  dados_apagar(arqRefresh(perfil).s);
   pthread_mutex_unlock(&trava);
 }
 
@@ -205,7 +229,7 @@ void simklauth_esquecer(void) {
   geracao++;
   zerarEstado();
   // LOGOUT: todos os perfis e o arquivo antigo.
-  for (p = 0; p <= SMK_PERFIS; p++) dados_apagar(arq(p).s);
+  for (p = 0; p <= SMK_PERFIS; p++) { dados_apagar(arq(p).s); dados_apagar(arqRefresh(p).s); }
   dados_apagar(SMK_ARQ_LEGADO);
   perfil = 1;
   pthread_mutex_unlock(&trava);
@@ -227,6 +251,70 @@ int simklauth_invalidar_se(unsigned long long cred) {
   }
   pthread_mutex_unlock(&trava);
   return atual;
+}
+
+int simklauth_renovar(unsigned long long cred) {
+  char rt[300], corpo[800], *r;
+  char *novo = NULL, *novoRef = NULL;
+  int st = 0, ret = 0, pf;
+  pthread_mutex_lock(&trava);
+  if (cred != credGeracao || !token[0] || !refreshToken[0]) {
+    pthread_mutex_unlock(&trava);
+    return 0;
+  }
+  snprintf(rt, sizeof rt, "%s", refreshToken);
+  pf = perfil;
+  pthread_mutex_unlock(&trava);
+  if (!nuvem_simkl_cliente()[0]) { memset(rt, 0, sizeof rt); return 0; }
+  snprintf(corpo, sizeof corpo,
+           "{\"grant_type\":\"refresh_token\",\"client_id\":\"%s\","
+           "\"refresh_token\":\"%s\",\"app_name\":\"%s\",\"app_version\":\"1.0.1\"}",
+           nuvem_simkl_cliente(), rt, nuvem_simkl_app()[0] ? nuvem_simkl_app() : "nuvio");
+  memset(rt, 0, sizeof rt);
+  r = postar("/oauth2/token", corpo, &st);
+  if (r && st >= 200 && st < 300) {
+    char at[300], nrt[300];
+    at[0] = nrt[0] = 0;
+    js_texto(r, r + strlen(r), "access_token", at, sizeof at);
+    js_texto(r, r + strlen(r), "refresh_token", nrt, sizeof nrt);
+    if (at[0]) {
+      novo = strdup(at);
+      if (nrt[0]) novoRef = strdup(nrt);
+      memset(at, 0, sizeof at); memset(nrt, 0, sizeof nrt);
+    }
+  } else if (r && (st == 400 || st == 401) &&
+             (strstr(r, "invalid_grant") || strstr(r, "invalid_client"))) {
+    ret = -1;
+  }
+  free(r);
+  if (novo) {
+    pthread_mutex_lock(&trava);
+    if (cred == credGeracao && perfil == pf && token[0]) {
+      credGeracao++;
+      snprintf(token, sizeof token, "%s", novo);
+      if (novoRef) snprintf(refreshToken, sizeof refreshToken, "%s", novoRef);
+      gravarEm(pf, token);
+      gravarRefreshEm(pf, refreshToken);
+      printf("[simkl] access token renewed\n");
+      fflush(stdout);
+      ret = 1;
+    }
+    pthread_mutex_unlock(&trava);
+  } else if (ret < 0) {
+    pthread_mutex_lock(&trava);
+    if (cred == credGeracao && perfil == pf) {
+      geracao++;
+      zerarEstado();
+      dados_apagar(arq(pf).s);
+      dados_apagar(arqRefresh(pf).s);
+      ret = -1;
+    } else ret = 0;
+    pthread_mutex_unlock(&trava);
+  }
+  if (novo) memset(novo, 0, strlen(novo));
+  if (novoRef) memset(novoRef, 0, strlen(novoRef));
+  free(novo); free(novoRef);
+  return ret;
 }
 
 // ---------------------------------------------------------------- fluxo
@@ -399,7 +487,10 @@ static void *fioPoll(void *u) {
     char t[300];
     if (r && st >= 200 && st < 300 &&
         js_texto(r, r + strlen(r), "access_token", t, sizeof t) && t[0]) {
+      char rt[300] = "";
+      js_texto(r, r + strlen(r), "refresh_token", rt, sizeof rt);
       gravarEm(perfilFio, t);
+      gravarRefreshEm(perfilFio, rt);
       printf("[simkl] autorizacao of the profile %d arrived late of the swap; kept in the file dele\n",
              perfilFio);
     }
@@ -413,6 +504,9 @@ static void *fioPoll(void *u) {
       case SMK_POLL_OK:
         if (strcmp(token, t)) credGeracao++;
         snprintf(token, sizeof token, "%s", t);
+        { char rt[300] = "";
+          if (r) js_texto(r, r + strlen(r), "refresh_token", rt, sizeof rt);
+          snprintf(refreshToken, sizeof refreshToken, "%s", rt); }
         tokenNovo = 1;
         estado = SMK_LIGADO;
         falhasSeguidas = 0;
