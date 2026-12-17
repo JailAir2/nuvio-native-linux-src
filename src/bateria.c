@@ -236,7 +236,7 @@ static int sysfsLer(const Ident *id, int *nivel) {
   if (!d) return 0;
   if (id->mac[0]) {
     macCaminho(id->mac, mc, sizeof mc);
-    for (char *p = mc; *p; p++) if (*p == '_') *p = 0;   // so o comeco serve
+    for (char *p = mc; *p; p++) if (*p == '_') *p = ':';   // v3.1.5: ps-controller-battery-AA:BB:CC:...
   }
   while ((e = readdir(d)) != NULL) {
     char caminho[300], cap[32], escopo[32] = "";
@@ -248,12 +248,17 @@ static int sysfsLer(const Ident *id, int *nivel) {
     snprintf(caminho, sizeof caminho, "/sys/class/power_supply/%s/scope", e->d_name);
     arquivoLer(caminho, escopo, sizeof escopo);
     int doControle = 0;
-    if (strcasestr(e->d_name, "sony") || strcasestr(e->d_name, "dualsense") ||
-        strcasestr(e->d_name, "dualshock") || strcasestr(e->d_name, "xbox") ||
-        strcasestr(e->d_name, "microsoft") || strcasestr(e->d_name, "hid") ||
+    // v3.1.5: o DS4 no kernel 6.2+ usa hid-playstation e cria
+    // "ps-controller-battery-<MAC>". Antes o nome nao casava.
+    if (strcasestr(e->d_name, "ps-controller") || strcasestr(e->d_name, "controller_battery") ||
+        strcasestr(e->d_name, "sony") || strcasestr(e->d_name, "dualsense") ||
+        strcasestr(e->d_name, "dualshock") || strcasestr(e->d_name, "wireless_controller") ||
+        strcasestr(e->d_name, "xbox") || strcasestr(e->d_name, "microsoft") ||
+        strcasestr(e->d_name, "hid") || strcasestr(e->d_name, "nintendo") ||
         strcasestr(e->d_name, "steam"))   // v3.1.4: power_supply "steam-<serial>" do hid-steam
       doControle = 1;
     if (!doControle && mc[0] && strcasestr(e->d_name, mc)) doControle = 1;
+    if (!doControle && id->mac[0] && strcasestr(e->d_name, id->mac)) doControle = 1;
     if (!doControle) continue;
     if (escopo[0] && strcasecmp(escopo, "Device")) continue;
     v = atoi(cap);
