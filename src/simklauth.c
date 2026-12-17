@@ -340,7 +340,8 @@ static void *fioPedir(void *u) {
   {
     char corpo[400], dc[200] = "";
     snprintf(corpo, sizeof corpo,
-             "{\"client_id\":\"%s\",\"app_name\":\"%s\",\"app_version\":\"1.0.1\"}",
+             "{\"client_id\":\"%s\",\"app_name\":\"%s\",\"app_version\":\"1.0.1\","
+             "\"scope\":\"media:read media:write\"}",
              nuvem_simkl_cliente(),
              nuvem_simkl_app()[0] ? nuvem_simkl_app() : "nuvio");
     r = postar("/oauth2/device", corpo, &st);

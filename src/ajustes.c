@@ -10009,6 +10009,7 @@ static void eventoTela(const SDL_Event *e) {
       else snprintf(prefsMsg, sizeof prefsMsg, "%s", i18n("Não foi possível salvar"));
       printf("[prefs] export: %s\n", prefsMsg);
       fflush(stdout);
+      uxNotificar(prefsMsg);   // full path in the toast; the value column clips it
       return;
     }
     if (focoOp == AJ_PREFS_IMPORTAR) {

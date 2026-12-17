@@ -112,10 +112,10 @@ static int identidade(Ident *id) {
       }
       bloco = f ? f + 1 : NULL;
     }
-    // controle conhecido pelo nome, ou com MAC de Bluetooth: fica com ele.
-    // v3.1.4: o controle embutido do Steam Deck (Valve) fica de reserva: um
-    // controle externo com bateria propria passa na frente dele.
-    if (achouNome || (mac[0] && forn > 0)) {
+    // Only a pad by name or a known controller vendor. Any Bluetooth device
+    // with a MAC (mice, keyboards) used to pass here and showed its battery.
+    if (achouNome || forn == 0x054c || forn == 0x045e || forn == 0x057e ||
+        forn == 0x28de || forn == 0x2dc8 || forn == 0x0f0d) {
       if (forn == 0x28de) {
         if (!temReserva) {
           snprintf(reserva.nome, sizeof reserva.nome, "%s", nome);
@@ -263,8 +263,7 @@ static int sysfsLer(const Ident *id, int *nivel) {
         strcasestr(e->d_name, "sony") || strcasestr(e->d_name, "dualsense") ||
         strcasestr(e->d_name, "dualshock") || strcasestr(e->d_name, "wireless_controller") ||
         strcasestr(e->d_name, "xbox") || strcasestr(e->d_name, "microsoft") ||
-        strcasestr(e->d_name, "hid") || strcasestr(e->d_name, "nintendo") ||
-        strcasestr(e->d_name, "steam"))   // v3.1.4: power_supply "steam-<serial>" do hid-steam
+        strcasestr(e->d_name, "nintendo") || strcasestr(e->d_name, "steam"))   // v3.1.9: no generic "hid" (hidpp_* is a mouse)
       doControle = 1;
     if (!doControle && mc[0] && strcasestr(e->d_name, mc)) doControle = 1;
     if (!doControle && id->mac[0] && strcasestr(e->d_name, id->mac)) doControle = 1;
