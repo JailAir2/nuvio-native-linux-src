@@ -222,6 +222,7 @@ static char ipkHash[80];          // sha256 em hex; vazio quando a release nao d
 static char appUrl[512];          // AppImage asset of the latest release
 static char appHash[80];
 static char appVer[32];
+static long long appSize;
 static int  posUpdate;            // card showing what changed after an update
 #else
 #define posUpdate 0
@@ -513,10 +514,11 @@ static int acharSo(const char *corpo, char *dst, size_t tam, char *hash, size_t 
 
 #if defined(NV_LINUX_DESKTOP) && !defined(_WIN32)
 // The AppImage asset of the release and its sha256 when GitHub sends a digest.
-static int acharApp(const char *corpo, char *dst, size_t tam, char *hash, size_t tamHash) {
+static int acharApp(const char *corpo, char *dst, size_t tam, char *hash, size_t tamHash, long long *tamAsset) {
   const char *p = corpo, *chave = "\"browser_download_url\":";
   dst[0] = 0;
   if (hash && tamHash) hash[0] = 0;
+  if (tamAsset) *tamAsset = 0;
   while ((p = strstr(p, chave)) != NULL) {
     const char *ini;
     size_t n;
@@ -529,6 +531,12 @@ static int acharApp(const char *corpo, char *dst, size_t tam, char *hash, size_t
     if (n > 9 && n < tam && !strncmp(ini + n - 9, ".AppImage", 9)) {
       memcpy(dst, ini, n); dst[n] = 0;
       hashAntesDe(corpo, ini, hash, tamHash);
+      if (tamAsset) {
+        const char *janela = ini - 2500 > corpo ? ini - 2500 : corpo;
+        const char *q = NULL, *r = janela;
+        while ((r = strstr(r, "\"size\":")) != NULL && r < ini) { q = r; r++; }
+        if (q) *tamAsset = strtoll(q + 7, NULL, 10);
+      }
       return 1;
     }
   }
@@ -623,7 +631,9 @@ static int fioConsulta(void *arg) {
     acharApk(corpo, lApk, sizeof lApk, lApkH, sizeof lApkH);
 #endif
 #if defined(NV_LINUX_DESKTOP) && !defined(_WIN32)
-    acharApp(corpo, lApp, sizeof lApp, lAppH, sizeof lAppH);
+    { long long lAppS = 0;
+      acharApp(corpo, lApp, sizeof lApp, lAppH, sizeof lAppH, &lAppS);
+      if (lAppS > 0) appSize = lAppS; }
 #endif
     free(corpo);
   }
@@ -836,7 +846,7 @@ static int fioBaixarSo(void *arg) {
     SDL_LockMutex(mtx); estado = AT_FALHOU; SDL_UnlockMutex(mtx);
     return 0;
   }
-  SDL_LockMutex(mtx); snprintf(instPasso, sizeof instPasso, "Verificando"); SDL_UnlockMutex(mtx);
+  SDL_LockMutex(mtx); snprintf(instPasso, sizeof instPasso, "Verificando"); instPct = 100.0f; SDL_UnlockMutex(mtx);
   at_sha256_hex((const unsigned char *)buf, (size_t)n, hex);
   if (strcasecmp(hex, soHash) != 0) {
     printf("[atualizacao] sha256 not checks: downloaded %.12s... expected %.12s...\n", hex, soHash);
@@ -994,12 +1004,19 @@ static int podeAtualizarApk(void) { return 0; }
 // BAIXA O APPIMAGE para <atual>.new, CONFERE o sha256 quando a release manda um
 // digest e troca o arquivo em uso por rename atomico. Nada e carregado em
 // processo: a proxima abertura usa o AppImage novo sozinha.
-typedef struct { FILE *f; long long n; int erro; } AppBaixo;
+typedef struct { FILE *f; long long n, total; int erro; } AppBaixo;
 static int appGravar(const char *d, size_t n, void *u) {
   AppBaixo *b = (AppBaixo *)u;
   if (b->erro) return 0;
   if (fwrite(d, 1, n, b->f) != n) { b->erro = 1; return 0; }
   b->n += (long long)n;
+  if (mtx && b->total > 0) {
+    float pct = (float)((double)b->n * 100.0 / (double)b->total);
+    if (pct > 99.0f) pct = 99.0f;
+    SDL_LockMutex(mtx);
+    if (pct > instPct) instPct = pct;
+    SDL_UnlockMutex(mtx);
+  }
   return 1;
 }
 static int appHashArquivo(const char *caminho, char *hex) {
@@ -1041,6 +1058,11 @@ static int fioInstalarApp(void *arg) {
     appFalhou(); return 0;
   }
   memset(&b, 0, sizeof b); b.f = f;
+  SDL_LockMutex(mtx);
+  b.total = appSize;
+  snprintf(instPasso, sizeof instPasso, "Baixando");
+  instPct = 0.0f;
+  SDL_UnlockMutex(mtx);
   ok = rede_baixar_fluxo(url, 600, NULL, appGravar, &b, 0, &st, &bytes);
   if (fflush(f) != 0) ok = 0;
   fclose(f);
