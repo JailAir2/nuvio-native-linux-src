@@ -83,7 +83,7 @@ int discipc_conectar(const char *clientId) {
   int i, d;
   if (!clientId || !*clientId) return 0;
   if (fd >= 0) return 1;
-  // O app do Discord (nativo ou flatpak) publica o soquete em um destes
+  // O app do Discord (nativo, flatpak ou snap) publica o soquete em um destes
   // diretorios, sempre com o mesmo nome e indice.
   for (i = 0; i < 10 && fd < 0; i++) {
     char caminho[300];
@@ -93,6 +93,19 @@ int discipc_conectar(const char *clientId) {
       const char *base = getenv(envs[d]);
       if (!base || !*base) continue;
       snprintf(caminho, sizeof caminho, "%s/discord-ipc-%d", base, i);
+      abrirCaminho(caminho);
+    }
+    // Flatpak e snap guardam o soquete numa subpasta do diretorio de runtime.
+    for (d = 0; d < (int)(sizeof envs / sizeof envs[0]) && fd < 0; d++) {
+      const char *base = getenv(envs[d]);
+      if (!base || !*base) continue;
+      snprintf(caminho, sizeof caminho, "%s/app/com.discordapp.Discord/discord-ipc-%d", base, i);
+      abrirCaminho(caminho);
+      snprintf(caminho, sizeof caminho, "%s/snap.discord/discord-ipc-%d", base, i);
+      abrirCaminho(caminho);
+    }
+    if (fd < 0) {
+      snprintf(caminho, sizeof caminho, "/run/user/%u/app/com.discordapp.Discord/discord-ipc-%d", (unsigned)getuid(), i);
       abrirCaminho(caminho);
     }
   }

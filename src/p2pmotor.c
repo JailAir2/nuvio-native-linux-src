@@ -1260,6 +1260,8 @@ static void *vigiaFio(void *x) {
         memset(&ev, 0, sizeof ev);
         if (!o->poll(m, &ev)) break;
         if (ev.tipo == P2PM_EV_ERRO && ehEspaco(ev.msg)) espaco = 1;
+        if (ev.tipo == P2PM_EV_PARADO)
+          printf("[p2p-motor] stream stopped by the engine (sid=%.8s)\n", ev.sid);
       }
     }
     if (okLivre != 0) motivo = P2P_ERR_DISCO;
@@ -1294,6 +1296,9 @@ static void *vigiaFio(void *x) {
     estado.baixando_bps = st.baixando_bps;
     estado.enviando_bps = st.enviando_bps;   // v2.23: painel de informacoes
     estado.pares = st.pares;
+    estado.trackers_ok = st.trackerOk;
+    estado.trackers_erro = st.trackerErro;
+    estado.dht_ok = st.dhtOk;
     pthread_cond_broadcast(&sinal);
     if (motivo && !parando) {
       atomic_store(&motivoParada, motivo);

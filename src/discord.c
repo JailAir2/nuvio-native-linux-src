@@ -56,6 +56,7 @@ static int ligadoSemTrava(void) { return estado == DIS_LIGADO && token[0]; }
 #ifdef NV_DISCORD_IPC
 static int ipcQuer = 1;    // a pessoa ligou a linha nos Ajustes
 static int ipcVivo;
+static unsigned ipcProxTent;
 #endif
 static int ligado(void) {
   int r;
@@ -362,8 +363,11 @@ static void soltar(void *(*rotina)(void *), const char *arg, int *vivo) {
 // ------------------------------------------------------------ vinculo (UI)
 void discord_comecar(void) {
 #ifdef NV_DISCORD_IPC
+  // No desktop o Discord e o app aberto na mesma maquina: o botao so religa
+  // a busca pelo soquete local. O login por codigo e das TVs.
   ipcQuer = 1;
-  if (ipcVivo) return;
+  ipcProxTent = 0;
+  return;
 #endif
   if (!discord_disponivel()) return;
   pthread_mutex_lock(&trava);
@@ -652,14 +656,13 @@ void discord_recarregar(void) {
 // Publica a presenca pelo cano local. Sem Discord aberto nao ha o que fazer:
 // tenta de novo de vez em quando, sem gastar nada.
 static void passoIpc(unsigned agora) {
-  static unsigned proxTent;
   Presenca p;
   char arte[700];
   int tem;
   if (!ipcQuer) return;
   if (!ipcVivo) {
-    if (proxTent && (int)(agora - proxTent) < 0) return;
-    proxTent = agora + 10000;   // nada de varrer o soquete a cada quadro
+    if (ipcProxTent && (int)(agora - ipcProxTent) < 0) return;
+    ipcProxTent = agora + 10000;   // nada de varrer o soquete a cada quadro
     if (!discipc_conectar(NV_DISCORD_CLIENT_ID)) {
       pthread_mutex_lock(&trava);
       estado = DIS_PARADO;

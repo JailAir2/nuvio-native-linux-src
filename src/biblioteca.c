@@ -1568,14 +1568,17 @@ static void ponteiroAcao(int a, int b) {
   if (estado() != EST_ITENS || a < 0 || a > 2) return;
   acaoSel = a; foco.fileira = 0; foco.coluna = a;
 }
-static void ponteiroCelula(int i, int b) {
-  int nc = colunas();
-  (void)b;
-  if (i < 0 || i >= nCelulas || nc < 1) return;
+static void ponteiroCelula(int r, int c) {
+  int linha = gradeIni() + r;
+  if (r < 0 || c < 0 || colunas() < 1) return;
+  if (linha < 0 || linha >= foco.nFileiras || c >= foco.nColunas[linha]) return;
 #ifdef NV_TOUCH_UI
   toqueLivre = 0;
 #endif
-  foco.fileira = gradeIni() + i / nc; foco.coluna = i % nc;
+  // A fileira e a coluna vem do proprio retangulo desenhado (r, c), sem
+  // refazer a conta pelo indice da celula: com o alvo da grade isso garantia
+  // que o foco caia sempre no cartaz debaixo do cursor.
+  foco.fileira = linha; foco.coluna = c;
 }
 
 static void desenhaModos(void) {
@@ -2511,7 +2514,7 @@ static void biblioteca_desenhar_(Uint32 agora) {
             : estado() == EST_LISTAS
               ? (GfxRect){ bibX() + c * passoC, topo, larguraCartaoLista(), BIB_LC_H }
               : (GfxRect){ bibX() + c * passoC, topo, BIB_CARD_W, BIB_POSTER_H };
-          ponteiro_alvo_faixa(ra.x, ra.y, ra.w, ra.h, gy, BIB_GRADE_BASE, ponteiroCelula, NULL, i, 0);
+          ponteiro_alvo_faixa(ra.x, ra.y, ra.w, ra.h, gy, BIB_GRADE_BASE, ponteiroCelula, NULL, r, c);
         }
         if ((passe == 0) == (f > 0.01f)) continue;
         // ONDA: atraso pela coluna e pela fileira visiveis (revela.h).

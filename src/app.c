@@ -176,6 +176,7 @@ void video_tpk_cdn_arquivo(const char *url, int usenet, int item, int file);
 #include "trakt.h"
 #include "visto.h"
 #include "faixas.h"
+#include "plropts.h"
 #include "legenda2.h"
 #include "episodios.h"
 #include <pthread.h>
@@ -877,6 +878,7 @@ const char *app_tela_nome(void) {
   if (stream_folha_aberta()) return "fontes";
   if (episodios_aberto()) return "episodios";
   if (faixas_aberta()) return "faixas";
+  if (plropts_aberta()) return "player-opts";
   if (spainel_aberto()) return "salvos";
   if (menu_aberto()) return "menu";
   if (tela == TELA_HOME && detail_aberto()) return "detalhe";
@@ -1993,6 +1995,11 @@ static void pedirTorrentEscolhido(int indice) {
 // de app_atualizar (login, perfis e outras telas saem cedo de la). So le
 // atomicos e pega a trava curta do motor: a vigia (disco/RAM/statvfs) e o
 // destroy rodam em fios proprios.
+// v3.2.7: o cache fica guardado por alguns minutos depois de fechar o player.
+// Voltar ao mesmo torrent nesse tempo continua do que ja foi baixado.
+#define P2P_ESPERA_SAIDA_MS (10u * 60u * 1000u)
+static Uint32 p2pSemPlayerDesde;
+static int p2pSemPlayer;
 static void vigiarMotorP2p(void) {
   int m;
   // #334/#205: limite e destino do cache valem na proxima subida do motor.
@@ -2005,8 +2012,23 @@ static void vigiarMotorP2p(void) {
   // ninguem assistindo. Pedido em curso e cancelado (sai em <= 20 ms); depois
   // que ele sai, o motor para em fio solto e o cache e apagado.
   if (!p2pmotor_segurado() && !player_aberto() && !player_mini_ativo() && p2pmotor_ativo()) {
-    if (fioTorrentVivo) p2pmotor_cancelar();
-    else p2pmotor_parar_fundo();
+    if (fioTorrentVivo) { p2pmotor_cancelar(); p2pSemPlayer = 0; }
+    else {
+      Uint32 agoraMs = SDL_GetTicks();
+      if (!p2pSemPlayer) {
+        p2pSemPlayer = 1;
+        p2pSemPlayerDesde = agoraMs;
+        printf("[p2p-motor] player closed: cache kept for %u s\n", P2P_ESPERA_SAIDA_MS / 1000u);
+        fflush(stdout);
+      } else if (agoraMs - p2pSemPlayerDesde >= P2P_ESPERA_SAIDA_MS) {
+        p2pSemPlayer = 0;
+        printf("[p2p-motor] cache kept long enough: stopping and deleting\n");
+        fflush(stdout);
+        p2pmotor_parar_fundo();
+      }
+    }
+  } else {
+    p2pSemPlayer = 0;
   }
   // A vigia parou o motor com o filme tocando: dizer por que.
   if ((m = p2pmotor_motivo_parada()) && player_aberto()) {
@@ -3769,6 +3791,8 @@ int app_iniciar(const char *dirArte) {
 #endif
   arranque_etapa("app_iniciar/ajustes_recursos");
   ajustes_recursos(dirArte);
+  plropts_recursos(dirArte);
+  plropts_iniciar();
   arranque_etapa("app_iniciar/login_recursos");
   login_recursos(dirArte);
   arranque_etapa("app_iniciar/diagnostico_recuperar_checkpoint");
@@ -4076,7 +4100,7 @@ int app_na_home(void) {
 // Mac nao vale com um campo de texto ativo (e a letra, nao a AZUL).
 static int azulPodeAbrirSalvos(const SDL_Event *e) {
   if (player_aberto() || player_mini_ativo() || menu_aberto() || ctx_aberto() ||
-      faixas_aberta() || episodios_aberto() || stream_folha_aberta() ||
+      faixas_aberta() || plropts_aberta() || episodios_aberto() || stream_folha_aberta() ||
       guia_overlay_aberta() || pessoas_aberto() || recomenda_aberta() || recenviar_aberto())
     return 0;
   // So no teclado de verdade (Mac/desktop). No Android a AZUL, o CH+ e o
@@ -4159,7 +4183,7 @@ static int relogioFocoPermitido(void) {
       spainel_aberto() || central_aberta() || ilha_modal_aberto() ||
       registro_aberto() || registro_envio_aberto() || estatvivo_aberto() ||
       spot_aberto() || teclado_aberto() || celb_aberto() || avisos_aberto() ||
-      ctx_aberto() || faixas_aberta() || episodios_aberto() ||
+      ctx_aberto() || faixas_aberta() || plropts_aberta() || episodios_aberto() ||
       stream_folha_aberta() || guia_overlay_aberta() || relogioCamadaAberta()) return 0;
   if (detail_aberto()) return detail_relogio_navegavel();
   if (tela == TELA_AJUSTES) return ajustes_relogio_navegavel();
@@ -4370,7 +4394,7 @@ void app_evento(const SDL_Event *e) {
   // Com uma folha/aviso/overlay de pe ou foco no player que usa CIMA (barra,
   // "Pular abertura"), so o painel ABERTO come o teclado: o CIMA que o
   // focaria fica de quem esta na frente (a folha mora mais abaixo nesta fila).
-  if (estatvivo_evento(e, faixas_aberta() || episodios_aberto() || stream_folha_aberta() ||
+  if (estatvivo_evento(e, faixas_aberta() || plropts_aberta() || episodios_aberto() || stream_folha_aberta() ||
                         guia_overlay_aberta() || avisos_aberto() || player_cima_dele())) return;
   // O MODAL DA ILHA (ilha.h) e uma camada: aberto, come o teclado todo.
   if (ilha_evento(e)) return;
@@ -4606,6 +4630,7 @@ void app_evento(const SDL_Event *e) {
 
   // A folha de fontes fica acima de tudo: ela e uma pergunta, e enquanto ela
   // esta em pe nada mais deve responder ao D-pad.
+  if (plropts_aberta()) { plropts_evento(e); return; }
   if (faixas_pilula_tecla(e)) return;
   if (faixas_aberta()) { faixas_evento(e); return; }
   if (episodios_aberto()) { episodios_evento(e); return; }
@@ -4883,7 +4908,7 @@ static const char *homeTrailerBloqueio(void) {
       novcartao_aberto() || dicascontrole_ocupado()) return "whats-new";
   if (atualizacao_aberta() || agendaviso_aberto()) return "update-notice";
   if (recomenda_aberta() || recenviar_aberto() || pessoas_aberto()) return "recommend";
-  if (faixas_aberta() || episodios_aberto() || stream_folha_aberta()) return "sheet";
+  if (faixas_aberta() || plropts_aberta() || episodios_aberto() || stream_folha_aberta()) return "sheet";
   if (guia_overlay_aberta()) return "guide";
   if (registro_aberto()) return "log";
   return NULL;
@@ -6762,6 +6787,8 @@ void app_atualizar(float dt, Uint32 agora) {
   // O player devolve 1 para a coluna de audio e 2 para a de legenda.
   { int q = player_pediu_faixas();
     if (q) faixas_abrir_em(q == 2 ? 1 : 0); }
+  if (player_pediu_opcoes()) plropts_abrir();
+  plropts_atualizar(dt, agora);
   if (!player_retido()) faixas_atualizar(dt, agora);
   atualizarFolha(dt, agora);
   // FOLHA FECHADA SEM ESCOLHER, com o player esperando por ela. Voltar na
@@ -7191,6 +7218,8 @@ static void desenharTelas(Uint32 agora) {
   stream_folha_desenhar(agora);
   CAMADA_SE(faixas_aberta());
   faixas_desenhar(agora);
+  CAMADA_SE(plropts_aberta());
+  plropts_desenhar(agora);
   // A ILHA DO RELOGIO DENTRO DO PLAYER (plrilha.h), por cima de todas as
   // camadas dele: a pilula da hora, os avisos e o que nasce dela (Audio,
   // Legendas, estilo, carregando, erro) — e a folha de Fontes, que cresce
@@ -7237,7 +7266,7 @@ int app_home_recebe_teclas(void) {
       !central_aberta() && !ilha_modal_aberto() && !celb_aberto() && !spot_aberto() &&
       !registro_aberto() && !registro_envio_aberto() && !estatvivo_aberto() &&
       !avisos_aberto() && !teclado_aberto() && !texto_sistema_aberto() &&
-      !faixas_aberta() && !episodios_aberto() && !stream_folha_aberta() &&
+      !faixas_aberta() && !plropts_aberta() && !episodios_aberto() && !stream_folha_aberta() &&
       !guia_overlay_aberta();
 }
 
@@ -7260,7 +7289,7 @@ static int relogioCabe(void) {
   // O MENU ABERTO NAO ESCONDE MAIS O RELOGIO (Glass UI, mockup "ilha" tela 1):
   // a ilha do menu nasce logo abaixo da do relogio, na mesma margem
   // (ilha_posicionar), e as duas formam a coluna da esquerda.
-  if (ctx_aberto() || stream_folha_aberta() || faixas_aberta() || episodios_aberto()) return 0;
+  if (ctx_aberto() || stream_folha_aberta() || faixas_aberta() || plropts_aberta() || episodios_aberto()) return 0;
   if (relogioCamadaAberta()) return 0;
   return 1;
 }
@@ -7270,7 +7299,7 @@ static int playerToquePermitido(void) {
   if (!app_central_pode() || menu_aberto() || spainel_aberto() ||
       central_aberta() || ilha_modal_aberto() || celb_aberto() || ctx_aberto() ||
       recenviar_aberto() || pessoas_aberto() || stream_folha_aberta() ||
-      faixas_aberta() || episodios_aberto() || guia_overlay_aberta() || avisos_aberto() ||
+      faixas_aberta() || plropts_aberta() || episodios_aberto() || guia_overlay_aberta() || avisos_aberto() ||
       relogioCamadaAberta()) return 0;
   if (tela == TELA_DIAGNOSTICO && diagnostico_apresentacao_aberta()) return 0;
   if (tela == TELA_AJUSTES && !ajustes_relogio_cabe()) return 0;

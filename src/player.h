@@ -131,6 +131,7 @@ int  player_com_video(void);
 // Pinta o que fica fora do furo do video (ver player.c). So o recuado leva arte.
 void player_fundo_fora_do_furo(GfxRect furo, int recuado, const CatItem *c);
 int  player_pediu_faixas(void);   // CIMA no player abre audio/legendas
+int  player_pediu_opcoes(void);   // botao Opcoes do player abre a folha plropts
 
 // 1 enquanto a fonte abre. A tela mostra a arte-chave e um indicador; sem isso
 // o usuario aperta Reproduzir e encara uma tela parada sem saber se funcionou.

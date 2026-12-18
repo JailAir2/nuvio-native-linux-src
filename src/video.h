@@ -143,6 +143,8 @@ unsigned video_live_segmento_ms(void);
 // Chamar ANTES de video_tocar/definir_fonte: e o que decide o hdrType que o
 // ACB descreve ao tv.display.
 void video_definir_dv(int dv);
+// OPCOES DO PLAYER (plropts.c): aplica as escolhas ao mpv.
+void video_aplicar_opcoes_player(void);
 // Explicit Settings off-to-on retry of the shared Dolby Vision/DTS crash guard.
 void video_dv_guard_reiniciar(void);
 

@@ -481,6 +481,12 @@ static int criar(const P2pmConfig *c, void **m) {
   k.upload_mode = NUVIO_ENGINE_UPLOAD_LIMITED;
   k.upload_limit_bytes_per_second = c->upload_bps;
   k.torrent_profile = NUVIO_ENGINE_TORRENT_PROFILE_BALANCED;
+  // v3.2.7: o motor nao expira o stream nem pausa o torrent enquanto o player
+  // esta aberto. O app para o motor quando o player fecha (com espera de
+  // 10 min). Sem isto, uma pausa ou um buffer cheio fechava o stream, o motor
+  // pausava o torrent (pares=0) e o download nao voltava mais.
+  k.stream_inactivity_timeout_milliseconds = 0;
+  k.warm_torrent_timeout_milliseconds = 0;
   k.streaming_window_bytes = c->janela;   // #334; 0 = arquivo inteiro, como antes
   st = nuvio_engine_create(&k, &e);
   if (st != NUVIO_ENGINE_STATUS_OK || !e) {

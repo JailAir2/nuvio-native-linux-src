@@ -27,6 +27,7 @@
 #include "mediaurl.h"
 #include "horafmt.h"
 #include "player.h"
+#include "plropts.h"
 #include "legfontes.h"
 #include "memlog.h"
 #include "dvtela.h"
@@ -241,7 +242,7 @@ extern int trakt_scrobble_alvo(int, const TraktScrobbleAlvo *, double, double,
 // Na serie, Anterior/Proximo ficam ao lado do Play; o restante conserva a ordem.
 enum { PLR_PLAY, PLR_CC, PLR_AUDIO, PLR_ASPECTO,
        PLR_FONTES, PLR_EPISODIOS, PLR_PROXIMO, PLR_REINICIAR, PLR_NESTE,
-       PLR_INFO, PLR_TELACHEIA, PLR_DESCONECTAR, PLR_NBTNS };
+       PLR_INFO, PLR_OPCOES, PLR_TELACHEIA, PLR_DESCONECTAR, PLR_NBTNS };
 
 // Avanco em curso: enquanto vale, posSeg e do DONO e nao do pipeline.
 static int    scrubbing, scrubPassos, scrubTocava, scrubDir, scrubToque;
@@ -401,6 +402,7 @@ static int   shotEpgOk, shotNumero, shotAtras, shotFav;   // shotFav: 1 = botao,
 static AoVivoEpg shotEpg;
 #endif
 static int   pedFaixas = 0;
+static int   pedOpcoes = 0;
 static int   esperandoFonte = 0;   // aberto sem URL, esperando o addon responder
 #ifdef NV_ANDROID
 static struct {
@@ -1997,7 +1999,7 @@ void player_abrir(int indiceCatalogo, const char *url) {
     // overlay do guia dependem dela. Idempotente.
     if (canalSessao) { guia_carregar(); epg_iniciar(); } }
   tocando = 1; pausaPessoa = 0; retomandoSalto = 0; visivel = 1; anim = 0.0f; entrada = 0.0f; soBarra = 0; cheio = 1.0f; fileira = 1.0f;
-  pedFontes = erroFonte = pedFaixas = pedProxT = pedProxE = trocaEpisodio = 0; inicioImagem = 0;
+  pedFontes = erroFonte = pedFaixas = pedOpcoes = pedProxT = pedProxE = trocaEpisodio = 0; inicioImagem = 0;
   durFonteAvisada = durFontePulou = pedProximaFonte = durFonteCurta = durFonteForaCache = 0;
   durFonteAcaoAte = 0; durFonteSkipEm = 0; durFonteManter = 0;
   abrindoExp = 0; abrindoT = 0.0f; abrindoDesde = 0;
@@ -2408,6 +2410,8 @@ void player_voltar_a_esperar(void) {
 
 // Consome o pedido de abrir a folha de faixas: quem le, zera.
 int  player_pediu_faixas(void) { int v = pedFaixas; pedFaixas = 0; return v; }
+// Consome o pedido de abrir as opcoes do player (plropts.c).
+int  player_pediu_opcoes(void) { int v = pedOpcoes; pedOpcoes = 0; return v; }
 
 int  player_com_video(void) { return comVideo && !retido && video_pronto(); }
 // Para o Discord (discord.c), que so le: pausado, duracao e se e canal ao vivo.
@@ -3439,6 +3443,7 @@ static int transporteAcoes(PlrAcao a[PLR_NBTNS]) {
   if (temUltimoBotao()) a[n++] = (PlrAcao){PLR_EPISODIOS, 1};
   if (serie) a[n++] = (PlrAcao){PLR_NESTE, 1};
   a[n++] = (PlrAcao){PLR_INFO, 1};
+  a[n++] = (PlrAcao){PLR_OPCOES, 1};
   if (bateria_bluetooth_conectado()) a[n++] = (PlrAcao){PLR_DESCONECTAR, 1};
 #ifdef NV_LINUX_DESKTOP
   // v2.23 (fix 5B): o botao de tela cheia na fileira, com o mesmo icone da
@@ -4305,6 +4310,7 @@ static int ativarBotao(int i, int repetiu) {
     case PLR_FONTES: pedFontes = 1; break;
     case PLR_NESTE: nesteAberto = 1; nesteT = epT; nesteE = epE; break;
     case PLR_INFO: infoAberto = !infoAberto; infoLidoEm = 0; break;
+    case PLR_OPCOES: pedOpcoes = 1; break;
 #ifdef NV_LINUX_DESKTOP
     case PLR_TELACHEIA: nv_tela_cheia_alternar(); break;
 #endif
@@ -5038,12 +5044,14 @@ static void p2pSeguir(Uint32 agora) {
     // v2.25: buffer em segundos e o alvo na mesma linha, para se ver o
     // reenchimento durante a reproducao.
     printf("[p2p] window=%.0f MiB in %.0f MiB (+%.0f MiB in 5 s) cache=%.0f/%.0f MiB "
-           "buffer=%.1f s alvo=%.0f s pos=%.1f/%.1f s baixando=%.2f MiB/s pares=%u\n",
+           "buffer=%.1f s alvo=%.0f s pos=%.1f/%.1f s baixando=%.2f MiB/s pares=%u "
+           "trackers_ok=%u trackers_erro=%u dht_ok=%u\n",
            (double)ultJanela / 1048576.0, (double)ultOff / 1048576.0,
            (double)cresceu / 1048576.0, (double)e.disco_usado / 1048576.0,
            (double)e.disco_duro / 1048576.0,
            (video_buffer_fim() - pos > 0.0 ? video_buffer_fim() - pos : 0.0), alvo,
-           pos, duracaoSeg, (double)e.baixando_bps / 1048576.0, e.pares);
+           pos, duracaoSeg, (double)e.baixando_bps / 1048576.0, e.pares,
+           e.trackers_ok, e.trackers_erro, e.dht_ok);
     fflush(stdout);
   }
 }
@@ -5512,8 +5520,8 @@ void player_atualizar(float dt, Uint32 agora) {
   // trecho (voltar de proposito para dentro dele nao pula de novo), so tocando de verdade.
   if (!ehCanal() && comVideo && tocando && video_ativo() && video_pronto() && !partesAtiva() &&
       retomadaAplicada && !scrubbing && !retomandoSalto && duracaoReal &&
-      !saindo && !erroFonte && !esperandoFonte && !pedFontes && !pedFaixas &&
-      !stream_folha_aberta() && !faixas_aberta() && !episodios_aberto() &&
+      !saindo && !erroFonte && !esperandoFonte && !pedFontes && !pedFaixas && !pedOpcoes &&
+      !stream_folha_aberta() && !faixas_aberta() && !plropts_aberta() && !episodios_aberto() &&
       !episodios_menu_aberto_qualquer() && !pausao_visivel() &&
       !video_bufferando_ms() && !creditosAuto.buscaPendente) {
     double fimT = 0.0; int tipoT = 0;
@@ -5591,7 +5599,7 @@ void player_atualizar(float dt, Uint32 agora) {
   { Uint32 mov = ponteiro_last_motion();
     if (mov && (Sint32)(mov - ultimoInput) > 0) { ultimoInput = mov; pausao_activity(); } }
   if (visivel && tocando && !player_carregando() && !episodios_aberto() &&
-      !stream_folha_aberta() && !faixas_aberta() && !infoAberto
+      !stream_folha_aberta() && !faixas_aberta() && !plropts_aberta() && !infoAberto
       && agora - ultimoInput > PLR_ESCONDE_MS
 #ifdef NV_TPK
       && !vooAtivo   // the bar stays while the TV is still seeking
@@ -5625,7 +5633,7 @@ void player_atualizar(float dt, Uint32 agora) {
                    // "comeca pausado" do Dolby Vision em MKV (video_iniciando).
                    !video_iniciando() && !dvtela_visivel() &&
                    !episodios_aberto() && !stream_folha_aberta() &&
-                   !faixas_aberta() && !player_janela_proximo(0) && !posplay_visivel() &&
+                   !faixas_aberta() && !plropts_aberta() && !player_janela_proximo(0) && !posplay_visivel() &&
                    // v2.25: com o painel de informacoes aberto o video pode estar
                    // pausado sem o cartao da ficha subir por cima e tirar o painel.
                    !infoAberto;
@@ -5843,6 +5851,7 @@ static const char *iconeBotao(int i) {
     case PLR_REINICIAR: return "pl_rotate-ccw";
     case PLR_NESTE:     return "pl_users";
     case PLR_INFO:      return "pl_info";
+    case PLR_OPCOES:    return "aj_sliders-horizontal";
     case PLR_TELACHEIA: return "aj_maximize-2";
     case PLR_DESCONECTAR: return "aj_unlink";
     default:            return epE > 0 ? "pl_list-video" : "pl_film";
@@ -5859,6 +5868,7 @@ static const char *rotuloBotao(int i) {
     case PLR_REINICIAR: return "Assistir do começo";
     case PLR_NESTE:     return "Neste episódio";
     case PLR_INFO:      return "Informações";
+    case PLR_OPCOES:    return "Opções do player";
     case PLR_TELACHEIA: return "Tela cheia";
     case PLR_DESCONECTAR: return "Desconectar controle";
     default:            return ehCanal() ? "Guia" : epE > 0 ? "Epis\xc3\xb3""dios" : "Relacionados";
@@ -6567,7 +6577,7 @@ static float erroLargura(void) {
 static int avToquePode(int erro) {
   return telefoneui_ativo() && aberto && !mini && !saindo && ehCanal() &&
          erroFonte == erro && modalToquePode() && !stream_folha_aberta() &&
-         !faixas_aberta() && !episodios_aberto() && !zapEst.pend &&
+         !faixas_aberta() && !plropts_aberta() && !episodios_aberto() && !zapEst.pend &&
          (erro || anim * entrada > .99f);
 }
 static void avToqueAcao(int acao, int erro, int quadro) {
@@ -6599,7 +6609,7 @@ static void avToquePreparar(int erro) {
 #ifdef NV_TOUCH_UI
 static int erroToquePode(void) {
   return telefoneui_ativo() && aberto && !mini && !saindo && erroFonte && !ehCanal() &&
-         modalToquePode() && !stream_folha_aberta() && !faixas_aberta() && !episodios_aberto();
+         modalToquePode() && !stream_folha_aberta() && !faixas_aberta() && !plropts_aberta() && !episodios_aberto();
 }
 static void erroToqueAcao(int i, int b) {
   (void)b;
@@ -7352,9 +7362,10 @@ void player_desenhar(Uint32 agora) {
   // FOLHA ABERTA, OSD APAGADO. A folha de Fontes e a de Legendas sao vidro
   // translucido: o relogio, os selos 4K/HDR e o tempo do player apareciam
   // atraves dela, encavalados nos botoes da folha (foto do dono, 30/09).
-  { float fa = stream_folha_anim(), fx = faixas_anim(), fe = episodios_anim();
+  { float fa = stream_folha_anim(), fx = faixas_anim(), fe = episodios_anim(), fo = plropts_anim();
     float cob = fa > fx ? fa : fx;
     if (fe > cob) cob = fe;
+    if (fo > cob) cob = fo;
     // Os episodios nascem da ilha (episodios.c): o OSD sai, a ilha cresce.
     a *= 1.0f - anim_clamp(cob, 0.0f, 1.0f); }
   // O que NAO e barra nem tempo (titulo, meta, botoes, relogio, selos, veu de

@@ -172,6 +172,9 @@ typedef struct {
   uint64_t baixando_bps;
   uint64_t enviando_bps;     // v2.23: upload do motor (painel de informacoes)
   unsigned pares;
+  // v3.2.7: respostas de tracker e DHT, para o log mostrar por que os pares
+  // sumiram.
+  unsigned trackers_ok, trackers_erro, dht_ok;
 } P2pmEstado;
 void p2pmotor_estado(P2pmEstado *e);
 

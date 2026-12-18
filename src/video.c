@@ -36,6 +36,7 @@
 #include "dts/dts_overlay.h"
 #include "legenda.h"
 #include "dados.h"
+#include "plropts.h"
 #include "ilha.h"
 #include "vazao.h"
 #include <stdio.h>
@@ -488,11 +489,113 @@ int video_iniciar(void) {
   mpv_observe_property(g_mpv, 7, "dheight", MPV_FORMAT_INT64);
   mpv_observe_property(g_mpv, 8, "video-params/w", MPV_FORMAT_INT64);
   mpv_observe_property(g_mpv, 9, "video-params/h", MPV_FORMAT_INT64);
+  video_aplicar_opcoes_player();
   printf("[video] libmpv initialized\n");
   return 1;
 }
 
 int video_iniciar_auto(void) { return video_iniciar(); }
+
+// OPCOES DO PLAYER (plropts.c): aplica as escolhas ao mpv. Chamada no fim de
+// video_iniciar, antes de cada loadfile e quando a folha muda uma opcao.
+static int plrArquivoExiste(const char *cam) {
+  FILE *f = cam && cam[0] ? fopen(cam, "r") : NULL;
+  if (f) { fclose(f); return 1; }
+  return 0;
+}
+static void plrAnexarShader(char *dst, size_t tam, const char *dir, const char *nome) {
+  char cam[1024];
+  size_t u;
+  if (!dir || !dir[0]) return;
+  snprintf(cam, sizeof cam, "%s/%s.glsl", dir, nome);
+  if (!plrArquivoExiste(cam)) return;
+  u = strlen(dst);
+  if (u && u + 1 < tam) dst[u++] = ':';
+  snprintf(dst + u, tam - u, "%s", cam);
+}
+static const char *const PLR_SH_OPT[] = { "Anime4K_Clamp_Highlights", "Anime4K_Restore_CNN_M", "Anime4K_Upscale_CNN_x2_M", "Anime4K_AutoDownscalePre_x2", "Anime4K_AutoDownscalePre_x4", "Anime4K_Upscale_Denoise_CNN_x2_M", "Anime4K_Thin_Fast", NULL };
+static const char *const PLR_SH_FAST[] = { "Anime4K_Clamp_Highlights", "Anime4K_Restore_CNN_M", "Anime4K_Upscale_CNN_x2_M", "Anime4K_Restore_CNN_S", "Anime4K_AutoDownscalePre_x2", "Anime4K_AutoDownscalePre_x4", "Anime4K_Upscale_CNN_x2_S", "Anime4K_Thin_HQ", "Anime4K_Thin_Fast", "Anime4K_Thin_VeryFast", NULL };
+static const char *const PLR_SH_HQ[] = { "Anime4K_Clamp_Highlights", "Anime4K_Restore_CNN_VL", "Anime4K_Upscale_CNN_x2_VL", "Anime4K_Restore_CNN_M", "Anime4K_AutoDownscalePre_x2", "Anime4K_AutoDownscalePre_x4", "Anime4K_Upscale_CNN_x2_M", "Anime4K_Thin_HQ", "Anime4K_Thin_Fast", "Anime4K_Thin_VeryFast", NULL };
+static const char *const PLR_SH_AF[] = { "Anime4K_Clamp_Highlights", "Anime4K_Restore_CNN_M", "Anime4K_Upscale_CNN_x2_M", "Anime4K_AutoDownscalePre_x2", "Anime4K_AutoDownscalePre_x4", "Anime4K_Upscale_CNN_x2_S", NULL };
+static const char *const PLR_SH_AH[] = { "Anime4K_Clamp_Highlights", "Anime4K_Restore_CNN_VL", "Anime4K_Upscale_CNN_x2_VL", "Anime4K_AutoDownscalePre_x2", "Anime4K_AutoDownscalePre_x4", "Anime4K_Upscale_CNN_x2_M", NULL };
+static const char *const PLR_SH_BF[] = { "Anime4K_Clamp_Highlights", "Anime4K_Restore_CNN_Soft_M", "Anime4K_Upscale_CNN_x2_M", "Anime4K_AutoDownscalePre_x2", "Anime4K_AutoDownscalePre_x4", "Anime4K_Upscale_CNN_x2_S", NULL };
+static const char *const PLR_SH_BH[] = { "Anime4K_Clamp_Highlights", "Anime4K_Restore_CNN_Soft_VL", "Anime4K_Upscale_CNN_x2_VL", "Anime4K_AutoDownscalePre_x2", "Anime4K_AutoDownscalePre_x4", "Anime4K_Upscale_CNN_x2_M", NULL };
+static const char *const PLR_SH_CF[] = { "Anime4K_Clamp_Highlights", "Anime4K_Upscale_Denoise_CNN_x2_M", "Anime4K_AutoDownscalePre_x2", "Anime4K_AutoDownscalePre_x4", "Anime4K_Upscale_CNN_x2_S", NULL };
+static const char *const PLR_SH_CH[] = { "Anime4K_Clamp_Highlights", "Anime4K_Upscale_Denoise_CNN_x2_VL", "Anime4K_AutoDownscalePre_x2", "Anime4K_AutoDownscalePre_x4", "Anime4K_Upscale_CNN_x2_M", NULL };
+
+void video_aplicar_opcoes_player(void) {
+  const char *v;
+  char af[4096], sh[8192];
+  if (!g_mpv) return;
+  v = plropts_valor("deband");
+  mpv_set_property_string(g_mpv, "deband", (v && *v) ? v : "no");
+  v = plropts_valor("deinterlace");
+  mpv_set_property_string(g_mpv, "deinterlace", (v && *v) ? v : "no");
+  v = plropts_valor("scale");
+  mpv_set_property_string(g_mpv, "scale", (v && *v) ? v : "spline36");
+  v = plropts_valor("sharpen");
+  mpv_set_property_string(g_mpv, "sharpen", (v && *v) ? v : "0");
+  v = plropts_valor("film_grain");
+  { const char *g = "0";
+    if (v && !strcmp(v, "light")) g = "16";
+    else if (v && !strcmp(v, "heavy")) g = "32";
+    mpv_set_property_string(g_mpv, "deband-grain", g); }
+  v = plropts_valor("display");
+  mpv_set_property_string(g_mpv, "target-contrast", (v && !strcmp(v, "oled")) ? "inf" : "");
+  v = plropts_valor("interp");
+  if (v && !strcmp(v, "yes")) {
+    mpv_set_property_string(g_mpv, "video-sync", "display-resample");
+    mpv_set_property_string(g_mpv, "interpolation", "yes");
+    mpv_set_property_string(g_mpv, "tscale", "oversample");
+  } else {
+    mpv_set_property_string(g_mpv, "interpolation", "no");
+    mpv_set_property_string(g_mpv, "video-sync", "audio");
+  }
+  v = plropts_valor("audio_channels");
+  mpv_set_property_string(g_mpv, "audio-channels", (v && *v) ? v : "auto-safe");
+  v = plropts_valor("dialogue");
+  mpv_set_property_string(g_mpv, "audio-swresample-o", (v && *v) ? v : "");
+  af[0] = 0;
+  v = plropts_valor("audio_profile");
+  if (v && *v) snprintf(af, sizeof af, "%s", v);
+  v = plropts_valor("headphone");
+  if (v && !strcmp(v, "on")) {
+    const char *dir = plropts_dir_shaders();
+    char hrir[1024], graph[4096], filtro[4300];
+    double gain = 1.0;
+    const char *dl = plropts_valor("dialogue");
+    if (dl && strstr(dl, "center_mix_level=")) gain = atof(strstr(dl, "center_mix_level=") + 17) / 0.7071;
+    if (gain < 0.25) gain = 0.25;
+    if (gain > 4.0) gain = 4.0;
+    snprintf(hrir, sizeof hrir, "%s/headphone-hrir-v2.wav", dir ? dir : "");
+    if (dir && dir[0] && plrArquivoExiste(hrir)) {
+      snprintf(graph, sizeof graph,
+        "aformat=channel_layouts=7.1,pan=7.1|FL=0.5*FL+0.5*FR|FR=0.5*FL-0.5*FR|FC=%.3f*FC|LFE=LFE|BL=BL|BR=BR|SL=SL|SR=SR,equalizer=f=1300:t=q:w=1:g=6:c=FL,pan=7.1|FL=FL+FR|FR=FL-FR|FC=FC|LFE=LFE|BL=BL|BR=BR|SL=SL|SR=SR[main];amovie='%s'[hrir];[main][hrir]headphone=map=FL|FR|FC|LFE|BL|BR|SL|SR:hrir=multich:type=freq:gain=14",
+        gain, hrir);
+      snprintf(filtro, sizeof filtro, "lavfi=graph=%%%d%%%s", (int)strlen(graph), graph);
+      if (af[0]) { size_t u = strlen(af); snprintf(af + u, sizeof af - u, ",%s", filtro); }
+      else snprintf(af, sizeof af, "%s", filtro);
+    }
+  }
+  mpv_set_property_string(g_mpv, "af", af);
+  sh[0] = 0;
+  { const char *dir = plropts_dir_shaders();
+    const char *preset = plropts_valor("anime_shader");
+    const char *const *lista = NULL;
+    int i;
+    if (preset && !strcmp(preset, "optimized")) lista = PLR_SH_OPT;
+    else if (preset && !strcmp(preset, "fast")) lista = PLR_SH_FAST;
+    else if (preset && !strcmp(preset, "hq")) lista = PLR_SH_HQ;
+    else if (preset && !strcmp(preset, "a_fast")) lista = PLR_SH_AF;
+    else if (preset && !strcmp(preset, "a_hq")) lista = PLR_SH_AH;
+    else if (preset && !strcmp(preset, "b_fast")) lista = PLR_SH_BF;
+    else if (preset && !strcmp(preset, "b_hq")) lista = PLR_SH_BH;
+    else if (preset && !strcmp(preset, "c_fast")) lista = PLR_SH_CF;
+    else if (preset && !strcmp(preset, "c_hq")) lista = PLR_SH_CH;
+    if (lista) for (i = 0; lista[i]; i++) plrAnexarShader(sh, sizeof sh, dir, lista[i]);
+  }
+  mpv_set_property_string(g_mpv, "glsl-shaders", sh);
+}
 int video_registro_negado(void) { return 0; }
 int video_luna(const char *uri, const char *carga, void (*cb)(const char *, void *), void *ctx) {
   (void)uri; (void)carga; (void)cb; (void)ctx; return 0;
@@ -594,6 +697,7 @@ int video_tocar(const char *u) {
     mpv_set_property_string(g_mpv, "http-header-fields", "");
   }
   int flag = 0;
+  video_aplicar_opcoes_player();
   mpv_set_property(g_mpv, "pause", MPV_FORMAT_FLAG, &flag);
   const char *cmd[] = { "loadfile", u, "replace", NULL };
   return mpv_command_async(g_mpv, 0, cmd) >= 0;
