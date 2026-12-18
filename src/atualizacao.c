@@ -270,6 +270,7 @@ enum { AT_PARADO = 0, AT_BAIXANDO, AT_INSTALANDO, AT_PRONTO, AT_FALHOU };
 // volta — sem isso a tela ficaria com uma frase parada por dois minutos, que e
 // exatamente o tempo em que a pessoa acha que travou.
 static float instPct;
+static float instVel;   // bytes por segundo, medido durante o download
 static char  instPasso[48];
 static int estado;
 // .so nova ENCENADA nesta sessao (so NV_TPK). O host escolhe a lib no arranque
@@ -1004,12 +1005,23 @@ static int podeAtualizarApk(void) { return 0; }
 // BAIXA O APPIMAGE para <atual>.new, CONFERE o sha256 quando a release manda um
 // digest e troca o arquivo em uso por rename atomico. Nada e carregado em
 // processo: a proxima abertura usa o AppImage novo sozinha.
-typedef struct { FILE *f; long long n, total; int erro; } AppBaixo;
+typedef struct { FILE *f; long long n, total; int erro;
+                 long long velN; Uint32 velT; double velTaxa; } AppBaixo;
 static int appGravar(const char *d, size_t n, void *u) {
   AppBaixo *b = (AppBaixo *)u;
   if (b->erro) return 0;
   if (fwrite(d, 1, n, b->f) != n) { b->erro = 1; return 0; }
   b->n += (long long)n;
+  { Uint32 t = SDL_GetTicks();
+    if (!b->velT) { b->velT = t ? t : 1; b->velN = b->n; }
+    else if (t - b->velT >= 300) {
+      double dt = (double)(t - b->velT) / 1000.0;
+      double taxa = (double)(b->n - b->velN) / dt;
+      if (taxa < 0.0) taxa = 0.0;
+      b->velTaxa = b->velTaxa > 0.0 ? b->velTaxa * 0.65 + taxa * 0.35 : taxa;
+      b->velN = b->n; b->velT = t;
+      if (mtx) { SDL_LockMutex(mtx); instVel = (float)b->velTaxa; SDL_UnlockMutex(mtx); }
+    } }
   if (mtx && b->total > 0) {
     float pct = (float)((double)b->n * 100.0 / (double)b->total);
     if (pct > 99.0f) pct = 99.0f;
@@ -1062,6 +1074,7 @@ static int fioInstalarApp(void *arg) {
   b.total = appSize;
   snprintf(instPasso, sizeof instPasso, "Baixando");
   instPct = 0.0f;
+  instVel = 0.0f;
   SDL_UnlockMutex(mtx);
   ok = rede_baixar_fluxo(url, 600, NULL, appGravar, &b, 0, &st, &bytes);
   if (fflush(f) != 0) ok = 0;
@@ -1711,7 +1724,7 @@ void atualizacao_desenhar(Uint32 agora) {
   GfxRect C, R;
   float t, tr, rpx, raio, a, ca, x, y, w, cr, cg, cb;
   int est, etapa, falhaEm = -1;
-  float pct;
+  float pct, vel;
   char passo[48], buf[200], resumo[512];
   size_t pulo;
   (void)agora;
@@ -1750,6 +1763,7 @@ void atualizacao_desenhar(Uint32 agora) {
   SDL_LockMutex(mtx);
   est = estado;
   pct = instPct;
+  vel = instVel;
   snprintf(passo, sizeof passo, "%s", instPasso);
   SDL_UnlockMutex(mtx);
   etapa = etapaDe(est, passo);
@@ -1938,7 +1952,15 @@ void atualizacao_desenhar(Uint32 agora) {
         l = txt_linha(TXT_G30B, n, AT_TX, 255);
         txt_desenhar_alpha(l, xd - (float)l.w, yb - (float)l.h * 0.5f, ca); }
       { float yc = yb + 18.0f + 14.0f + 18.0f;
-        TxtLinha l = txt_linha(TXT_DET_SIN, fraseDaEtapa(etapa), AT_TX, 255);
+        char frase[96]; const char *ft = fraseDaEtapa(etapa);
+        if (etapa == 0 && vel > 0.5f) {
+          char v[40];
+          if (vel >= 1048576.0f) snprintf(v, sizeof v, "%.1f MB/s", vel / 1048576.0f);
+          else if (vel >= 1024.0f) snprintf(v, sizeof v, "%.0f KB/s", vel / 1024.0f);
+          else snprintf(v, sizeof v, "%.0f B/s", vel);
+          snprintf(frase, sizeof frase, "%s · %s", ft, v); ft = frase;
+        }
+        TxtLinha l = txt_linha(TXT_DET_SIN, ft, AT_TX, 255);
         txt_desenhar_alpha(l, x, yc - (float)l.h * 0.5f, ca * 0.75f);
         k2[0] = "\xe2\x86\x91 \xe2\x86\x93"; r2[0] = i18n("Mais notas");
         k2[1] = i18n("Voltar"); r2[1] = i18n("Continua na ilha");
