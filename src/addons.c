@@ -1913,6 +1913,7 @@ static int adicionarSemTrava(const char *nome, const char *urlManifest) {
 // arranque atrasaria a primeira tela por addon configurado.
 static pthread_t fioSonda;
 static _Atomic int sondaViva;
+static _Atomic int sondaPedida;
 
 // --- O QUE O RESOURCE "meta" DECLARA (idPrefixes e types) -------------------
 //
@@ -2313,6 +2314,8 @@ static void *sondar(void *u) {
   }
   free(pedido->origens); free(pedido);
   sondaViva = 0;
+  if (__atomic_exchange_n(&sondaPedida, 0, __ATOMIC_ACQ_REL))
+    addons_sondar_manifestos();
   return NULL;
 }
 
@@ -2355,7 +2358,13 @@ void addons_manifesto_lido_base(int i, const char *base, const char *destino,
 }
 
 void addons_sondar_manifestos(void) {
-  if (sondaViva || nAddon <= 0) return;
+  if (nAddon <= 0) return;
+  // A probe already running may have copied the list before this call. Ask
+  // for one more pass after it ends; otherwise the new list never gets read.
+  if (__atomic_load_n(&sondaViva, __ATOMIC_ACQUIRE)) {
+    __atomic_store_n(&sondaPedida, 1, __ATOMIC_RELEASE);
+    return;
+  }
   PedidoSonda *pedido = calloc(1, sizeof *pedido);
   if (!pedido) return;
   pedido->sessao = nv_perfil_sessao_ler();
@@ -4128,6 +4137,9 @@ int addons_carregar(const char *dirArte) {
   pthread_mutex_lock(&addonTrava);
   r = carregarSemTrava(dirArte);
   pthread_mutex_unlock(&addonTrava);
+  // Read the manifests at startup so player/library declarations are known
+  // before the first playback, without waiting for Home discovery.
+  addons_sondar_manifestos();
   return r;
 }
 
@@ -4136,6 +4148,8 @@ int addons_definir_lista(const AddonRemoto *nova, int n) {
   pthread_mutex_lock(&addonTrava);
   r = definirListaSemTrava(nova, n);
   pthread_mutex_unlock(&addonTrava);
+  // The account list was applied: probe its manifests right away.
+  addons_sondar_manifestos();
   return r;
 }
 
