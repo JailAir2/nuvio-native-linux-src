@@ -1046,43 +1046,72 @@ static int appHashArquivo(const char *caminho, char *hex) {
 static void appFalhou(void) {
   SDL_LockMutex(mtx); estado = AT_FALHOU; SDL_UnlockMutex(mtx);
 }
+static long long appTamanhoArquivo(const char *caminho) {
+  struct stat st;
+  if (stat(caminho, &st) != 0 || !S_ISREG(st.st_mode)) return 0;
+  return (long long)st.st_size;
+}
 static int fioInstalarApp(void *arg) {
   const char *path = getenv("APPIMAGE");
   char tmp[700], hex[65], ver[32], url[512], esperado[80];
-  FILE *f;
-  int st = 0, ok = 0;
-  long long bytes = 0;
+  int st = 0, ok = 0, tentativa, baixadoOk = 0;
+  long long bytes = 0, total = 0;
   AppBaixo b;
   (void)arg;
   SDL_LockMutex(mtx);
   snprintf(ver, sizeof ver, "%s", appVer);
   snprintf(url, sizeof url, "%s", appUrl);
   snprintf(esperado, sizeof esperado, "%s", appHash);
+  total = appSize;
   SDL_UnlockMutex(mtx);
   if (!path || !path[0] || !url[0]) {
     printf("[atualizacao] AppImage path or URL missing\n"); fflush(stdout);
     appFalhou(); return 0;
   }
   snprintf(tmp, sizeof tmp, "%s.new", path);
-  f = fopen(tmp, "wb");
-  if (!f) {
-    printf("[atualizacao] cannot write %s\n", tmp); fflush(stdout);
-    appFalhou(); return 0;
-  }
-  memset(&b, 0, sizeof b); b.f = f;
-  SDL_LockMutex(mtx);
-  b.total = appSize;
-  snprintf(instPasso, sizeof instPasso, "Baixando");
-  instPct = 0.0f;
-  instVel = 0.0f;
-  SDL_UnlockMutex(mtx);
-  ok = rede_baixar_fluxo(url, 600, NULL, appGravar, &b, 0, &st, &bytes);
-  if (fflush(f) != 0) ok = 0;
-  fclose(f);
-  if (!ok || bytes <= 0) {
-    printf("[atualizacao] AppImage download failed (HTTP %d, %lld bytes)\n", st, bytes);
+  // Try up to four times. Each try resumes from the bytes already on disk.
+  for (tentativa = 0; tentativa < 4 && !baixadoOk; tentativa++) {
+    FILE *f;
+    long long off = appTamanhoArquivo(tmp);
+    char rng[64];
+    const char *cab[2] = { NULL, NULL };
+    if (total > 0 && off > total) { unlink(tmp); off = 0; }
+    if (total > 0 && off == total) { baixadoOk = 1; bytes = off; break; }
+    f = fopen(tmp, off > 0 ? "ab" : "wb");
+    if (!f) {
+      printf("[atualizacao] cannot write %s\n", tmp); fflush(stdout);
+      appFalhou(); return 0;
+    }
+    memset(&b, 0, sizeof b); b.f = f; b.total = total;
+    if (off > 0) {
+      snprintf(rng, sizeof rng, "Range: bytes=%lld-", off);
+      cab[0] = rng; b.n = off;
+    }
+    SDL_LockMutex(mtx);
+    snprintf(instPasso, sizeof instPasso, "Baixando");
+    instPct = total > 0 ? (float)((double)off * 100.0 / (double)total) : 0.0f;
+    if (instPct > 99.0f) instPct = 99.0f;
+    instVel = 0.0f;
+    SDL_UnlockMutex(mtx);
+    bytes = 0;
+    ok = rede_baixar_fluxo_parado(url, 600, 60000, cab, appGravar, &b, 0, &st, &bytes);
+    if (fflush(f) != 0) ok = 0;
+    fclose(f);
+    if (ok && off > 0 && st == 200) {
+      // Server sent the whole file instead of the requested range: start over.
+      printf("[atualizacao] AppImage range ignored, restarting from zero\n"); fflush(stdout);
+      unlink(tmp); ok = 0;
+    }
+    if (ok && (total <= 0 || b.n >= total)) { baixadoOk = 1; bytes = b.n; break; }
+    printf("[atualizacao] AppImage download attempt %d failed (HTTP %d, %s, %lld bytes this try, have %lld of %lld)\n",
+           tentativa + 1, st, rede_ultimo_erro(), bytes, b.n, total);
     fflush(stdout);
-    unlink(tmp); appFalhou(); return 0;
+    if (tentativa < 3) SDL_Delay(1500);
+  }
+  if (!baixadoOk || bytes <= 0) {
+    printf("[atualizacao] AppImage download failed after retries (HTTP %d, %lld bytes)\n", st, bytes);
+    fflush(stdout);
+    appFalhou(); return 0;
   }
   printf("[atualizacao] AppImage downloaded: %lld bytes (HTTP %d)\n", bytes, st);
   fflush(stdout);
@@ -1108,8 +1137,12 @@ static int fioInstalarApp(void *arg) {
 static int podeAtualizarApp(void) {
   return appUrl[0] && appVer[0] && estado == AT_PARADO;
 }
+static int podeReiniciarApp(void) {
+  return appUrl[0] && appVer[0] && estado == AT_FALHOU;
+}
 #else
 static int podeAtualizarApp(void) { return 0; }
+static int podeReiniciarApp(void) { return 0; }
 #endif
 
 // Ha um botao de acao (instalar .ipk na LG, ou encenar .so nova no .tpk)?
@@ -1353,7 +1386,7 @@ void atualizacao_evento(const SDL_Event *e) {
       return;
     }
 #if defined(NV_LINUX_DESKTOP) && !defined(_WIN32)
-    if (podeAtualizarApp() && foco == 0) {
+    if (podeReiniciarApp() || (podeAtualizarApp() && foco == 0)) {
       SDL_Thread *t;
       SDL_LockMutex(mtx); estado = AT_INSTALANDO; instPct = 0.0f; instPasso[0] = 0; SDL_UnlockMutex(mtx);
       t = SDL_CreateThread(fioInstalarApp, "nv-instalar-app", NULL);
@@ -1821,7 +1854,8 @@ void atualizacao_desenhar(Uint32 agora) {
   { float rodH, rodY, notTopo = y, vista;
     int notasOff = est == AT_PRONTO || est == AT_FALHOU;
     if (est == AT_PRONTO) rodH = 26.0f + 30.0f + 22.0f + 72.0f + 40.0f;
-    else if (est == AT_FALHOU) rodH = 26.0f + 30.0f + 22.0f + 67.0f + 40.0f;
+    else if (est == AT_FALHOU) rodH = podeReiniciarApp() ? 26.0f + 30.0f + 22.0f + 67.0f + 16.0f + 72.0f + 40.0f
+                                                         : 26.0f + 30.0f + 22.0f + 67.0f + 40.0f;
     else if (est == AT_INSTALANDO) rodH = 26.0f + 30.0f + 22.0f + 36.0f + 14.0f + 36.0f + 40.0f;
     else if (podeAgir()) rodH = 26.0f + 72.0f + 40.0f;
     else rodH = 26.0f + 162.0f + 40.0f;
@@ -1925,9 +1959,19 @@ void atualizacao_desenhar(Uint32 agora) {
         TxtLinha u = txt_linha(TXT_ILHA_CORPO, paginaCurta(), AT_TX, 255);
         txt_desenhar_alpha(l, x, y + 52.0f + (34.0f - (float)l.h) * 0.5f, ca);
         txt_desenhar_alpha(u, x, y + 52.0f + 40.0f + (27.0f - (float)u.h) * 0.5f, ca * 0.60f); }
-      k2[0] = "\xe2\x86\x91 \xe2\x86\x93"; r2[0] = i18n("Mais notas");
-      k2[1] = "OK"; r2[1] = i18n("Fechar");
-      if (mais) dicas(xd, yc, k2, r2, 2, ca); else dicas(xd, yc, k2 + 1, r2 + 1, 1, ca);
+      if (podeReiniciarApp()) {
+        float yb = y + 52.0f + 40.0f + 27.0f + 16.0f + 36.0f;
+        float bw = botaoAt(-10000.0f, yb, 1, i18n("Tentar de novo"), "aj_rotate-cw", 24.0f, 1.0f, ca);
+        if (aberto && ca > 0.99f && cartaoT > 0.99f && cartaoT < 1.01f)
+          ponteiro_alvo(x, yb - 36.0f, bw, 72.0f, ponteiroBotao, NULL, 0, 0);
+        botaoAt(x, yb, 1, i18n("Tentar de novo"), "aj_rotate-cw", 24.0f, 1.0f, ca);
+        k2[0] = i18n("Voltar"); r2[0] = i18n("Fechar");
+        dicas(xd, yb, k2, r2, 1, ca);
+      } else {
+        k2[0] = "\xe2\x86\x91 \xe2\x86\x93"; r2[0] = i18n("Mais notas");
+        k2[1] = "OK"; r2[1] = i18n("Fechar");
+        if (mais) dicas(xd, yc, k2, r2, 2, ca); else dicas(xd, yc, k2 + 1, r2 + 1, 1, ca);
+      }
     } else if (est == AT_INSTALANDO) {
       // BAIXANDO / CONFERINDO / INSTALANDO: as etapas, a barra com o numero do
       // proprio instalador (vazia ate ele dizer algo) e a frase do passo.

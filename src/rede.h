@@ -174,6 +174,11 @@ char *rede_baixar_bin(const char *url, int segundos, long *n);
 int rede_baixar_fluxo(const char *url, int segundos, const char *const *cab,
                       int (*cb)(const char *dados, size_t n, void *u), void *u,
                       long long maxBytes, int *status, long long *bytes);
+// Same stream download, with an explicit stall limit in milliseconds (0 = default).
+int rede_baixar_fluxo_parado(const char *url, int segundos, unsigned long paradoMs,
+                             const char *const *cab,
+                             int (*cb)(const char *dados, size_t n, void *u), void *u,
+                             long long maxBytes, int *status, long long *bytes);
 
 
 #ifdef __EMSCRIPTEN__

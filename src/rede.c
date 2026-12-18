@@ -1719,9 +1719,9 @@ static unsigned long paradoMsDe(unsigned long prazoMs) {
   if (m > 8000) m = 8000;
   return m;
 }
-static void ligarVigia(void *c, Vigia *v, unsigned long prazoMs) {
+static void ligarVigia(void *c, Vigia *v, unsigned long prazoMs, unsigned long paradoMs) {
   memset(v, 0, sizeof *v);
-  v->paradoMs = paradoMsDe(prazoMs);
+  v->paradoMs = paradoMs ? paradoMs : paradoMsDe(prazoMs);
   v->ultimoMs = redeAgoraMs();
   curl_setopt(c, OPT_XFERINFOFUNCTION, vigiar);
   curl_setopt(c, OPT_XFERINFODATA, v);
@@ -2435,7 +2435,7 @@ static char *rede_baixar_interno3(const char *url, int segundos, long *tam,
     curl_setopt(c, OPT_WRITEDATA, &b);
     curl_setopt(c, OPT_FOLLOWLOCATION, (long)1);
     opcoesComuns(c, resta);
-    ligarVigia(c, &vigia, prazoMs);
+    ligarVigia(c, &vigia, prazoMs, 0);
     curl_setopt(c, OPT_ACCEPT_ENCODING, "");   // "" = todas as que a lib suporta
     if (cab && slist_append) {
       int k;
@@ -2603,7 +2603,7 @@ int rede_url_final_tipo(const char *url, int segundos, const char *const *cab,
   curl_setopt(c, OPT_FOLLOWLOCATION, (long)1);
   prazoMs = (unsigned long)(segundos > 0 ? segundos : 20) * 1000UL;
   opcoesComuns(c, prazoMs);
-  ligarVigia(c, &vigia, prazoMs);
+  ligarVigia(c, &vigia, prazoMs, 0);
   // Um pedaco minusculo em vez de HEAD: varios servidores de debrid respondem
   // HEAD com 405 ou mentem no redirecionamento, mas honram Range.
   curl_setopt(c, OPT_RANGE, "0-63");
@@ -2777,9 +2777,10 @@ static size_t receberFluxo(void *dados, size_t tam, size_t qtd, void *u) {
   if (bytes && !f->cb((const char *)dados, bytes, f->u)) { f->cortou = 1; return 0; }
   return bytes;
 }
-int rede_baixar_fluxo(const char *url, int segundos, const char *const *cab,
-                      int (*cb)(const char *dados, size_t n, void *u), void *u,
-                      long long maxBytes, int *status, long long *bytes) {
+static int baixarFluxoPrazo(const char *url, int segundos, unsigned long paradoMs,
+                            const char *const *cab,
+                            int (*cb)(const char *dados, size_t n, void *u), void *u,
+                            long long maxBytes, int *status, long long *bytes) {
   Fluxo f;
   Vigia vigia;
   void *c, *lista = NULL;
@@ -2799,7 +2800,7 @@ int rede_baixar_fluxo(const char *url, int segundos, const char *const *cab,
   curl_setopt(c, OPT_FOLLOWLOCATION, (long)1);
   prazoMs = (unsigned long)(segundos > 0 ? segundos : 60) * 1000UL;
   opcoesComuns(c, prazoMs);
-  ligarVigia(c, &vigia, prazoMs);
+  ligarVigia(c, &vigia, prazoMs, paradoMs);
   curl_setopt(c, OPT_ACCEPT_ENCODING, "");
   if (cab && slist_append) {
     int k;
@@ -2824,6 +2825,17 @@ int rede_baixar_fluxo(const char *url, int segundos, const char *const *cab,
     return 0;
   }
   return 1;
+}
+int rede_baixar_fluxo(const char *url, int segundos, const char *const *cab,
+                      int (*cb)(const char *dados, size_t n, void *u), void *u,
+                      long long maxBytes, int *status, long long *bytes) {
+  return baixarFluxoPrazo(url, segundos, 0, cab, cb, u, maxBytes, status, bytes);
+}
+int rede_baixar_fluxo_parado(const char *url, int segundos, unsigned long paradoMs,
+                             const char *const *cab,
+                             int (*cb)(const char *dados, size_t n, void *u), void *u,
+                             long long maxBytes, int *status, long long *bytes) {
+  return baixarFluxoPrazo(url, segundos, paradoMs, cab, cb, u, maxBytes, status, bytes);
 }
 
 // Set once at startup before OAuth/WebSocket workers begin.
