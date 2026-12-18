@@ -51,6 +51,7 @@
 #include "traktauth.h"
 #include "discord.h"
 #include "simklauth.h"
+#include "refract.h"
 #include "simkl.h"
 #include "listas.h"
 #include "text.h"
@@ -5078,6 +5079,7 @@ void app_atualizar(float dt, Uint32 agora) {
   // integer compare per frame, no network here.
   if (servidores_passo()) desc_repetir_silencioso();
   simklauth_passo((unsigned)agora);
+  refract_passo((unsigned)agora);
   if (!player_aberto()) simkl_scrobble_retentar();
 
   if (tela == TELA_ESCOLHA_PERFIL) {

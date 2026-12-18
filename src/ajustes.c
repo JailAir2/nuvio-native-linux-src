@@ -65,6 +65,7 @@
 #include "traktauth.h"
 #include "trakt.h"
 #include "simklauth.h"
+#include "refract.h"
 #include "discord.h"
 #include "simkl.h"
 #include "trakt.h"
@@ -737,6 +738,8 @@ typedef enum {
   // v2.29: bateria do controle Bluetooth na ilha do relogio (bateria.h).
   // LOCAL e no fim pelo mesmo motivo: valor[] e CHAVE[] sao posicionais.
   AJ_BATERIA,
+  // Refract API personal key (read watched history). Append-only.
+  AJ_REFRACT,
   AJ_N
 } OpcaoId;
 _Static_assert(DEBRID_RD == 0 && DEBRID_TB == 1 && DEBRID_PM == 2 && DEBRID_AD == 3,
@@ -1513,6 +1516,7 @@ static const Opcao OPCOES[AJ_N] = {
   ESC("Fonte da biblioteca",        V_SALVOS, 3),
   ACAO("Trakt"),
   ACAO("Simkl"),
+  ACAO("Refract"),
   ACAO("Sair da conta"),
   LER("Versão"),
   // A porta de saida para quem dispensou o cartao. Ele aparece UMA VEZ por
@@ -2310,6 +2314,7 @@ static const char *CHAVE[] = {
   "prefsExportLocal",
   "prefsImportLocal",
   "batteryLocal",
+  "-refract",
 };
 
 
@@ -3278,7 +3283,7 @@ static int ajOpcaoDisponivel(int op) {
                    op == AJ_FONTE_PLUGINS_PERM || op == AJ_FONTE_REGEX_PADRAO ||
                    op == AJ_FONTE_REGEX_MODELO || op == AJ_ENQUETES ||
                    op == AJ_PERFIL_PESQ || op == AJ_PERFIL_EDITAR || op == AJ_PERFIL_INFANTIL ||
-                   op == AJ_TRAKT || op == AJ_SIMKL || op == AJ_DISCORD || op == AJ_SAIR)) return 0;
+                   op == AJ_TRAKT || op == AJ_SIMKL || op == AJ_REFRACT || op == AJ_DISCORD || op == AJ_SAIR)) return 0;
   if (op == AJ_AMPLIAR_UI)
     return painel4k() && !telefoneui_ativo();
   if (op == AJ_ARTE_TOM) return valor[AJ_TEMA] == AJ_TEMA_DINAMICA;
@@ -4330,6 +4335,8 @@ static const char *seekrPedirChave(void) {
 }
 static int seekrSalvarFalhou;
 static const char *SEEKR_ALFA =
+  "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-";
+static const char *REFRACT_ALFA =
   "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-";
 static void seekrLimpar(char *dst, size_t n, const char *t) {
   size_t i, k = 0;
@@ -7383,6 +7390,7 @@ static const char *textoLeitura(int op) {
       return bufConta; }
   }
   if (op == AJ_FANART_CHAVE) return fanartMascarada();
+  if (op == AJ_REFRACT) return refract_mascarada();
   if (op == AJ_SEEKR_CHAVE) return seekrMascarada();
   if (op == AJ_SEEKR_TESTAR) return skTesteTexto();
   if (op == AJ_SELOS_PACOTE_ADD) return spAddTexto();
@@ -8450,6 +8458,8 @@ static const char *efeitoOpcao(int op) {
       return (op == AJ_TRAKT ? traktauth_estado() == TRA_LIGADO : simklauth_estado() == SMK_LIGADO)
         ? "conectado — OK desconecta"
         : "OK abre o vínculo, com QR e código. As setas laterais não fazem nada nesta linha.";
+    case AJ_REFRACT:
+      return "Reads your Refract watched history into Nuvio, old and new. Create a personal key in Refract under Access and connected apps with library:read and history:read. OK asks for the key; OK again disconnects.";
     case AJ_ADDONS: case AJ_DISCORD: case AJ_PLUGINS:
       return "OK abre. As setas laterais não fazem nada nesta linha.";
     // 2.0.3 (M2): o "O que muda" das linhas do mockup v3 e das que dependem
@@ -10210,6 +10220,15 @@ static void eventoTela(const SDL_Event *e) {
                         40, "0123456789abcdef", NULL);
       return;
     }
+    if (focoOp == AJ_REFRACT) {
+      if (refract_ativo()) { refract_esquecer(); desc_repetir(); }
+      else {
+        stCampo = focoOp;
+        teclado_abrir_com("Refract key", "Personal key rfk_... from Refract: Access and connected apps. Empty removes it.",
+                          200, REFRACT_ALFA, NULL);
+      }
+      return;
+    }
     if (focoOp == AJ_P2P_URL) {
       stCampo = focoOp;
       // O endereco volta para o campo: corrigir um digito do IP nao pode obrigar
@@ -10263,6 +10282,7 @@ static void eventoTela(const SDL_Event *e) {
       traktauth_esquecer();
       simklauth_esquecer();
       simkl_esquecer();
+      refract_esquecer();
       // A ordem e o liga/desliga das fileiras sao da home de QUEM SAIU, como a
       // ordem que vem da conta (ver catordem_esquecer). Sem isto, a proxima
       // pessoa herda a home montada pela anterior.
@@ -10341,6 +10361,7 @@ void ajustes_atualizar(float dt, Uint32 agora) {
       else if (stCampo == AJ_XTREAM_SENHA)    xtream_definir_senha(teclado_texto());
       else if (stCampo == PF_CAMPO) { if (pfDigitado(teclado_texto())) r = TECLADO_NADA; }
       else if (stCampo == AJ_FANART_CHAVE)    fanartDefinir(teclado_texto());
+      else if (stCampo == AJ_REFRACT)         refract_definir_chave(teclado_texto());
       else if (stCampo == AJ_SEEKR_CHAVE)     { seekrDefinir(teclado_texto()); atomic_store_explicit(&skTeste, 0, memory_order_release); }
       else if (stCampo == AJ_SELOS_PACOTE_ADD) spAdicionar(teclado_texto());
       else if (stCampo == AJ_URL_M3U_ADD || stCampo == AJ_URL_XMLTV_ADD)
@@ -11058,7 +11079,7 @@ static AjPreview familiaPreviaOpcao(int op) {
     case AJ_PERFIL_ATIVO: case AJ_SYNC: case AJ_SAIR:
     case AJ_PERFIL_PESQ: case AJ_PERFIL_EDITAR: case AJ_PERFIL_INFANTIL: case AJ_ADDONS_PRINCIPAL: case AJ_PROVEDORES_ESCOPO: case AJ_ENQUETES:
       return AJPV_CONTA;
-    case AJ_SALVOS_DEST: case AJ_TRAKT: case AJ_SIMKL: case AJ_DISCORD: case AJ_HIST_CONTA: case AJ_SOCIAL:
+    case AJ_SALVOS_DEST: case AJ_TRAKT: case AJ_SIMKL: case AJ_REFRACT: case AJ_DISCORD: case AJ_HIST_CONTA: case AJ_SOCIAL:
       return AJPV_RASTREIO;
     case AJ_VERSAO_I: case AJ_ATUALIZAR: case AJ_ENVIAR_LOG: case AJ_GUIA: case AJ_NOVIDADES20: case AJ_DICASCONTROLE: case AJ_APOIAR:
     case AJ_PREFS_EXPORTAR: case AJ_PREFS_IMPORTAR:
