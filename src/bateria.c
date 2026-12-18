@@ -12,6 +12,7 @@
 #include "ajustes.h"
 #include "gfx.h"
 #include "ilha.h"
+#include "layout.h"
 #include "text.h"
 
 #define BAT_PRIMEIRA_S  2
@@ -651,13 +652,21 @@ void bateria_desenhar(float xDir, float yc, float a) {
   else snprintf(txt, sizeof txt, "%d%%", nivel);
   linha = txt_linha(TXT_ILHA_CORPO, txt, (int)(cr * 255), (int)(cg * 255), (int)(cb * 255), 255);
 
-  largura = 26.0f + 8.0f + 24.0f + 8.0f + (float)linha.w;
-  x = xDir - largura;
-
-  glifo(forma, x, yc - 13.0f, a * 0.92f, cr, cg, cb);
-  x += 26.0f + 8.0f;
-  gfx_icone((GfxRect){ x, yc - 12.0f, 24.0f, 24.0f }, iconeBateria(nivel), cr, cg, cb, a * 0.92f);
-  x += 24.0f + 8.0f;
-  txt_desenhar_alpha(linha, x, yc - (float)linha.h * 0.5f, a);
+  // v3.2.8: o pad e a bateria ficam numa bolha propria ao lado da ilha, com a
+  // mesma altura, capsula e material (gfx_chrome) da pilula do relogio.
+  { const float recuo = 18.0f, h = NV_ILHA_H;
+    float w = recuo + 26.0f + 8.0f + 24.0f + 8.0f + (float)linha.w + recuo;
+    float bx = xDir - w, by = yc - h * 0.5f;
+    GfxRect R = { bx, by, w, h };
+    gfx_rect((GfxRect){ bx - 16.0f, by - 4.0f, w + 32.0f, h + 26.0f }, 0, GFX_SOMBRA,
+             1.0f, 0, 0, 0.5f, 0, 0, 0, 0.34f * a);
+    gfx_chrome(R, 0.5f, a);
+    x = bx + recuo;
+    glifo(forma, x, yc - 13.0f, a * 0.92f, cr, cg, cb);
+    x += 26.0f + 8.0f;
+    gfx_icone((GfxRect){ x, yc - 12.0f, 24.0f, 24.0f }, iconeBateria(nivel), cr, cg, cb, a * 0.92f);
+    x += 24.0f + 8.0f;
+    txt_desenhar_alpha(linha, x, yc - (float)linha.h * 0.5f, a);
+  }
   (void)fonte;
 }

@@ -419,11 +419,12 @@ SmkPoll simklauth_classificar(int st, const char *corpo, char *tk, unsigned tam)
   const char *fim;
   if (tk && tam) tk[0] = 0;
   if (st == 429) return SMK_POLL_LENTO;
-  // A 4xx is a refusal, not a slow network. Repeating it only spends quota.
-  if (st >= 400 && st < 500 && st != 408) return SMK_POLL_NEGADO;
-  if (!corpo || st < 200 || st >= 300) return SMK_POLL_FALHA;
+  // O OAuth2 devolve a espera num HTTP 400 com {"error":"authorization_pending"}.
+  // Ler o corpo antes do 4xx; senao o codigo era dado como recusado no 1o poll.
+  if (!corpo || st < 200 || st >= 500) return SMK_POLL_FALHA;
   fim = corpo + strlen(corpo);
-  if (tk && tam && js_texto(corpo, fim, "access_token", tk, tam) && tk[0]) return SMK_POLL_OK;
+  if (st >= 200 && st < 300 && tk && tam &&
+      js_texto(corpo, fim, "access_token", tk, tam) && tk[0]) return SMK_POLL_OK;
   // OAuth2: a espera vem como {"error":"authorization_pending"} e o fim como
   // access_denied/expired_token — o mesmo veredito do result:KO antigo.
   {
@@ -437,6 +438,9 @@ SmkPoll simklauth_classificar(int st, const char *corpo, char *tk, unsigned tam)
       return SMK_POLL_FALHA;
     }
   }
+  // 4xx sem error conhecido (ou com error invalido): recusa de verdade.
+  if (st >= 400 && st < 500 && st != 408) return SMK_POLL_NEGADO;
+  if (st < 200 || st >= 300) return SMK_POLL_FALHA;
   js_texto(corpo, fim, "result", res, sizeof res);
   js_texto(corpo, fim, "message", msg, sizeof msg);
   if (!strcmp(res, "KO") || !strcmp(res, "ko")) {

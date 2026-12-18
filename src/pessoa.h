@@ -13,6 +13,9 @@
 // Com `tmdbId` 0, chame pessoa_contexto_titulo antes: resolve pelo TMDB
 // (creditos deste titulo, depois /search/person pelo nome exato).
 void pessoa_pedir(long tmdbId, const char *nomeConhecido, const char *foto);
+// 1 = a pessoa veio da aba Producao: mostrar os trabalhos em que ela foi
+// equipe (direcao, roteiro, producao...), nao os de atuacao.
+void pessoa_preferir_equipe(int on);
 void pessoa_contexto_titulo(const char *imdb, const char *tipo);
 
 // 1 quando ja ha o que desenhar.

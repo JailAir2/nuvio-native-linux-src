@@ -2303,14 +2303,10 @@ static void ilha_desenharCorpo_(Uint32 agora) {
       if (aMod > 0.0f) corpoFn((GfxRect){ dir ? x - corpoWa : x, y, corpoWa, corpoHa }, A * aMod, corpoU);
     }
     gfx_sem_recorte();
-    // v3.1.3: a bateria do controle fica AO LADO da pilula, fora da tesoura
-    // que recorta o conteudo interno (R.x+6 .. R.x+R.w-6). Antes o glifo em
-    // R.x-14 caia inteiro fora do recorte e nunca aparecia na Home.
+    // v3.2.8: o pad e a bateria ficam na bolha propria dele, a esquerda da
+    // ilha, com 12 px de vao. Ancorada na borda viva de R (mola/pulso).
     bateria_iniciar();
-    // Anexado a borda esquerda de R (o retangulo vivo da ilha, ja com a mola
-    // e o pulso): acompanha a ilha em qualquer expansao/contracao, sempre por
-    // fora da tesoura e sem entrar por cima da pilula.
-    bateria_desenhar(R.x - 14.0f, R.y + R.h * 0.5f, A);
+    bateria_desenhar(R.x - 12.0f, R.y + R.h * 0.5f, A);
     // Magic Remote: o clique na pilula com um cartao abre o modal.
     if (modalT <= 0.0f && corpoT <= 0.0f && (mostra == M_CARTAO || (mostra == M_ATIVIDADE && ilha_atividade_expansivel())) && A > 0.5f) ponteiro_alvo(r.x, r.y, r.w, r.h, NULL, pontPilula, 0, 0);
     if (modalT <= 0.0f && corpoT <= 0.0f && mostra == M_RELOGIO && relogioQuer && A > 0.5f) ponteiro_alvo(r.x, r.y, r.w, r.h, NULL, pontRelogio, 0, 0);

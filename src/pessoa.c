@@ -8,6 +8,7 @@
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <strings.h>
 
 #define TMDB "https://api.themoviedb.org/3"
 
@@ -29,10 +30,12 @@ static int nCred;
 static char nome[80], foto[200], bio[1400], area[24];
 static long idPedido;
 static unsigned geracao;
+static int prefEquipe;
 typedef struct {
   long id;
   unsigned geracao;
   char nome[80], foto[200], imdb[24], tipo[16];
+  int prefEquipe;
 } Pedido;
 static char nomeSemente[80], fotoSemente[200];
 static char ctxImdb[24], ctxTipo[16];
@@ -229,6 +232,58 @@ static void buscarCinemeta(const Pedido *pedido) {
   pthread_mutex_unlock(&trava);
 }
 
+void pessoa_preferir_equipe(int on) { prefEquipe = on ? 1 : 0; }
+
+static int crewAceito(const char *job, const char *dep, const char *area, int estrito) {
+  if (!estrito) return 1;
+  if (!area || !area[0] || !strcasecmp(area, "Acting")) return 0;
+  if (!strcasecmp(area, "Directing"))
+    return !strcasecmp(job, "Director") || !strcasecmp(job, "Creator");
+  if (!strcasecmp(area, "Writing")) {
+    char j[64]; size_t i;
+    for (i = 0; job[i] && i + 1 < sizeof j; i++) j[i] = (char)((job[i] >= 'A' && job[i] <= 'Z') ? job[i] + 32 : job[i]);
+    j[i] = 0;
+    return strstr(j, "writer") || strstr(j, "screenplay") || !strcmp(j, "story") ||
+           !strcmp(j, "novel") || !strcmp(j, "creator") || !strcmp(j, "author");
+  }
+  return !strcasecmp(dep, area);
+}
+
+static int parseCrew(const char *corpo, const char *area, int estrito, Credito *out, int max) {
+  const char *p = js_array(corpo, NULL, "crew");
+  int k = 0;
+  while (p && k < max) {
+    const char *fim = js_fim(p);
+    char job[64] = "", dep[64] = "", data[16] = "", caminho[128] = "";
+    js_texto(p, fim, "job", job, sizeof job);
+    js_texto(p, fim, "department", dep, sizeof dep);
+    if (crewAceito(job, dep, area, estrito)) {
+      Credito *c = &out[k];
+      memset(c, 0, sizeof *c);
+      if (!js_texto(p, fim, "title", c->t, sizeof c->t))
+        js_texto(p, fim, "name", c->t, sizeof c->t);
+      snprintf(c->p, sizeof c->p, "%s", job);
+      if (!js_texto(p, fim, "release_date", data, sizeof data))
+        js_texto(p, fim, "first_air_date", data, sizeof data);
+      if (strlen(data) >= 4) { memcpy(c->y, data, 4); c->y[4] = 0; }
+      if (js_texto(p, fim, "poster_path", caminho, sizeof caminho) && caminho[0] == '/')
+        snprintf(c->po, sizeof c->po, "https://image.tmdb.org/t/p/w342%s", caminho);
+      js_texto(p, fim, "imdb_id", c->im, sizeof c->im);
+      c->tmdb = (long)js_num(p, fim, "id", 0.0);
+      js_texto(p, fim, "media_type", c->tipo, sizeof c->tipo);
+      c->pop = js_num(p, fim, "popularity", 0.0);
+      if (c->t[0]) {
+        int dup = 0;
+        for (int i = 0; i < k; i++)
+          if (out[i].tmdb && out[i].tmdb == c->tmdb && !strcmp(out[i].tipo, c->tipo)) { dup = 1; break; }
+        if (!dup) k++;
+      }
+    }
+    p = js_prox(fim);
+  }
+  return k;
+}
+
 static void buscarPedido(const Pedido *pedido) {
   char url[400], *corpo;
   long id = pedido->id;
@@ -299,6 +354,16 @@ static void buscarPedido(const Pedido *pedido) {
         p = js_prox(fim);
       } }
 
+    // Equipe (aba Producao, ou pessoa cujo known_for_department nao e atuacao):
+    // a filmografia passa a ser a lista de crew da propria area da pessoa.
+    // Sem credito de equipe que sirva, fica a de atuacao.
+    if (k >= 0 && (pedido->prefEquipe || (a[0] && strcasecmp(a, "Acting") != 0))) {
+      Credito crw[PES_MAX];
+      int nc = parseCrew(corpo, a, 1, crw, PES_MAX);
+      if (!nc) nc = parseCrew(corpo, a, 0, crw, PES_MAX);
+      if (nc > 0) { for (int i = 0; i < nc; i++) ach[i] = crw[i]; k = nc; }
+    }
+
     // Por POPULARIDADE, como o web (`right.popularity - left.popularity`). A
     // ordem que o TMDB devolve e cronologica, e com ela os trabalhos pelos
     // quais a pessoa e conhecida ficam no fim da lista.
@@ -344,6 +409,7 @@ static void *buscar(void *arg) {
     snprintf(pedido.foto, sizeof pedido.foto, "%s", fotoSemente);
     snprintf(pedido.imdb, sizeof pedido.imdb, "%s", ctxImdb);
     snprintf(pedido.tipo, sizeof pedido.tipo, "%s", ctxTipo);
+    pedido.prefEquipe = prefEquipe;
     pthread_mutex_unlock(&trava);
     buscarPedido(&pedido);
     pthread_mutex_lock(&trava);

@@ -23,6 +23,7 @@
 #define NV_TXT_TELA   // NV_TELA_W/H = tela virtual da escala de texto (escala.h)
 #include "escala.h"
 #include "detail.h"
+#include "equipe.h"
 #include "biblioteca.h"
 #include "detail_acoes.h"
 #include "focoprof.h"
@@ -622,6 +623,8 @@ static int comPicando = 0;
 #define COM_DICA_CHAVE "dica:comentarios-episodio"
 static int comDicaPend;   // enfileirada, ainda nao vista na ilha
 static int abaInfo = 0;              // aba de informacao escolhida
+static int modoElenco = 0;           // 0 = Elenco, 1 = Producao (equipe do titulo)
+static int prefPessoa = 0;           // pessoa aberta pela aba Producao
 
 // AS DUAS SECOES QUE SO CARREGAM QUANDO ALGUEM ENTRA NELAS.
 //
@@ -1681,6 +1684,8 @@ static void abrirInterno(const HomeItem *it) {
   { const CatItem *ci = cat_item(idx);
     extrasSerie = ehSerie();
     extras_pedir(ci ? ci->imdb : "", extrasSerie, ci ? ci->tmdb : 0);
+    equipe_pedir(ci ? ci->tipo : "", ci ? ci->tmdb : 0, ci ? ci->imdb : "");
+    modoElenco = 0;
     // Pedir agora e o que deixa o trailer pronto quando a pagina assentar.
     // Apple nos dois alvos; IMDb na LG e, na Samsung, so pelo servico de
     // recomendacoes (a API exige Referer, que o navegador nao deixa por, e o
@@ -1769,6 +1774,8 @@ void detail_mostrar_pessoa(long tmdb, const char *nome, const char *foto) {
   pediuRelogio = 0;
   if (!aberto || (tmdb <= 0 && !(nome && nome[0]))) return;
   pessoaBuscaCancelar();
+  pessoa_preferir_equipe(prefPessoa);
+  prefPessoa = 0;
   pessoa_pedir(tmdb, nome ? nome : "", foto ? foto : "");
   pessoaAberta = 1;
   pessoaFoco = 0;
@@ -1832,6 +1839,34 @@ static void pessoaBuscar(const CatItem *ci, int coluna) {
     b->id = -1;
     SDL_AtomicSet(&b->pronta, 1);
     SDL_AtomicDecRef(&b->refs);
+  }
+}
+
+#define EL_PILL_H   44.0f
+#define EL_PILL_GAP 10.0f
+#define EL_PILL_PAD 22.0f
+static const char *elencoPillTxt(int c) { return i18n(c == 0 ? "Elenco" : "Produção"); }
+static float elencoPillW(int c) {
+  return (float)txt_largura(TXT_PLR_CORPO, elencoPillTxt(c)) + EL_PILL_PAD * 2.0f;
+}
+static int elencoModoN(void) {
+  const CatItem *ci = cat_item(idx);
+  if (modoElenco == 0) return ci ? ci->nElenco : 0;
+  return equipe_n();
+}
+static void abrirPessoaElenco(int c) {
+  const CatItem *ci = cat_item(idx);
+  if (c < 2) { modoElenco = c; return; }
+  int k = c - 2;
+  if (modoElenco == 0) {
+    if (!ci || k < 0 || k >= ci->nElenco) return;
+    if (ci->elenco[k].tmdb > 0) {
+      prefPessoa = 0;
+      detail_mostrar_pessoa(ci->elenco[k].tmdb, ci->elenco[k].nome, ci->elenco[k].foto);
+    } else pessoaBuscar(ci, k);
+  } else if (k >= 0 && k < equipe_n()) {
+    prefPessoa = 1;
+    detail_mostrar_pessoa(equipe_tmdb(k), equipe_nome(k), equipe_foto(k));
   }
 }
 
@@ -2419,8 +2454,11 @@ static int secaoN(int r) {
         // episodio: sobra uma coluna so, para o foco poder pousar na fileira e
         // a pagina rolar ate os cartoes.
         case ABA_COMENTARIOS:  n = ehSerie() ? 2 : 1; break;
-        default:               n = (ci && ci->nElenco > 0) ? ci->nElenco : 0;
+        default:               n = 2 + elencoModoN();
       }
+      if (abaIdDe(abaInfo) != ABA_AVALIACOES && abaIdDe(abaInfo) != ABA_RELACIONADOS &&
+          abaIdDe(abaInfo) != ABA_COLECAO && abaIdDe(abaInfo) != ABA_COMENTARIOS)
+        return n < 2 + NV_DETF_EL_MAX ? n : 2 + NV_DETF_EL_MAX;
       return n < NV_DETF_EL_MAX ? n : NV_DETF_EL_MAX;
     }
     // Recomendacoes e Detalhes so existem em FILME — na serie o mesmo
@@ -3203,12 +3241,9 @@ static void detail_evento_(const SDL_Event *e) {
       temporada = posTemp(foco.coluna);
       irParaTemporada(temporada, 1);
     } else if (foco.fileira == SEC_ELENCO && (!ehSerie() || abaIdDe(abaInfo) == ABA_ELENCO)) {
-      // OK num rosto abre a FILMOGRAFIA da pessoa. E o `openCastDetail` do web
-      // (metaDetailsScreen.js:6165); aqui o OK no elenco nao fazia nada.
-      const CatItem *ci = cat_item(idx);
-      if (ci && foco.coluna >= 0 && foco.coluna < ci->nElenco) {
-        abrirAtorNavegador(ci->elenco[foco.coluna].nome);
-      }
+      // OK nas pilulas Elenco/Producao troca a lista; OK num rosto abre a
+      // filmografia da pessoa.
+      abrirPessoaElenco(foco.coluna);
     } else if (foco.fileira == SEC_ABAS_INFO) {
       abaInfo = foco.coluna;
     } else if (foco.fileira == SEC_COMENTARIOS && foco.coluna < nPilulasCom()) {
@@ -3512,12 +3547,21 @@ static float larguraItem(int r, int c) {
     case SEC_FRASES:      return NV_TELA_W - ANC(NV_DETP_X) * 2;
     case SEC_COLECAO:     return COL_CARD_W;
     case SEC_MUSICAS:     return MUS_W;
+    case SEC_ELENCO:      return c < 2 ? elencoPillW(c) : NV_DETP_EL_W;
     default:              return NV_DETP_EL_W;
   }
 }
 // x do item `c` DENTRO da fileira (antes da rolagem horizontal).
 static float xItem(int r, int c) {
   float x = ANC(NV_DETP_X);
+  if (r == SEC_ELENCO) {
+    float w0 = elencoPillW(0), w1 = elencoPillW(1);
+    if (c == 0) return x;
+    x += w0 + EL_PILL_GAP;
+    if (c == 1) return x;
+    x += w1 + 24.0f;
+    return x + (c - 2) * NV_DETP_EL_PASSO;
+  }
   for (int k = 0; k < c; k++) {
     if (r == SEC_EPISODIOS) { x += epCardPasso(); continue; }
     if (r == SEC_ELENCO)    { x += NV_DETP_EL_PASSO; continue; }
@@ -3700,9 +3744,12 @@ static int toquePessoaRolar(const PonteiroRolagem *e) {
   if (r) { ctxhold_cancelar(&holdLista); okDesceEm = 0; }
   return r;
 }
-static void toqueColecaoFocar(int i, int b) { (void)b; colListaFoco = i; }
 static void toquePessoaFocar(int i, int b) { (void)b; pessoaFoco = i; }
 #endif
+
+// Hover/clique da lista da colecao no desktop tambem usa o ponteiro (os alvos
+// so existiam sob NV_TOUCH_UI, entao no Linux o mouse nao focava nem abria).
+static void toqueColecaoFocar(int i, int b) { (void)b; colListaFoco = i; }
 
 static float blocoAnt[3] = { -1.0f, -1.0f, -1.0f };   // Notas / Numeros / Progresso no quadro anterior
 
@@ -6148,12 +6195,34 @@ static void desenhaElenco(float x, float y, int c, float f, float a) {
   if (a > 0.05f) titulo_tempo_info(&detalheTempo, "detalhe", cat_item(idx), 1);
   const CatItem *ci = cat_item(idx);
   const char *nome = NULL, *papel = NULL, *foto = NULL;
-  if (ci && c < ci->nElenco) {
-    nome = ci->elenco[c].nome;
-    papel = ci->elenco[c].papel;
-    if (ci->elenco[c].foto[0]) foto = ci->elenco[c].foto;
+  if (c < 2) {
+    int sel = modoElenco == c;
+    float w = elencoPillW(c), h = EL_PILL_H;
+    GfxRect pr = { x, y + 58.0f, w, h };
+    gfx_cor(pr, 0.5f, 1.0f, 1.0f, 1.0f, (sel ? 0.94f : 0.10f + 0.08f * f) * a);
+    if (!sel) gfx_anel(pr, 0.5f, 1.0f, 1.0f, 1.0f, 1.0f, (0.16f + 0.25f * f) * a);
+    else if (f > 0.01f) {
+      float cr, cg, cb; ajustes_acento(&cr, &cg, &cb);
+      gfx_anel(pr, 0.5f, 2.0f, cr, cg, cb, 0.85f * f * a);
+    }
+    { int col = sel ? 22 : 235;
+      TxtLinha lt = txt_linha(TXT_PLR_CORPO, elencoPillTxt(c), col, col, sel ? 26 : col, 255);
+      txt_desenhar_alpha(lt, pr.x + (pr.w - lt.w) * 0.5f, pr.y + (pr.h - lt.h) * 0.5f, a);
+    }
+    return;
   }
-  if (ci && ci->nElenco > 0 && c >= ci->nElenco) return;
+  { int k = c - 2;
+    if (modoElenco == 0) {
+      if (ci && k < ci->nElenco) {
+        nome = ci->elenco[k].nome;
+        papel = ci->elenco[k].papel;
+        if (ci->elenco[k].foto[0]) foto = ci->elenco[k].foto;
+      }
+    } else if (k < equipe_n()) {
+      nome = equipe_nome(k); papel = equipe_papel(k);
+      if (equipe_foto(k)[0]) foto = equipe_foto(k);
+    }
+  }
   // SEM ELENCO NAO SE INVENTA ELENCO. Aqui havia uma reserva cravada
   // (`ELENCO[c % N_ELENCO]`) que preenchia a fileira com o elenco de
   // "Shrinking" — e o resultado era o Homem-Aranha creditando Jason Segel e
@@ -6870,10 +6939,8 @@ static void desenhaListaColecao(float a) {
     int foc = (i == colListaFoco);
     float tx = lx + 13.0f + COLL_PO_W + 32.0f, tw = lx + lw - 32.0f - tx, ty;
     if (ly + COLL_LIN_H < 0.0f || ly > NV_TELA_H) continue;
-#ifdef NV_TOUCH_UI
     ponteiro_alvo_faixa(lx, ly, lw, COLL_LIN_H, colecaoTopo(), NV_TELA_H - 60,
                        toqueColecaoFocar, NULL, i, 0);
-#endif
     if (foc) {
       plrui_linha_foco(lin, 20.0f, a);   // a mesma linha em foco dos Ajustes/Agenda
     } else {
@@ -7332,9 +7399,7 @@ static float desenhaFrases(float x, float y, float a) {
 // c (nivel 1) — as mesmas variaveis que as setas mexem em detail_evento.
 static void ponteiroAtivarElenco(int r, int c) {
   (void)r;
-  const CatItem *ci = cat_item(idx);
-  if (ci && c >= 0 && c < ci->nElenco)
-    abrirAtorNavegador(ci->elenco[c].nome);
+  abrirPessoaElenco(c);
 }
 
 static void ponteiroDetalhe(int r, int c) {

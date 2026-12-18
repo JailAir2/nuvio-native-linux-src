@@ -143,21 +143,26 @@ static int escolher(const char *json, Entrada *e) {
 
 static void *buscar(void *arg) {
   char imdb[16];
-  char consulta[512];
+  char consulta[700];
   char *corpo;
   Entrada lida;
   static const char *const cabs[] = {
-    "Accept: application/json",
+    "Accept: application/graphql+json, application/json",
     "Content-Type: application/json",
-    "Referer: https://www.imdb.com/",
+    "Origin: https://imdb.com",
+    "Referer: https://imdb.com/",
+    "x-imdb-client-name: imdb-web-next",
+    "x-imdb-user-language: en-US",
+    "x-imdb-user-country: US",
     NULL };
   Entrada *e;
+  int limpo = 0;
   snprintf(imdb, sizeof imdb, "%s", (const char *)arg);
   free(arg);
-  // %7B = {  %22 = "  %28 = (  %29 = )  %3A = :  %7D = }
-  snprintf(consulta, sizeof consulta,
-    "https://api.graphql.imdb.com/?query=%%7Btitle%%28id%%3A%%22%s%%22%%29%%7BprimaryVideos%%28first%%3A1%%29%%7Bedges%%7Bnode%%7Bname%%7Bvalue%%7DplaybackURLs%%7Burl%%20videoMimeType%%20videoDefinition%%7D%%7D%%7D%%7D%%7D%%7D",
-    imdb);
+  for (e = NULL; imdb[limpo]; limpo++)
+    if (!((imdb[limpo] >= 'a' && imdb[limpo] <= 'z') || (imdb[limpo] >= 'A' && imdb[limpo] <= 'Z') ||
+          (imdb[limpo] >= '0' && imdb[limpo] <= '9'))) break;
+  imdb[limpo] = 0;
 #ifdef __EMSCRIPTEN__
   // SAMSUNG (#136): o navegador nao deixa por o Referer e a API nao manda
   // CORS a um wgt — a mesma consulta vai pelo servico de recomendacoes, que
@@ -168,7 +173,13 @@ static void *buscar(void *arg) {
   else consulta[0] = 0;
   corpo = consulta[0] ? rede_baixar(consulta, 15) : NULL;
 #else
-  corpo = rede_baixar_com(consulta, 15, cabs);
+  // POST ao endpoint do site (caching.graphql.imdb.com). O GET antigo em
+  // api.graphql.imdb.com responde 403 da CloudFront desde 2026, e sem ele o
+  // IMDb (fonte de MP4 direto) nunca respondia no Linux (log: HTTP 403).
+  snprintf(consulta, sizeof consulta,
+    "{\"query\":\"{title(id:\\\"%s\\\"){primaryVideos(first:1){edges{node{name{value}playbackURLs{url videoMimeType videoDefinition}}}}}}\"}",
+    imdb);
+  corpo = rede_postar("https://caching.graphql.imdb.com/", 15, cabs, consulta);
 #endif
   memset(&lida, 0, sizeof lida);
   snprintf(lida.nome, sizeof lida.nome, "Trailer");
