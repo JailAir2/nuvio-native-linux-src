@@ -422,12 +422,14 @@ static int    trailerTentado = 0;
 // proximo degrau uma vez.
 static int    trailerEtapa = 0;
 static Uint32 trailerPrazo = 0;
-#ifdef __EMSCRIPTEN__
 // 1 = the chain began with the dubbed YouTube trailer: fallback is Apple -> IMDb.
 static int    trailerDublado = 0;
 // 1 = the chain is the fullscreen "Watch trailer": same fallback, reopened fullscreen.
 static int    trailerEtapaCheia = 0;
-#endif
+// Fullscreen requested before a trailer source answered: retry until this time.
+// Alvo 0 = qualquer fonte; TRF_* = espera aquela fonte da escada.
+static Uint32 trailerCheiaEspera = 0;
+static int    trailerCheiaAlvo = 0;
 // ESQUERDA no comeco de QUALQUER fileira da pagina (e na coluna 0 da
 // filmografia, e na lista da colecao): o app abre a barra lateral POR CIMA da
 // pagina, que continua viva embaixo — mesmo foco, rolagem e trailer (dono,
@@ -581,18 +583,25 @@ static const char *trailerFonte(int k, int *qual, int cheia) {
 // A URL que a fonte `qual` tem para o titulo agora, ou NULL. E o degrau
 // seguinte do prazo do fundo (detail_atualizar): la a ordem ja foi decidida,
 // so falta saber se aquela fonte tem o que tocar.
-#ifdef __EMSCRIPTEN__
 static const char *trailerUrlDaFonte(int qual) {
   const CatItem *ci = cat_item(idx);
   switch (qual) {
     case TRF_APPLE: return ci && ci->imdb[0] ? trailerapple_url(ci->imdb) : NULL;
-    case TRF_IMDB:  return ci && ci->imdb[0] && trailerfonte_imdb_tizen() ? trailerimdb_url(ci->imdb, NULL) : NULL;
+    case TRF_IMDB:  return ci && ci->imdb[0] ? trailerimdb_url(ci->imdb, NULL) : NULL;
     case TRF_YOUTUBE:
       return extras_n_trailers() > 0 && extras_trailer_yt(0)[0] ? extras_trailer_yt(0) : NULL;
     default: return NULL;
   }
 }
-#endif
+// 1 = a fonte ja respondeu (com ou sem trailer), 0 = ainda em voo.
+static int trailerFonteRespondeu(int qual) {
+  const CatItem *ci = cat_item(idx);
+  switch (qual) {
+    case TRF_APPLE: return ci && ci->imdb[0] && trailerapple_respondeu(ci->imdb);
+    case TRF_IMDB:  return ci && ci->imdb[0] && trailerimdb_respondeu(ci->imdb);
+    default: return 1;
+  }
+}
 static int temporada = 0;            // temporada ESCOLHIDA (nao a focada)
 // Repouso do foco sobre a fileira de temporadas, para trocar de temporada ao
 // PARAR numa pilula em vez de a cada pilula por que se passa.
@@ -857,7 +866,6 @@ static const char *cabecalhoDe(int r) {
   if (r == SEC_NOTAS) return "Notas";
   if (r == SEC_NOTAS_EP) return "Notas por episódio";
   if (r == SEC_RELACIONADOS) return "Recomendações";
-  if (r == SEC_ELENCO && nAbasInfo() <= 1) return "Elenco";
   if (r == SEC_MUSICAS) return "Músicas";
   if (ehSerie()) {
     if (r == SEC_TRAILERS) return "Trailers";
@@ -865,7 +873,6 @@ static const char *cabecalhoDe(int r) {
     return NULL;
   }
   switch (r) {
-    case SEC_ELENCO:   return "Elenco";
     case SEC_TRAILERS:     return "Trailers";
     case SEC_RELACIONADOS: return "Recomendações";
     case SEC_COLECAO:      return "Coleção";
@@ -1616,7 +1623,8 @@ static void abrirInterno(const HomeItem *it) {
   relFoco = 0; colListaAberta = 0; colListaFoco = 0;
   colListaScroll = colListaVel = 0.0f; pedAbrir = -1; ratTemp = 0; ratSinc = 0;
   trailerDesde = 0; trailerTentado = 0; trailerFade = 0.0f;
-  trailerEtapa = 0; trailerPrazo = 0;
+  trailerEtapa = 0; trailerPrazo = 0; trailerCheiaEspera = 0; trailerCheiaAlvo = 0;
+  trailerDublado = 0; trailerEtapaCheia = 0;
   trailerSemFonteLogado = 0;
   trailercinema_zerar(&trailerCinema);
   idx = it->indice;
@@ -1842,12 +1850,11 @@ static void pessoaBuscar(const CatItem *ci, int coluna) {
   }
 }
 
-#define EL_PILL_H   44.0f
-#define EL_PILL_GAP 10.0f
-#define EL_PILL_PAD 22.0f
+#define EL_TAB_H   64.0f
+#define EL_TAB_GAP 32.0f
 static const char *elencoPillTxt(int c) { return i18n(c == 0 ? "Elenco" : "Produção"); }
 static float elencoPillW(int c) {
-  return (float)txt_largura(TXT_PLR_CORPO, elencoPillTxt(c)) + EL_PILL_PAD * 2.0f;
+  return (float)txt_largura(TXT_HEADLINE, elencoPillTxt(c));
 }
 static int elencoModoN(void) {
   const CatItem *ci = cat_item(idx);
@@ -2367,7 +2374,7 @@ static float alturaSecao(int r) {
     case SEC_TEMPORADAS: return NV_DETP_TEMP_H;
     case SEC_EPISODIOS:  return epCardH();
     case SEC_ABAS_INFO:  return NV_DETP_ABA_H;
-    case SEC_ELENCO:     return ajustes_vidro() ? elencoCartao(0, 0).h : NV_DETF_EL_ALT;
+    case SEC_ELENCO:     return EL_TAB_H + (ajustes_vidro() ? elencoCartao(0, 0).h : NV_DETF_EL_ALT);
     // B2 (glass): trailer title and poster caption live inside the art.
     case SEC_TRAILERS:     return ajustes_vidro() ? NV_DETF_TR_VIDEO_H : NV_DETF_TR_ALT;
     case SEC_RELACIONADOS: return REL_CARD_H + (ajustes_vidro() ? 0.0f : 56.0f);   // cartaz + titulo/ano
@@ -2758,17 +2765,19 @@ static int acaoEm(int n) {
 static void tocarTrailerCheio(int k) {
   int qual = 0;
   const char *u = trailer_suportado() ? trailerFonte(k, &qual, 1) : NULL;
+  // Same deadline/fallback ladder as autoplay (trailerEscada), fullscreen.
+  trailerEtapaCheia = 1;
+  trailerDublado = qual == TRF_YOUTUBE;
   if (u) {
     GfxRect tela = { 0, 0, NV_TELA_W, NV_TELA_H };
-    trailerEtapa = 0; trailerPrazo = 0;   // tela cheia: so o teclado fecha
-    trailer_abrir(u, tela, ajustes_trailer_som(), 1);
-#ifdef __EMSCRIPTEN__
-    // Same deadline/fallback ladder as autoplay (trailerEscada), fullscreen.
-    trailerEtapa = qual;
-    trailerDublado = qual == TRF_YOUTUBE;
-    trailerEtapaCheia = 1;
+    trailerEtapa = qual; trailerCheiaEspera = 0; trailerCheiaAlvo = 0;
     trailerPrazo = SDL_GetTicks() + NV_TRAILER_PREPARA_MS;
-#endif
+    trailer_abrir(u, tela, ajustes_trailer_som(), 1);
+  } else if (trailer_suportado()) {
+    // A fonte ainda nao respondeu (ou nao ha fonte): espera alguns segundos.
+    trailerEtapa = 0; trailerPrazo = 0;
+    trailerCheiaAlvo = 0;
+    trailerCheiaEspera = SDL_GetTicks() + 6000u;
   }
 #ifdef __EMSCRIPTEN__
   // SAMSUNG: NUNCA o navegador (#136). O window.open do wgt trocava a
@@ -2787,7 +2796,6 @@ static void tocarTrailerCheio(int k) {
 #endif
 }
 
-#ifdef __EMSCRIPTEN__
 static void trailerEscada(Uint32 agora, int topo) {
   // O PRAZO. Tocou: o prazo morre (buffering depois de `playing` nao e
   // falha). Nao tocou a tempo, ou o elemento deu erro (trailer_atualizar
@@ -2809,8 +2817,10 @@ static void trailerEscada(Uint32 agora, int topo) {
       int (*depois)(int, int, int) = trailerDublado ? trailerfonte_depois_dublado : trailerfonte_depois;
       int prox = depois(trailerfonte_ajuste(), trailerfonte_tizen(), trailerEtapa);
       const char *seg = NULL;
-      while (prox && !(seg = trailerUrlDaFonte(prox)))
+      while (prox && !(seg = trailerUrlDaFonte(prox))) {
+        if (!trailerFonteRespondeu(prox)) break;   // ainda em voo: espera
         prox = depois(trailerfonte_ajuste(), trailerfonte_tizen(), prox);
+      }
       printf("[trailer] detail: %s %d ms (%s, state %d), %s%s\n",
              errou ? "erro em" : "sem playing em", NV_TRAILER_PREPARA_MS,
              trailerfonte_nome(trailerEtapa), trailer_estado(),
@@ -2822,13 +2832,17 @@ static void trailerEscada(Uint32 agora, int topo) {
         trailer_abrir(seg, tela, ajustes_trailer_som(), trailerEtapaCheia);
         trailerEtapa = prox;
         trailerPrazo = agora + NV_TRAILER_PREPARA_MS;
+      } else if (trailerEtapaCheia && prox && !trailerFonteRespondeu(prox)) {
+        // Proxima fonte ainda em voo: espera por ela em vez de desistir.
+        trailerEtapa = 0; trailerPrazo = 0;
+        trailerCheiaAlvo = prox;
+        trailerCheiaEspera = agora + 6000u;
       } else { trailerEtapa = -1; trailerPrazo = 0; }
     } else if (!trailer_aberto() && !errou) {
       trailerEtapa = 0; trailerPrazo = 0;   // fechou por fim ou por navegacao
     }
   }
 }
-#endif
 
 // ---- segurar OK numa lista da pagina (ctxlista.h) -------------------------
 // A celula em foco aceita o menu? Filmografia e saga: sempre que ha obra (o
@@ -3555,12 +3569,10 @@ static float larguraItem(int r, int c) {
 static float xItem(int r, int c) {
   float x = ANC(NV_DETP_X);
   if (r == SEC_ELENCO) {
-    float w0 = elencoPillW(0), w1 = elencoPillW(1);
     if (c == 0) return x;
-    x += w0 + EL_PILL_GAP;
+    x += elencoPillW(0) + EL_TAB_GAP;
     if (c == 1) return x;
-    x += w1 + 24.0f;
-    return x + (c - 2) * NV_DETP_EL_PASSO;
+    return ANC(NV_DETP_X) + (c - 2) * NV_DETP_EL_PASSO;
   }
   for (int k = 0; k < c; k++) {
     if (r == SEC_EPISODIOS) { x += epCardPasso(); continue; }
@@ -3744,11 +3756,12 @@ static int toquePessoaRolar(const PonteiroRolagem *e) {
   if (r) { ctxhold_cancelar(&holdLista); okDesceEm = 0; }
   return r;
 }
-static void toquePessoaFocar(int i, int b) { (void)b; pessoaFoco = i; }
 #endif
 
-// Hover/clique da lista da colecao no desktop tambem usa o ponteiro (os alvos
-// so existiam sob NV_TOUCH_UI, entao no Linux o mouse nao focava nem abria).
+// Hover/clique da filmografia e da lista da colecao no desktop tambem usa o
+// ponteiro (os alvos so existiam sob NV_TOUCH_UI, entao no Linux o mouse nao
+// focava nem abria).
+static void toquePessoaFocar(int i, int b) { (void)b; pessoaFoco = i; }
 static void toqueColecaoFocar(int i, int b) { (void)b; colListaFoco = i; }
 
 static float blocoAnt[3] = { -1.0f, -1.0f, -1.0f };   // Notas / Numeros / Progresso no quadro anterior
@@ -3847,6 +3860,26 @@ static void detail_atualizar_(float dt, Uint32 agora) {
     else if (!trailerDesde) trailerDesde = agora;
     if (trailer_aberto() && !trailer_cheia() && !topo) trailer_fechar();
     if (saindo && trailer_aberto()) trailer_fechar();
+    // Tela cheia pedida antes de a fonte responder: tenta de novo ate chegar.
+    if (trailerCheiaEspera) {
+      if (!aberto || saindo) trailerCheiaEspera = 0;
+      else if (!trailer_aberto()) {
+        int qual = trailerCheiaAlvo;
+        const char *u = qual ? trailerUrlDaFonte(qual) : trailerFonte(0, &qual, 1);
+        if (u) {
+          GfxRect tela = { 0, 0, NV_TELA_W, NV_TELA_H };
+          trailer_abrir(u, tela, ajustes_trailer_som(), 1);
+          trailerEtapa = qual;
+          trailerDublado = qual == TRF_YOUTUBE;
+          trailerEtapaCheia = 1;
+          trailerPrazo = agora + NV_TRAILER_PREPARA_MS;
+          trailerCheiaEspera = 0; trailerCheiaAlvo = 0;
+        } else if ((Sint32)(agora - trailerCheiaEspera) >= 0 ||
+                   (qual && trailerFonteRespondeu(qual))) {
+          trailerCheiaEspera = 0; trailerCheiaAlvo = 0;
+        }
+      }
+    }
     if (!trailer_aberto() && !trailerTentado && trailerDesde && topo &&
         agora - trailerDesde >= NV_TRAILER_ESPERA_MS &&
         ajustes_trailer_auto()) {
@@ -3856,19 +3889,15 @@ static void detail_atualizar_(float dt, Uint32 agora) {
         GfxRect tela = { 0, 0, NV_TELA_W, NV_TELA_H };
         trailerTentado = 1;
         trailer_abrir(u, tela, ajustes_trailer_som(), 0);
-#ifdef __EMSCRIPTEN__
         // A etapa e a FONTE aberta (TRF_*), para o prazo saber qual e a
         // proxima na ordem do ajuste (trailerfonte_depois).
         trailerEtapa = qual;
         trailerDublado = qual == TRF_YOUTUBE;
         trailerEtapaCheia = 0;
         trailerPrazo = agora + NV_TRAILER_PREPARA_MS;
-#endif
       }
     }
-#ifdef __EMSCRIPTEN__
     trailerEscada(agora, topo);
-#endif
     // trailer_mostra_video: no .tpk a arte fica ate o recorte do zoom
     // assentar (#178); na LG e no .wgt e sempre 1.
     { float alvo = (trailer_aberto() && trailer_tocando() && trailer_mostra_video()) ? 1.0f : 0.0f;
@@ -6197,20 +6226,17 @@ static void desenhaElenco(float x, float y, int c, float f, float a) {
   const char *nome = NULL, *papel = NULL, *foto = NULL;
   if (c < 2) {
     int sel = modoElenco == c;
-    float w = elencoPillW(c), h = EL_PILL_H;
-    GfxRect pr = { x, y + 58.0f, w, h };
-    gfx_cor(pr, 0.5f, 1.0f, 1.0f, 1.0f, (sel ? 0.94f : 0.10f + 0.08f * f) * a);
-    if (!sel) gfx_anel(pr, 0.5f, 1.0f, 1.0f, 1.0f, 1.0f, (0.16f + 0.25f * f) * a);
-    else if (f > 0.01f) {
+    int col = sel ? 255 : (int)(150.0f + 85.0f * f);
+    TxtLinha lt = txt_linha(TXT_HEADLINE, elencoPillTxt(c), col, col, col, 255);
+    txt_desenhar_alpha(lt, x, y + 4.0f, a);
+    if (sel || f > 0.01f) {
       float cr, cg, cb; ajustes_acento(&cr, &cg, &cb);
-      gfx_anel(pr, 0.5f, 2.0f, cr, cg, cb, 0.85f * f * a);
-    }
-    { int col = sel ? 22 : 235;
-      TxtLinha lt = txt_linha(TXT_PLR_CORPO, elencoPillTxt(c), col, col, sel ? 26 : col, 255);
-      txt_desenhar_alpha(lt, pr.x + (pr.w - lt.w) * 0.5f, pr.y + (pr.h - lt.h) * 0.5f, a);
+      GfxRect ur = { x, y + 4.0f + lt.h + 7.0f, (float)lt.w, 4.0f };
+      gfx_cor(ur, 0.5f, cr, cg, cb, a * (sel ? 0.95f : 0.75f * f));
     }
     return;
   }
+  y += EL_TAB_H;
   { int k = c - 2;
     if (modoElenco == 0) {
       if (ci && k < ci->nElenco) {
@@ -7049,7 +7075,7 @@ static float baseDaAbaAtiva(void) {
     case ABA_COLECAO:
       return epElencoY() + 40.0f + COL_CARD_H;
     default:
-      return epElencoY() + NV_DETP_EL_AVATAR + NV_DETP_EL_NOME_DY
+      return epElencoY() + EL_TAB_H + NV_DETP_EL_AVATAR + NV_DETP_EL_NOME_DY
            + NV_DETP_EL_PAPEL_DY + NV_DETP_EL_LINHA * 2.0f;
   }
 }
@@ -7427,7 +7453,7 @@ static float alturaAlvo(int r) {
     case SEC_RELACIONADOS: return REL_CARD_H + 72.0f;
     case SEC_COLECAO:    return COL_CARD_H;
     case SEC_MUSICAS:    return MUS_H;
-    case SEC_ELENCO:     return NV_DETP_EL_AVATAR + 90.0f;
+    case SEC_ELENCO:     return EL_TAB_H + NV_DETP_EL_AVATAR + 90.0f;
     default:             return 0.0f;
   }
 }
@@ -7636,9 +7662,17 @@ static void desenhaSecao(int r, float a, Uint32 agora) {
     float margin = r == SEC_EPISODIOS ? fmaxf(w * FOCO_ZOOM * 0.5f, NV_ANEL_FOCO + 10.0f) : ANC(NV_DETP_X);
     if (x > NV_TELA_W + (r == SEC_EPISODIOS ? margin : 0.0f) || x + w < -margin) continue;
     if (ponteiro_ativo() && a > 0.3f && c < secaoColunas(r) && alturaAlvo(r) > 0.0f) {
-      float py = r == SEC_ELENCO && ajustes_vidro() ? elencoCartao(0, y).y : y;
+      float py = y, ph = alturaAlvo(r);
+      if (r == SEC_ELENCO) {
+        if (c < 2) ph = EL_TAB_H;
+        else {
+          py = y + EL_TAB_H;
+          ph = alturaAlvo(r) - EL_TAB_H;
+          if (ajustes_vidro()) py = elencoCartao(0, py).y;
+        }
+      }
       ponteiro_alvo(x, py,
-                    w, alturaAlvo(r), ponteiroDetalhe,
+                    w, ph, ponteiroDetalhe,
                     r == SEC_ELENCO ? ponteiroAtivarElenco : NULL, r, c);
     }
     switch (r) {
@@ -7875,13 +7909,12 @@ static void desenhaPessoa(float a) {
 #ifdef NV_TOUCH_UI
       if (telefoneui_ativo())
         ponteiro_alvo_faixa(r.x, r.y, r.w, PES_CARD_H + 92.0f, topo, topo + area, toquePessoaFocar, NULL, i, 0);
-      else {
+      else
 #endif
+      {
         if (y + PES_CARD_H > NV_TELA_H - 24.0f) break;
-#ifdef NV_TOUCH_UI
         ponteiro_alvo(r.x, r.y, r.w, PES_CARD_H + 92.0f, toquePessoaFocar, NULL, i, 0);
       }
-#endif
       if (i == pessoaFoco) { pesFocoRect = r; snprintf(pesFocoArte, sizeof pesFocoArte, "%s", po); }
       // Foco da Home (focoprof.h): anel so com o ajuste ligado, senao cresce.
       { float fp = i == pessoaFoco ? 1.0f : 0.0f;

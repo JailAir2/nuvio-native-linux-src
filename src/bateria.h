@@ -34,6 +34,8 @@ const char *bateria_nome(void);
 // Desenha alinhado a direita em xDir, centrado em yc. Pinta o glifo, a
 // porcentagem e, com foco, o nome do controle.
 void bateria_desenhar(float xDir, float yc, float a);
+// Retangulo da bolha desenhada por bateria_desenhar. 0 = bolha escondida.
+int  bateria_rect(float xDir, float yc, float *x, float *y, float *w, float *h);
 // 1 = ha um controle ligado por Bluetooth agora.
 int  bateria_bluetooth_conectado(void);
 // Desliga SO o controle Bluetooth (o Bluetooth do aparelho fica ligado).

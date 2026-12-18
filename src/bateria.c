@@ -632,6 +632,20 @@ static const char *iconeBateria(int nivel) {
   return "aj_battery-full";
 }
 
+int bateria_rect(float xDir, float yc, float *x, float *y, float *w, float *h) {
+  char txt[96];
+  int nivel;
+  if (!ajustes_bateria_ligada() || !bateria_presente()) return 0;
+  nivel = bateria_nivel();
+  if (nivel < 0) snprintf(txt, sizeof txt, "Not known");
+  else snprintf(txt, sizeof txt, "%d%%", nivel);
+  { TxtLinha linha = txt_linha(TXT_ILHA_CORPO, txt, 243, 242, 239, 255);
+    const float recuo = 18.0f, alt = NV_ILHA_H;
+    float ww = recuo + 26.0f + 8.0f + 24.0f + 8.0f + (float)linha.w + recuo;
+    *x = xDir - ww; *y = yc - alt * 0.5f; *w = ww; *h = alt; }
+  return 1;
+}
+
 void bateria_desenhar(float xDir, float yc, float a) {
   int nivel, forma, fonte;
   char txt[96];

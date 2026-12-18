@@ -684,6 +684,15 @@ static void pontRelogio(int a, int b) {
   pedido = ILHA_PEDIU_SALVOS; pedidoQual = -1; memset(&pedidoC, 0, sizeof pedidoC);
 }
 static void pontPilula(int a, int b) { (void)a; (void)b; ilha_modal_abrir(); }
+// Clique na bolha do controle: desconecta o controle Bluetooth (o mesmo que
+// o botao do player faz). O controle embutido do Deck nao tem o que desligar.
+static void pontBateria(int a, int b) {
+  (void)a; (void)b;
+  if (bateria_desconectar_controle())
+    ilha_avisar("bateria-pad", ILHA_INFO, NULL, i18n("Controle desconectado"), 2200u, 0);
+  else
+    ilha_avisar("bateria-pad", ILHA_INFO, NULL, i18n("Nenhum controle Bluetooth conectado"), 2200u, 0);
+}
 static void pontAviso(int a, int b) { (void)a; (void)b; abrirDoAviso(); }
 
 void ilha_ancorar(float x, float y, int daDireita) {
@@ -2307,6 +2316,9 @@ static void ilha_desenharCorpo_(Uint32 agora) {
     // ilha, com 12 px de vao. Ancorada na borda viva de R (mola/pulso).
     bateria_iniciar();
     bateria_desenhar(R.x - 12.0f, R.y + R.h * 0.5f, A);
+    { float bx, by, bw, bh;
+      if (A > 0.3f && bateria_rect(R.x - 12.0f, R.y + R.h * 0.5f, &bx, &by, &bw, &bh))
+        ponteiro_alvo(bx, by, bw, bh, NULL, pontBateria, 0, 0); }
     // Magic Remote: o clique na pilula com um cartao abre o modal.
     if (modalT <= 0.0f && corpoT <= 0.0f && (mostra == M_CARTAO || (mostra == M_ATIVIDADE && ilha_atividade_expansivel())) && A > 0.5f) ponteiro_alvo(r.x, r.y, r.w, r.h, NULL, pontPilula, 0, 0);
     if (modalT <= 0.0f && corpoT <= 0.0f && mostra == M_RELOGIO && relogioQuer && A > 0.5f) ponteiro_alvo(r.x, r.y, r.w, r.h, NULL, pontRelogio, 0, 0);

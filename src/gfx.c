@@ -4532,6 +4532,7 @@ void gfx_luz_canto(GfxRect r, float raio, float cx, float cy, float alcance,
 void gfx_furo(GfxRect r) {
   float ex = (float)telaW / NV_TELA_W, ey = (float)telaH / NV_TELA_H;
   int x0, x1, y0, y1, cheia;
+  GfxRect v = r;
   GFX_TR_RECT(r.x, r.y, r.w, r.h);
   if (escAtiva != 1.0f) { r.x *= escAtiva; r.y *= escAtiva; r.w *= escAtiva; r.h *= escAtiva; }
   if (r.w <= 0.0f || r.h <= 0.0f) return;
@@ -4546,7 +4547,9 @@ void gfx_furo(GfxRect r) {
   {
     GLuint vtex = (GLuint)video_gl_tex();
     if (vtex) {
-      gfx_rect(r, vtex, GFX_SNAP, 0, 0, 0, 0, 1, 1, 1, 1);
+      // gfx_rect applies the transform and text scale itself; r here is already
+      // scaled, so pass the original rect to avoid scaling the video twice.
+      gfx_rect(v, vtex, GFX_SNAP, 0, 0, 0, 0, 1, 1, 1, 1);
       return;
     }
   }
