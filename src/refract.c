@@ -384,7 +384,7 @@ static int lerEpisodios(const char *key, int *st) {
   char url[512];
   int pag, total = 0;
   snprintf(url, sizeof url, "/v1/history/episodes?limit=200");
-  for (pag = 0; pag < 60; pag++) {
+  for (pag = 0; pag < 200; pag++) {
     char *c = rf_get(key, url, st);
     const char *root, *fim, *p;
     char nxt[400] = "";
@@ -394,13 +394,14 @@ static int lerEpisodios(const char *key, int *st) {
     fim = js_fim(root);
     p = js_array(root, fim, "data");
     for (; p; p = js_prox(js_fim(p))) {
-      const char *pf = js_fim(p), *so, *sf, *ii, *iif, *eo, *ef;
+      const char *pf = js_fim(p), *so, *sf, *ii, *iif, *eo, *ef, *wa, *waf;
       char imdb[40] = "";
       long long season, ep, ms;
       if (!(so = obj(p, pf, "show", &sf))) continue;
       if (!(ii = obj(so, sf, "ids", &iif))) continue;
       if (!texto(ii, iif, "imdb", imdb, sizeof imdb)) continue;
       if (strncmp(imdb, "tt", 2) || !(eo = obj(p, pf, "episode", &ef))) continue;
+      if (!campo(p, pf, "watched_at", &wa, &waf) || *wa != '{') continue;
       season = numero(eo, ef, "season", -1);
       ep = numero(eo, ef, "number", -1);
       if (season < 0 || ep < 0) continue;
@@ -425,7 +426,7 @@ static int lerFilmes(const char *key, int *st) {
   char url[512];
   int pag, total = 0;
   snprintf(url, sizeof url, "/v1/history/movies?limit=200");
-  for (pag = 0; pag < 60; pag++) {
+  for (pag = 0; pag < 100; pag++) {
     char *c = rf_get(key, url, st);
     const char *root, *fim, *p;
     char nxt[400] = "";
@@ -435,12 +436,13 @@ static int lerFilmes(const char *key, int *st) {
     fim = js_fim(root);
     p = js_array(root, fim, "data");
     for (; p; p = js_prox(js_fim(p))) {
-      const char *pf = js_fim(p), *mo, *mf, *ii, *iif;
+      const char *pf = js_fim(p), *mo, *mf, *ii, *iif, *wa, *waf;
       char imdb[40] = "";
       if (!(mo = obj(p, pf, "movie", &mf))) continue;
       if (!(ii = obj(mo, mf, "ids", &iif))) continue;
       if (!texto(ii, iif, "imdb", imdb, sizeof imdb)) continue;
       if (strncmp(imdb, "tt", 2)) continue;
+      if (!campo(p, pf, "watched_at", &wa, &waf) || *wa != '{') continue;
       cat_historico_definir_id(imdb, "movie", 1);
       total++;
     }
@@ -620,8 +622,10 @@ static int lerStats(const char *key, int *st) {
   char *c = rf_get(key, "/v1/stats", st);
   if (!c) return 0;
   { const char *root = c; while (*root && *root != '{') root++;
-    printf("[refract] stats: %lld minutes watched\n",
-           numero(root, js_fim(root), "total_minutes", 0)); }
+    const char *fim = js_fim(root), *wo, *wf;
+    long long mins = 0;
+    if ((wo = obj(root, fim, "watch_time", &wf))) mins = numero(wo, wf, "total_minutes", 0);
+    printf("[refract] stats: %lld minutes watched\n", mins); }
   fflush(stdout);
   free(c);
   return 1;
@@ -991,7 +995,7 @@ int refract_empurrar_titulo(const char *imdb, const char *tipo, int visto) {
       return 1;
     }
     if (!resolver_id(key, base, "show", rid, sizeof rid)) return 0;
-    for (int pag = 0; pag < 60; pag++) {
+    for (int pag = 0; pag < 200; pag++) {
       char url[512], nxt[400] = "";
       snprintf(url, sizeof url, "/v1/history/episodes?limit=200");
       if (pag > 0) snprintf(url, sizeof url, "/v1/history/episodes?limit=200&cursor=%s", nxt);
@@ -1001,11 +1005,12 @@ int refract_empurrar_titulo(const char *imdb, const char *tipo, int visto) {
         const char *fim = js_fim(root), *p = js_array(root, fim, "data");
         int mais = 0;
         for (; p; p = js_prox(js_fim(p))) {
-          const char *pf = js_fim(p), *so, *sf, *ii, *iif, *eo, *ef;
+          const char *pf = js_fim(p), *so, *sf, *ii, *iif, *eo, *ef, *wa, *waf;
           char showImdb[40] = "";
           long long se, ep;
           if (!(so = obj(p, pf, "show", &sf)) || !(ii = obj(so, sf, "ids", &iif))) continue;
           if (!texto(ii, iif, "imdb", showImdb, sizeof showImdb) || strcmp(showImdb, base)) continue;
+          if (!campo(p, pf, "watched_at", &wa, &waf) || *wa != '{') continue;
           if (!(eo = obj(p, pf, "episode", &ef))) continue;
           se = numero(eo, ef, "season", -1); ep = numero(eo, ef, "number", -1);
           if (se < 0 || ep < 0) continue;
