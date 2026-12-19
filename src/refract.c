@@ -394,14 +394,13 @@ static int lerEpisodios(const char *key, int *st) {
     fim = js_fim(root);
     p = js_array(root, fim, "data");
     for (; p; p = js_prox(js_fim(p))) {
-      const char *pf = js_fim(p), *so, *sf, *ii, *iif, *eo, *ef, *wa, *waf;
+      const char *pf = js_fim(p), *so, *sf, *ii, *iif, *eo, *ef;
       char imdb[40] = "";
       long long season, ep, ms;
       if (!(so = obj(p, pf, "show", &sf))) continue;
       if (!(ii = obj(so, sf, "ids", &iif))) continue;
       if (!texto(ii, iif, "imdb", imdb, sizeof imdb)) continue;
       if (strncmp(imdb, "tt", 2) || !(eo = obj(p, pf, "episode", &ef))) continue;
-      if (!campo(p, pf, "watched_at", &wa, &waf) || *wa != '{') continue;
       season = numero(eo, ef, "season", -1);
       ep = numero(eo, ef, "number", -1);
       if (season < 0 || ep < 0) continue;
@@ -436,13 +435,12 @@ static int lerFilmes(const char *key, int *st) {
     fim = js_fim(root);
     p = js_array(root, fim, "data");
     for (; p; p = js_prox(js_fim(p))) {
-      const char *pf = js_fim(p), *mo, *mf, *ii, *iif, *wa, *waf;
+      const char *pf = js_fim(p), *mo, *mf, *ii, *iif;
       char imdb[40] = "";
       if (!(mo = obj(p, pf, "movie", &mf))) continue;
       if (!(ii = obj(mo, mf, "ids", &iif))) continue;
       if (!texto(ii, iif, "imdb", imdb, sizeof imdb)) continue;
       if (strncmp(imdb, "tt", 2)) continue;
-      if (!campo(p, pf, "watched_at", &wa, &waf) || *wa != '{') continue;
       cat_historico_definir_id(imdb, "movie", 1);
       total++;
     }
@@ -1005,12 +1003,11 @@ int refract_empurrar_titulo(const char *imdb, const char *tipo, int visto) {
         const char *fim = js_fim(root), *p = js_array(root, fim, "data");
         int mais = 0;
         for (; p; p = js_prox(js_fim(p))) {
-          const char *pf = js_fim(p), *so, *sf, *ii, *iif, *eo, *ef, *wa, *waf;
+          const char *pf = js_fim(p), *so, *sf, *ii, *iif, *eo, *ef;
           char showImdb[40] = "";
           long long se, ep;
           if (!(so = obj(p, pf, "show", &sf)) || !(ii = obj(so, sf, "ids", &iif))) continue;
           if (!texto(ii, iif, "imdb", showImdb, sizeof showImdb) || strcmp(showImdb, base)) continue;
-          if (!campo(p, pf, "watched_at", &wa, &waf) || *wa != '{') continue;
           if (!(eo = obj(p, pf, "episode", &ef))) continue;
           se = numero(eo, ef, "season", -1); ep = numero(eo, ef, "number", -1);
           if (se < 0 || ep < 0) continue;
