@@ -430,6 +430,7 @@ static int    trailerEtapaCheia = 0;
 // Alvo 0 = qualquer fonte; TRF_* = espera aquela fonte da escada.
 static Uint32 trailerCheiaEspera = 0;
 static int    trailerCheiaAlvo = 0;
+static int    trailerCheiaYt = 0;
 // ESQUERDA no comeco de QUALQUER fileira da pagina (e na coluna 0 da
 // filmografia, e na lista da colecao): o app abre a barra lateral POR CIMA da
 // pagina, que continua viva embaixo — mesmo foco, rolagem e trailer (dono,
@@ -1623,7 +1624,7 @@ static void abrirInterno(const HomeItem *it) {
   relFoco = 0; colListaAberta = 0; colListaFoco = 0;
   colListaScroll = colListaVel = 0.0f; pedAbrir = -1; ratTemp = 0; ratSinc = 0;
   trailerDesde = 0; trailerTentado = 0; trailerFade = 0.0f;
-  trailerEtapa = 0; trailerPrazo = 0; trailerCheiaEspera = 0; trailerCheiaAlvo = 0;
+  trailerEtapa = 0; trailerPrazo = 0; trailerCheiaEspera = 0; trailerCheiaAlvo = 0; trailerCheiaYt = 0;
   trailerDublado = 0; trailerEtapaCheia = 0;
   trailerSemFonteLogado = 0;
   trailercinema_zerar(&trailerCinema);
@@ -1850,7 +1851,7 @@ static void pessoaBuscar(const CatItem *ci, int coluna) {
   }
 }
 
-#define EL_TAB_H   64.0f
+#define EL_TAB_H   80.0f
 #define EL_TAB_GAP 32.0f
 static const char *elencoPillTxt(int c) { return i18n(c == 0 ? "Elenco" : "Produção"); }
 static float elencoPillW(int c) {
@@ -2767,12 +2768,14 @@ static void tocarTrailerCheio(int k) {
   const char *u = trailer_suportado() ? trailerFonte(k, &qual, 1) : NULL;
   // Same deadline/fallback ladder as autoplay (trailerEscada), fullscreen.
   trailerEtapaCheia = 1;
+  trailerCheiaYt = k;
   trailerDublado = qual == TRF_YOUTUBE;
   if (u) {
     GfxRect tela = { 0, 0, NV_TELA_W, NV_TELA_H };
     trailerEtapa = qual; trailerCheiaEspera = 0; trailerCheiaAlvo = 0;
     trailerPrazo = SDL_GetTicks() + NV_TRAILER_PREPARA_MS;
-    trailer_abrir(u, tela, ajustes_trailer_som(), 1);
+    // A manually opened trailer always has sound, even when autoplay trailers are muted.
+    trailer_abrir(u, tela, 1, 1);
   } else if (trailer_suportado()) {
     // A fonte ainda nao respondeu (ou nao ha fonte): espera alguns segundos.
     trailerEtapa = 0; trailerPrazo = 0;
@@ -2829,7 +2832,7 @@ static void trailerEscada(Uint32 agora, int topo) {
       if (trailer_aberto()) trailer_fechar();
       if (seg) {
         GfxRect tela = { 0, 0, NV_TELA_W, NV_TELA_H };
-        trailer_abrir(seg, tela, ajustes_trailer_som(), trailerEtapaCheia);
+        trailer_abrir(seg, tela, trailerEtapaCheia ? 1 : ajustes_trailer_som(), trailerEtapaCheia);
         trailerEtapa = prox;
         trailerPrazo = agora + NV_TRAILER_PREPARA_MS;
       } else if (trailerEtapaCheia && prox && !trailerFonteRespondeu(prox)) {
@@ -2837,7 +2840,14 @@ static void trailerEscada(Uint32 agora, int topo) {
         trailerEtapa = 0; trailerPrazo = 0;
         trailerCheiaAlvo = prox;
         trailerCheiaEspera = agora + 6000u;
-      } else { trailerEtapa = -1; trailerPrazo = 0; }
+      } else {
+        trailerEtapa = -1; trailerPrazo = 0;
+#if defined(NV_LINUX_DESKTOP)
+        if (trailerEtapaCheia && trailerCheiaYt >= 0 && trailerCheiaYt < extras_n_trailers() &&
+            extras_trailer_yt(trailerCheiaYt)[0])
+          extras_trailer_abrir(trailerCheiaYt);
+#endif
+      }
     } else if (!trailer_aberto() && !errou) {
       trailerEtapa = 0; trailerPrazo = 0;   // fechou por fim ou por navegacao
     }
@@ -3868,7 +3878,7 @@ static void detail_atualizar_(float dt, Uint32 agora) {
         const char *u = qual ? trailerUrlDaFonte(qual) : trailerFonte(0, &qual, 1);
         if (u) {
           GfxRect tela = { 0, 0, NV_TELA_W, NV_TELA_H };
-          trailer_abrir(u, tela, ajustes_trailer_som(), 1);
+          trailer_abrir(u, tela, 1, 1);
           trailerEtapa = qual;
           trailerDublado = qual == TRF_YOUTUBE;
           trailerEtapaCheia = 1;
@@ -3877,6 +3887,11 @@ static void detail_atualizar_(float dt, Uint32 agora) {
         } else if ((Sint32)(agora - trailerCheiaEspera) >= 0 ||
                    (qual && trailerFonteRespondeu(qual))) {
           trailerCheiaEspera = 0; trailerCheiaAlvo = 0;
+#if defined(NV_LINUX_DESKTOP)
+          // Series often have no Apple/IMDb trailer. Open the TMDB YouTube trailer in the browser.
+          if (trailerCheiaYt >= 0 && trailerCheiaYt < extras_n_trailers() && extras_trailer_yt(trailerCheiaYt)[0])
+            extras_trailer_abrir(trailerCheiaYt);
+#endif
         }
       }
     }
@@ -6229,10 +6244,13 @@ static void desenhaElenco(float x, float y, int c, float f, float a) {
     int col = sel ? 255 : (int)(150.0f + 85.0f * f);
     TxtLinha lt = txt_linha(TXT_HEADLINE, elencoPillTxt(c), col, col, col, 255);
     txt_desenhar_alpha(lt, x, y + 4.0f, a);
-    if (sel || f > 0.01f) {
-      float cr, cg, cb; ajustes_acento(&cr, &cg, &cb);
-      GfxRect ur = { x, y + 4.0f + lt.h + 7.0f, (float)lt.w, 4.0f };
-      gfx_cor(ur, 0.5f, cr, cg, cb, a * (sel ? 0.95f : 0.75f * f));
+    {
+      int outroFoco = animFoco[SEC_ELENCO][1 - c] > 0.01f;
+      if ((sel && !outroFoco) || f > 0.01f) {
+        float cr, cg, cb; ajustes_acento(&cr, &cg, &cb);
+        GfxRect ur = { x, y + 4.0f + lt.h + 7.0f, (float)lt.w, 4.0f };
+        gfx_cor(ur, 0.5f, cr, cg, cb, a * ((sel && !outroFoco) ? 0.95f : 0.75f * f));
+      }
     }
     return;
   }

@@ -1516,7 +1516,6 @@ static const Opcao OPCOES[AJ_N] = {
   ESC("Fonte da biblioteca",        V_SALVOS, 3),
   ACAO("Trakt"),
   ACAO("Simkl"),
-  ACAO("Refract"),
   ACAO("Sair da conta"),
   LER("Versão"),
   // A porta de saida para quem dispensou o cartao. Ele aparece UMA VEZ por
@@ -1890,6 +1889,7 @@ static const Opcao OPCOES[AJ_N] = {
   ACAO("Exportar preferências"),
   ACAO("Importar preferências"),
   ESC("Bateria do controle",            V_LIGA, 2),          // local: batteryLocal
+  ACAO("Refract"),
 };
 
 // Nome de cada opcao no arquivo. O formato era POSICIONAL — uma linha por
