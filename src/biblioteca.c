@@ -289,9 +289,9 @@ enum { VIS_CARTAZ, VIS_LISTA, BIB_N_VIS };
 static const char *ROT_VIS[BIB_N_VIS] = { "Cartazes", "Lista" };
 // Seletor "Fonte", no modo Listas. "Públicas" e a busca — ela vive na mesma
 // roda porque e mais uma origem de listas, nao um lugar separado.
-enum { FONTE_TRAKT, FONTE_SIMKL, FONTE_NUVIO, FONTE_FIXADAS, FONTE_PUB, BIB_N_FONTES };
+enum { FONTE_TRAKT, FONTE_SIMKL, FONTE_NUVIO, FONTE_REFRACT, FONTE_FIXADAS, FONTE_PUB, BIB_N_FONTES };
 static const char *ROT_FONTE[BIB_N_FONTES] =
-  { "Trakt", "Simkl", "Nuvio", "Fixadas", "Públicas" };
+  { "Trakt", "Simkl", "Nuvio", "Refract", "Fixadas", "Públicas" };
 
 // Em que grade o foco esta. Nao e um modo a mais: e o mesmo modo Listas com uma
 // lista aberta por cima.
@@ -832,6 +832,7 @@ static void pedirFonte(void) {
     case FONTE_TRAKT:   lst_pedir(LST_TRAKT); break;
     case FONTE_SIMKL:   lst_pedir(LST_SIMKL); break;
     case FONTE_NUVIO:   lst_pedir(LST_NUVIO); break;
+    case FONTE_REFRACT: lst_pedir(LST_REFRACT); break;
     case FONTE_FIXADAS: lst_pedir_fixadas();  break;
     default:            lst_buscar("");       break;   // tendencias
   }
@@ -2144,7 +2145,7 @@ static void desenhaLinhaTitulo(const CatItem *ci, float y, float f, float a) {
 }
 
 static const char *rotuloFonte(int f) {
-  return f == LST_TRAKT ? "TRAKT" : f == LST_SIMKL ? "SIMKL" : "NUVIO";
+  return f == LST_TRAKT ? "TRAKT" : f == LST_SIMKL ? "SIMKL" : f == LST_REFRACT ? "REFRACT" : "NUVIO";
 }
 
 // A MARCA DA FONTE SO APARECE QUANDO ELA INFORMA ALGO.
@@ -2319,6 +2320,7 @@ static void desenhaCabecalho(void) {
         temAberta ? rotuloFonte(aberta.fonte)
       : modo == MODO_LISTAS ? (fonte == FONTE_NUVIO ? "NUVIO"
                              : fonte == FONTE_SIMKL ? "SIMKL"
+                             : fonte == FONTE_REFRACT ? "REFRACT"
                              : fonte == FONTE_FIXADAS ? "LOCAL"
                              : "TRAKT")
       : modo == MODO_NUVEM ? (trakt_ativo() ? "TRAKT" : "LOCAL")

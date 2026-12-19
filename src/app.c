@@ -3683,7 +3683,9 @@ static void trocarSalvosDePerfil(void) {
 // Cada "+"/tirar (salvos_definir, de qualquer tela) entra no jornal da conta e
 // sai num fio. Sem conta, contapend nao registra nada.
 static void salvoParaConta(const CatItem *ci, int salvo) {
-  if (!ci || !sessao_logada()) return;
+  if (!ci) return;
+  refract_empurrar_lista(ci->imdb, ci->tipo, salvo);
+  if (!sessao_logada()) return;
   if (contapend_lista(ci->imdb, ci->tipo, ci->titulo, ci->poster, salvo))
     contapend_chutar();
 }

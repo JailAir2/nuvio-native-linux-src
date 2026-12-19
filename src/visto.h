@@ -25,7 +25,7 @@ void visto_iniciar(void);
 #define NV_VISTO_H
 #include "vistoep.h"
 
-enum { VISTO_TRAKT = 1, VISTO_SIMKL = 2, VISTO_CONTA = 4,
+enum { VISTO_TRAKT = 1, VISTO_SIMKL = 2, VISTO_CONTA = 4, VISTO_REFRACT = 16,
        // Interno: o gesto ja entrou no jornal da conta (contapend.h); o fio so
        // envia. Quem chama nunca passa este bit.
        VISTO_CONTA_JORNAL = 8 };

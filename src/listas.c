@@ -12,6 +12,7 @@
 #include "dados.h"
 #include "perfis.h"
 #include "rede.h"
+#include "refract.h"
 #include "js.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -32,7 +33,7 @@ static unsigned  geracao;          // invalida o resultado de um pedido trocado
 
 // O QUE ESTE FIO FOI PEDIR. Copiado sob trava antes de sair, para o fio nunca
 // ler um pedido que a pessoa ja trocou.
-enum { PED_NADA = 0, PED_TRAKT_MINHAS, PED_TRAKT_BUSCA, PED_SIMKL_ITENS };
+enum { PED_NADA = 0, PED_TRAKT_MINHAS, PED_TRAKT_BUSCA, PED_SIMKL_ITENS, PED_REFRACT_LISTAS };
 static char termoBusca[96];
 
 // --------------------------------------------------------------- fixadas
@@ -76,16 +77,17 @@ static void limpo(char *dst, size_t tam, const char *s) {
 static void chaveDe(const LstLista *l, char *dst, size_t n) {
   if (!l) { if (n) dst[0] = 0; return; }
   if (l->fonte == LST_TRAKT)      snprintf(dst, n, "%ld", l->traktId);
-  else if (l->fonte == LST_NUVIO) snprintf(dst, n, "%s", l->colId);
+  else if (l->fonte == LST_NUVIO || l->fonte == LST_REFRACT) snprintf(dst, n, "%s", l->colId);
   else                            snprintf(dst, n, "%s", l->estado);
 }
 
 static const char *nomeFonte(int f) {
-  return f == LST_TRAKT ? "trakt" : f == LST_SIMKL ? "simkl" : "nuvio";
+  return f == LST_TRAKT ? "trakt" : f == LST_SIMKL ? "simkl" : f == LST_REFRACT ? "refract" : "nuvio";
 }
 static int fonteDeNome(const char *s) {
   if (!strcmp(s, "trakt")) return LST_TRAKT;
   if (!strcmp(s, "simkl")) return LST_SIMKL;
+  if (!strcmp(s, "refract")) return LST_REFRACT;
   return LST_NUVIO;
 }
 
@@ -188,11 +190,10 @@ int lst_alternar_fixada(const LstLista *l) {
 int lst_aceita_home(const LstLista *l, const char **porque) {
   if (porque) *porque = "";
   if (!l) return 0;
-  if (l->fonte == LST_SIMKL) {
-    // Ver listas.h: a fileira de colecao sabe pedir catalogo de addon, TMDB e
-    // Trakt. Nao ha provedor Simkl em descoberta.c, e inventar um aqui seria
-    // um segundo mecanismo de fileira para manter.
-    if (porque) *porque = "A Home ainda não busca listas do Simkl";
+  if (l->fonte == LST_SIMKL || l->fonte == LST_REFRACT) {
+    if (porque) *porque = l->fonte == LST_REFRACT
+      ? "A Home ainda não busca listas do Refract"
+      : "A Home ainda não busca listas do Simkl";
     return 0;
   }
   if (l->fonte == LST_TRAKT && l->traktId <= 0) {
@@ -402,6 +403,62 @@ int lst_ler_trakt(const char *json, int envelope) {
   return n;
 }
 
+// REFRACT: listas do membro. O envelope e {"data":[{id,name,description,item_count,...}]}.
+static int lerListaRefract(const char *p, const char *f, LstLista *d) {
+  memset(d, 0, sizeof *d);
+  d->fonte = LST_REFRACT;
+  d->curtidas = -1;
+  d->itens = -1;
+  js_texto_raiz_em(p, f, "id", d->colId, sizeof d->colId);
+  js_texto_raiz_em(p, f, "name", d->titulo, sizeof d->titulo);
+  if (!d->colId[0] || !d->titulo[0]) return 0;
+  js_texto_raiz_em(p, f, "description", d->descricao, sizeof d->descricao);
+  d->itens = (int)js_num(p, f, "item_count", -1.0);
+  snprintf(d->autor, sizeof d->autor, "Refract");
+  snprintf(d->midia, sizeof d->midia, "MOVIE");
+  return 1;
+}
+
+static int lst_ler_refract(const char *json) {
+  const char *p;
+  int n = 0;
+  if (!json) return 0;
+  p = js_array(json, NULL, "data");
+  for (; p && *p == '{' && n < LST_MAX; p = js_prox(js_fim(p))) {
+    const char *f = js_fim(p);
+    if (lerListaRefract(p, f, &tabela[n])) n++;
+  }
+  nTabela = n;
+  return n;
+}
+
+static int lst_ler_refract_itens(const char *json, CatItem *dst, int max) {
+  const char *p;
+  int n = 0;
+  if (!json || !dst) return 0;
+  p = js_array(json, NULL, "data");
+  for (; p && *p == '{' && n < max; p = js_prox(js_fim(p))) {
+    const char *f = js_fim(p);
+    CatItem *d = &dst[n];
+    char tipo[16] = "", imdb[40] = "", ids[300] = "";
+    memset(d, 0, sizeof *d);
+    js_texto_raiz_em(p, f, "type", tipo, sizeof tipo);
+    js_texto_raiz_em(p, f, "title", d->titulo, sizeof d->titulo);
+    if (brutoRaiz(p, f, "ids", ids, sizeof ids)) {
+      js_texto(ids, ids + strlen(ids), "imdb", imdb, sizeof imdb);
+      d->tmdb = (long)js_num(ids, NULL, "tmdb", 0);
+    }
+    if (!imdb[0] || strncmp(imdb, "tt", 2)) continue;
+    snprintf(d->imdb, sizeof d->imdb, "%s", imdb);
+    snprintf(d->tipo, sizeof d->tipo, "%s", !strcmp(tipo, "show") ? "series" : "movie");
+    if (!d->titulo[0]) snprintf(d->titulo, sizeof d->titulo, "%s", imdb);
+    { int ano = (int)js_num(p, f, "year", 0.0);
+      if (ano > 1800) snprintf(d->meta, sizeof d->meta, "%d", ano); }
+    n++;
+  }
+  return n;
+}
+
 // ITENS DO SIMKL. O envelope e {"movies":[{"movie":{...}}]} ou
 // {"shows":[{"show":{...}}]}; o que interessa do item e o titulo, o ano e o
 // ids.imdb — com o imdb, trakt_enfeitar_lote resolve arte e sinopse pelo
@@ -539,7 +596,7 @@ static int montarFixadas(void) {
     snprintf(d->autor, sizeof d->autor, "%s", fixas[i].autor);
     snprintf(d->midia, sizeof d->midia, "%s", fixas[i].midia);
     if (fixas[i].fonte == LST_TRAKT)      d->traktId = atol(fixas[i].id);
-    else if (fixas[i].fonte == LST_NUVIO) snprintf(d->colId, sizeof d->colId, "%s", fixas[i].id);
+    else if (fixas[i].fonte == LST_NUVIO || fixas[i].fonte == LST_REFRACT) snprintf(d->colId, sizeof d->colId, "%s", fixas[i].id);
     else                                  snprintf(d->estado, sizeof d->estado, "%s", fixas[i].id);
   }
   nTabela = n;
@@ -633,12 +690,55 @@ static void disparar(int qual) {
   perfis_sessao_destravar();
 }
 
+#ifndef LST_SO_ITENS
+typedef struct { unsigned geracao; uint64_t sessao; } RefrListaTarefa;
+
+static void *fioRefrListas(void *u) {
+  RefrListaTarefa *t = u;
+  char *corpo = NULL;
+  int st = 0;
+  if (perfis_sessao_atual(t->sessao)) corpo = refract_baixar_json("/v1/lists?limit=200", &st);
+  if (perfis_sessao_travar(t->sessao)) {
+    pthread_mutex_lock(&trava);
+    if (t->geracao == geracao) {
+      nTabela = 0;
+      if (corpo) lst_ler_refract(corpo);
+      if (!nTabela) snprintf(aviso, sizeof aviso, "%s",
+        st == 401 || st == 403 ? "Refract key needs lists:read permission"
+        : st ? "Refract lists request failed" : "No Refract lists yet");
+      fioVivo = 0;
+    }
+    pthread_mutex_unlock(&trava);
+    perfis_sessao_destravar();
+  }
+  free(corpo); memset(t, 0, sizeof *t); free(t);
+  return NULL;
+}
+
+static void dispararRefrListas(void) {
+  pthread_t fio;
+  RefrListaTarefa *t = calloc(1, sizeof *t);
+  uint64_t sessao = perfis_sessao_geracao();
+  if (!t || !perfis_sessao_travar(sessao)) { free(t); return; }
+  t->sessao = sessao;
+  pthread_mutex_lock(&trava);
+  t->geracao = ++geracao;
+  nTabela = 0; aviso[0] = 0; fioVivo = 1;
+  if (pthread_create(&fio, NULL, fioRefrListas, t) != 0) {
+    fioVivo = 0; memset(t, 0, sizeof *t); free(t);
+  } else pthread_detach(fio);
+  pthread_mutex_unlock(&trava);
+  perfis_sessao_destravar();
+}
+
+
 void lst_pedir(int fonte) {
   pthread_mutex_lock(&trava);
   aviso[0] = 0; nTabela = 0; geracao++;
   pthread_mutex_unlock(&trava);
   if (fonte == LST_NUVIO)      { montarNuvio(); return; }
   if (fonte == LST_SIMKL)      { montarSimkl(); return; }
+  if (fonte == LST_REFRACT)    { dispararRefrListas(); return; }
   disparar(PED_TRAKT_MINHAS);
 }
 
@@ -702,6 +802,49 @@ static int      nItens, itFioVivo, itSimkl;
 static unsigned itGeracao;
 static int      itInjetado;   // so os testes (lst_teste_itens)
 static char     itEstado[16], itMidia[8];
+
+#ifndef LST_SO_ITENS
+typedef struct { unsigned geracao; uint64_t sessao; char id[96]; } RefrItemTarefa;
+
+static void *fioRefrItens(void *u) {
+  RefrItemTarefa *t = u;
+  char path[256], *corpo = NULL;
+  int st = 0, n = 0;
+  CatItem *lote = NULL;
+  snprintf(path, sizeof path, "/v1/lists/%s/items?limit=200", t->id);
+  if (perfis_sessao_atual(t->sessao)) corpo = refract_baixar_json(path, &st);
+  if (corpo) {
+    int count = 0;
+    for (const char *p = js_array(corpo, NULL, "data"); p && *p == '{'; p = js_prox(js_fim(p))) count++;
+    lote = count ? calloc((size_t)count, sizeof *lote) : NULL;
+    if (lote) n = lst_ler_refract_itens(corpo, lote, count);
+  }
+  CatItem *enriched = malloc(sizeof *enriched * 32);
+  for (int i = 0; enriched && i < n && perfis_sessao_atual(t->sessao); i += 32) {
+    int end = n - i < 32 ? n - i : 32, count = 0;
+    for (int j = 0; j < end; j++)
+      if (!strncmp(lote[i + j].imdb, "tt", 2)) enriched[count++] = lote[i + j];
+    if (count) count = trakt_enfeitar_lote_sessao(enriched, count, t->sessao);
+    for (int j = 0; j < end; j++)
+      for (int k = 0; k < count; k++)
+        if (!strcmp(lote[i + j].imdb, enriched[k].imdb)) { lote[i + j] = enriched[k]; break; }
+  }
+  free(enriched);
+  if (perfis_sessao_travar(t->sessao)) {
+    pthread_mutex_lock(&itTrava);
+    if (t->geracao == itGeracao) {
+      free(itens); itens = lote; lote = NULL;
+      nItens = n; itFioVivo = 0;
+    }
+    pthread_mutex_unlock(&itTrava);
+    perfis_sessao_destravar();
+  }
+  free(lote); free(corpo); memset(t, 0, sizeof *t); free(t);
+  return NULL;
+}
+#endif
+
+#endif
 
 #ifndef LST_SO_ITENS
 typedef struct {
@@ -793,7 +936,7 @@ void lst_abrir(const LstLista *l, const char *midia) {
   if (!l || itInjetado) return;
   pthread_mutex_lock(&itTrava);
   nItens = 0; itGeracao++;
-  itSimkl = (l->fonte == LST_SIMKL);
+  itSimkl = (l->fonte == LST_SIMKL || l->fonte == LST_REFRACT);
   snprintf(itEstado, sizeof itEstado, "%s", l->estado);
   snprintf(itMidia, sizeof itMidia, "%s", midia && midia[0] ? midia : l->midia);
   pthread_mutex_unlock(&itTrava);
@@ -811,6 +954,25 @@ void lst_abrir(const LstLista *l, const char *midia) {
     pthread_mutex_lock(&itTrava);
     free(itens); itens = copy; nItens = n; itSimkl = 1;
     pthread_mutex_unlock(&itTrava);
+    return;
+  }
+  if (l->fonte == LST_REFRACT) {
+#ifndef LST_SO_ITENS
+    pthread_t fio;
+    RefrItemTarefa *t = calloc(1, sizeof *t);
+    uint64_t sessao = perfis_sessao_geracao();
+    if (!t || !perfis_sessao_travar(sessao)) { free(t); return; }
+    t->sessao = sessao;
+    snprintf(t->id, sizeof t->id, "%s", l->colId);
+    pthread_mutex_lock(&itTrava);
+    t->geracao = itGeracao;
+    itFioVivo = 1;
+    if (pthread_create(&fio, NULL, fioRefrItens, t) != 0) {
+      itFioVivo = 0; memset(t, 0, sizeof *t); free(t);
+    } else pthread_detach(fio);
+    pthread_mutex_unlock(&itTrava);
+    perfis_sessao_destravar();
+#endif
     return;
   }
   if (l->fonte == LST_SIMKL) {

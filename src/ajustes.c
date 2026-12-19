@@ -8459,7 +8459,7 @@ static const char *efeitoOpcao(int op) {
         ? "conectado — OK desconecta"
         : "OK abre o vínculo, com QR e código. As setas laterais não fazem nada nesta linha.";
     case AJ_REFRACT:
-      return "Reads your Refract watched history into Nuvio, old and new. Create a personal key in Refract under Access and connected apps with library:read and history:read. OK asks for the key; OK again disconnects.";
+      return "Syncs Refract with Nuvio: watched history, resume positions, ratings, watchlist, favorites, lists, calendar, up next and stats. Create a personal key in Refract under Access and connected apps with all read and write permissions. OK asks for the key; OK again disconnects.";
     case AJ_ADDONS: case AJ_DISCORD: case AJ_PLUGINS:
       return "OK abre. As setas laterais não fazem nada nesta linha.";
     // 2.0.3 (M2): o "O que muda" das linhas do mockup v3 e das que dependem

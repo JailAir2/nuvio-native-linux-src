@@ -41,7 +41,7 @@
 // Context-menu batch size. Simkl list storage grows with its full response.
 #define LST_ITENS_MAX 120
 
-typedef enum { LST_TRAKT = 0, LST_SIMKL, LST_NUVIO, LST_FONTE_N } LstFonte;
+typedef enum { LST_TRAKT = 0, LST_SIMKL, LST_NUVIO, LST_REFRACT, LST_FONTE_N } LstFonte;
 
 typedef struct {
   int  fonte;             // LstFonte

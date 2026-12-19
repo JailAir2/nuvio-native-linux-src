@@ -1,5 +1,6 @@
 #define NV_DUBLE_SESSAO
 #define NV_DUBLE_CONTAPEND
+#include "refract.h"
 #include "jfid.h"
 #include "catalogo.h"
 #include "idbase.h"
@@ -1829,6 +1830,7 @@ int cat_salvar_progresso_ep(int indice, double posSeg, double durSeg, int tempor
   // shows the new position in this session.
   if (jfid_e(itens[indice].imdb)) { cat_aplicar_progresso(indice, posSeg, durSeg, temporada, episodio); return 1; }
   if (!prog_gravar_local(itens[indice].imdb, temporada, episodio, posSeg, durSeg, tocou)) return 0;
+  refract_empurrar_progresso(itens[indice].imdb, temporada, episodio, posSeg, durSeg);
   cat_aplicar_progresso(indice, posSeg, durSeg, temporada, episodio);
   return 1;
 }

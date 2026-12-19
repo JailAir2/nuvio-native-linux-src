@@ -347,7 +347,7 @@ long long contapend_gesto_alvos(const char *imdb, const char *tipo,
   long long ms = contapend_agora_ms();
   idVisto(imdb, id, sizeof id);
   if (!id[0] || perfil < 1 || n < 0 || (n && !pares)) return 0;
-  if (!sessao_logada() && !(destinos & (VISTO_TRAKT | VISTO_SIMKL))) return 0;
+  if (!sessao_logada() && !(destinos & (VISTO_TRAKT | VISTO_SIMKL | VISTO_REFRACT))) return 0;
   for (i = 0; temporadas && i < nt; i++) {
     size_t u = strlen(temps);
     if (u + 12 >= sizeof temps) return 0;
@@ -367,7 +367,7 @@ long long contapend_gesto_alvos(const char *imdb, const char *tipo,
     k += registrar('V', perfil, id, tipo, t, e, visto ? '+' : '-', temps, "", ms);
     int p = achar('V', perfil, id, t, e);
     if (p >= 0) {
-      ents[p].destinos = destinos & (VISTO_TRAKT | VISTO_SIMKL | VISTO_CONTA);
+      ents[p].destinos = destinos & (VISTO_TRAKT | VISTO_SIMKL | VISTO_CONTA | VISTO_REFRACT);
       ents[p].conf = !ents[p].destinos;
       ents[p].tvdbEp = tvdbEps && tvdbEps[i] > 0 ? tvdbEps[i] : 0;
     }
@@ -420,7 +420,7 @@ int contapend_estado(const char *imdb, const char *tipo, int t, int e, long long
 // Keep those overrides durable until they have been replayed after the title.
 static void repetirOverrides(const Ent *titulo, int destinos) {
   if (titulo->sup != 'V' || titulo->ep || strcmp(titulo->tipo, "series")) return;
-  destinos &= VISTO_TRAKT | VISTO_SIMKL;
+  destinos &= VISTO_TRAKT | VISTO_SIMKL | VISTO_REFRACT;
   for (int i = 0; i < nEnt; i++) {
     Ent *p = &ents[i];
     if (p->sup == 'V' && p->perfil == titulo->perfil && p->ep > 0 &&
@@ -908,14 +908,14 @@ static int reenviar(const char *id, long long ms) {
   pthread_mutex_unlock(&trava);
   if (!snap) return -1;
   for (i = 0; i < n; i++) {
-    int bits = snap[i].destinos & (VISTO_TRAKT | VISTO_SIMKL);
+    int bits = snap[i].destinos & (VISTO_TRAKT | VISTO_SIMKL | VISTO_REFRACT);
     if (!nv_perfil_sessao_travar(sessao)) { falhou = 1; break; }
     // Revalidate after the write gate: a newer gesture may already be confirmed.
     pthread_mutex_lock(&trava);
     int k = carregado && !strcmp(usuario, usu)
           ? achar('V', snap[i].perfil, snap[i].id, snap[i].temp, snap[i].ep) : -1;
     if (k < 0 || ents[k].ms != snap[i].ms || ents[k].op != snap[i].op) bits = 0;
-    else bits = ents[k].destinos & (VISTO_TRAKT | VISTO_SIMKL);
+    else bits = ents[k].destinos & (VISTO_TRAKT | VISTO_SIMKL | VISTO_REFRACT);
     pthread_mutex_unlock(&trava);
     // Keep credential capture and confirmation in the journal's profile session.
     if (snap[i].sup == 'V' && bits && snap[i].perfil == perfis_ativo()) {

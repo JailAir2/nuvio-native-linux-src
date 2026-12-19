@@ -27,6 +27,7 @@
 #include "escala.h"
 #include "ponteiro.h"
 #include "telefonecartao.h"
+#include "refract.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -431,10 +432,32 @@ void reacao_nota_definir(const char *imdb, int nota) {
   if (strchr(imdb, ':')) {
     salvarNota(imdb, nota);
     if (trakt_ativo()) trakt_avaliar(imdb, "series", nota);
+    refract_empurrar_nota(imdb, "series", nota);
     // Simkl ratings support titles; never overwrite a show's score with an episode.
     return;
   }
   responder(imdb, reacao_nota_para_reacao(nota), nota);
+}
+
+void reacao_nota_importar(const char *imdb, int nota) {
+  int i;
+  if (!imdb || !imdb[0]) return;
+  carregarNotas();
+  if (nota < 1 || nota > 10) {
+    for (i = 0; i < nNotas; i++) if (!strcmp(notas[i].id, imdb)) break;
+    if (i >= nNotas) return;
+    memmove(&notas[i], &notas[i + 1], sizeof notas[0] * (size_t)(nNotas - i - 1));
+    nNotas--;
+  } else {
+    salvarNota(imdb, nota);
+    return;
+  }
+  { static char buf[RX_MAX * 64 + 32];
+    size_t k = 0;
+    for (i = 0; i < nNotas && k < sizeof buf; i++)
+      k += (size_t)snprintf(buf + k, sizeof buf - k, "%s\t%d\t%lld\t%u\n",
+                            notas[i].id, notas[i].nota, notas[i].quando, notas[i].tags);
+    dados_gravar(arquivoNotas(), buf); }
 }
 
 static void responder(const char *imdb, int v, int nota) {
@@ -462,6 +485,7 @@ static void responder(const char *imdb, int v, int nota) {
   // se a pessoa permitiu) e o Trakt nao fica sabendo — e e o certo.
   if (nota && trakt_ativo()) trakt_avaliar(r->imdb, r->midia, nota);
   if (nota && simkl_ativo()) simkl_avaliar(r->imdb, r->midia, nota);
+  if (nota) refract_empurrar_nota(r->imdb, r->midia, nota);
   printf("[reacao] %s -> %d note %d%s\n", r->imdb, v, nota, trakt_ativo() ? " (Trakt)" : "");
   fflush(stdout);
 }

@@ -6,6 +6,7 @@
 #include "contapend.h"
 #include "sessao.h"
 #include "ajustes.h"
+#include "refract.h"
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -31,7 +32,8 @@ int visto_destinos(void) {
          (simkl_ativo() ? VISTO_SIMKL : 0) |
          // "Enviar histórico para a conta Nuvio" (por perfil): desligado, o visto
          // deste perfil so vai para o Trakt e o Simkl que ele tiver vinculados.
-         (sessao_logada() && ajustes_hist_conta() ? VISTO_CONTA : 0);
+         (sessao_logada() && ajustes_hist_conta() ? VISTO_CONTA : 0) |
+         (refract_ativo() ? VISTO_REFRACT : 0);
 }
 
 // Retry uses the same synchronous service writers as the first attempt.
@@ -69,6 +71,10 @@ int visto_reenviar(const char *imdb, const char *tipo, const VistoPar *pares, in
         (n ? simkl_episodios_marcar_destino(&d, imdb, pares, n, visto)
            : simkl_titulo_marcar_destino(&d, imdb, tipo, temps, nt, visto))) ok |= VISTO_SIMKL;
   }
+  if (destinos & VISTO_REFRACT) {
+    if (n ? refract_empurrar_episodios(imdb, pares, n, visto)
+          : refract_empurrar_titulo(imdb, tipo, visto)) ok |= VISTO_REFRACT;
+  }
   return ok;
 }
 
@@ -89,7 +95,7 @@ int visto_episodios_ja(const char *imdb, const char *tipo, const VistoPar *pares
   // Ordem: Trakt, Simkl, conta. Nenhum depende do outro; a falha de um nao
   // impede os seguintes (cada um diz no log o que aconteceu). A rede corre
   // sem a trava de publicacao do perfil.
-  int trackers = destinos & (VISTO_TRAKT | VISTO_SIMKL);
+  int trackers = destinos & (VISTO_TRAKT | VISTO_SIMKL | VISTO_REFRACT);
   int enviados = visto_reenviar(imdb, tipo, pares, n, visto, trackers, NULL, 0, NULL);
   if (nv_perfil_sessao_travar(sessao)) {
     contapend_confirmar_gesto(imdb, pares, n, ms, enviados);
@@ -115,7 +121,7 @@ int visto_titulo_ja(const char *imdb, const char *tipo, const int *temporadas,
   if (!nv_perfil_sessao_travar(sessao)) { pthread_mutex_unlock(&envioTrava); return 0; }
   long long ms = contapend_gesto(imdb, tipo, NULL, 0, visto, destinos, temporadas, nt);
   nv_perfil_sessao_destravar();
-  int trackers = destinos & (VISTO_TRAKT | VISTO_SIMKL);
+  int trackers = destinos & (VISTO_TRAKT | VISTO_SIMKL | VISTO_REFRACT);
   int enviados = visto_reenviar(imdb, tipo, NULL, 0, visto, trackers,
                                 temporadas, nt, NULL);
   if (nv_perfil_sessao_travar(sessao)) {
@@ -191,6 +197,11 @@ static void *fio(void *u) {
       ok = simkl_episodios_marcar_destino ? simkl_episodios_marcar_destino(&e->simkl, e->imdb, e->pares, e->n, e->visto)
            : simkl_episodios_marcar(e->imdb, e->pares, e->n, e->visto);
     if (ok) enviados |= VISTO_SIMKL;
+  }
+  if (e->destinos & VISTO_REFRACT) {
+    int ok = e->titulo ? refract_empurrar_titulo(e->imdb, e->tipo, e->visto)
+                       : refract_empurrar_episodios(e->imdb, e->pares, e->n, e->visto);
+    if (ok) enviados |= VISTO_REFRACT;
   }
   if (nv_perfil_sessao_travar(e->sessao)) {
     contapend_confirmar_gesto(e->imdb, e->pares, e->n, e->ms, enviados);
