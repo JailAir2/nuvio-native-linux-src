@@ -84,6 +84,34 @@ mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/lib" "$APPDIR/usr/share/nuvio" \
 
 install -m755 "$BIN" "$APPDIR/usr/bin/$APP"
 
+# --- YouTube in-app trailer resolver ----------------------------------------
+# The app calls these two tools beside its binary to get a direct video URL
+# for TMDB YouTube trailers, then plays it in its own fullscreen mpv player.
+YTDLP="$RAIZ/build/vendor/yt-dlp"
+QJS="$RAIZ/build/vendor/qjs"
+mkdir -p "$RAIZ/build/vendor"
+if [ ! -x "$YTDLP" ]; then
+  echo "baixando yt-dlp..."
+  curl -sfL -o "$YTDLP.tmp" https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux
+  chmod +x "$YTDLP.tmp"
+  mv "$YTDLP.tmp" "$YTDLP"
+fi
+if [ ! -x "$QJS" ]; then
+  echo "compilando quickjs..."
+  QVER=2025-09-13
+  QDIR="$RAIZ/build/vendor/quickjs-$QVER"
+  rm -rf "$QDIR"
+  curl -sfL -o "$RAIZ/build/vendor/quickjs.tar.xz" "https://bellard.org/quickjs/quickjs-$QVER.tar.xz"
+  tar -xf "$RAIZ/build/vendor/quickjs.tar.xz" -C "$RAIZ/build/vendor"
+  make -C "$QDIR" -j"$(nproc)" qjs
+  cp "$QDIR/qjs" "$QJS"
+  chmod +x "$QJS"
+fi
+install -m755 "$YTDLP" "$APPDIR/usr/bin/yt-dlp"
+install -m755 "$QJS" "$APPDIR/usr/bin/qjs"
+command -v strip >/dev/null && strip --strip-debug "$APPDIR/usr/bin/qjs" 2>/dev/null || true
+echo "youtube tools: yt-dlp $(du -h "$APPDIR/usr/bin/yt-dlp" | cut -f1), qjs $(du -h "$APPDIR/usr/bin/qjs" | cut -f1)"
+
 # --- motor P2P: a .so vai AO LADO do binario -------------------------------
 # p2pmotor_motor.c a abre por dlopen no diretorio do executavel. Dentro do
 # AppImage esse diretorio e usr/bin, entao a .so mora ali (nao em usr/lib).
@@ -317,7 +345,7 @@ EXTRAI="$(mktemp -d)"
 FALTA=0
 for p in usr/lib/libmpv.so.2 usr/lib/libSDL2-2.0.so.0 \
          usr/lib/libSDL2_image-2.0.so.0 usr/lib/libSDL2_ttf-2.0.so.0 \
-         usr/bin/libnuvio_engine.so; do
+         usr/bin/libnuvio_engine.so usr/bin/yt-dlp usr/bin/qjs; do
   f="$EXTRAI/squashfs-root/$p"
   if [ ! -e "$f" ]; then
     echo "  FALTANDO: $p" >&2
@@ -331,4 +359,4 @@ if [ "$FALTA" -gt 0 ]; then
   echo "erro: $FALTA arquivo(s) obrigatorio(s) faltando no AppImage" >&2
   exit 1
 fi
-echo "  ok: os 5 arquivos obrigatorios estao no AppImage"
+echo "  ok: os 7 arquivos obrigatorios estao no AppImage"
