@@ -1058,8 +1058,8 @@ int refract_empurrar_titulo(const char *imdb, const char *tipo, int visto) {
   return ok;
 }
 
-int refract_empurrar_progresso(const char *imdb, int temporada, int episodio,
-                               double posSeg, double durSeg) {
+static int progresso_enviar_agora(const char *imdb, int temporada, int episodio,
+                                  double posSeg, double durSeg) {
   char key[RF_KEY_MAX], rid[RF_ID_MAX], base[40], path[256], body[256];
   int st = 0, ok;
   char *r;
@@ -1086,6 +1086,72 @@ int refract_empurrar_progresso(const char *imdb, int temporada, int episodio,
   free(r);
   ok = rf_ok(st);
   return ok;
+}
+
+// Progress saves run every 30 s during playback. Send them from a worker so the
+// draw loop never waits on the network (a slow reply froze the picture).
+typedef struct {
+  char imdb[40];
+  int temporada, episodio;
+  double posSeg, durSeg;
+} RfProgresso;
+#define RF_PROG_FILA 16
+static pthread_mutex_t progTrava = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t progAcorda = PTHREAD_COND_INITIALIZER;
+static struct { RfProgresso it[RF_PROG_FILA]; int ini, n; } progFila;
+static int progIniciado;
+
+static void *progFio(void *u) {
+  (void)u;
+  for (;;) {
+    RfProgresso p;
+    pthread_mutex_lock(&progTrava);
+    while (!progFila.n) pthread_cond_wait(&progAcorda, &progTrava);
+    p = progFila.it[progFila.ini];
+    progFila.ini = (progFila.ini + 1) % RF_PROG_FILA;
+    progFila.n--;
+    pthread_mutex_unlock(&progTrava);
+    progresso_enviar_agora(p.imdb, p.temporada, p.episodio, p.posSeg, p.durSeg);
+  }
+  return NULL;
+}
+
+int refract_empurrar_progresso(const char *imdb, int temporada, int episodio,
+                               double posSeg, double durSeg) {
+  RfProgresso p;
+  pthread_t t;
+  int i;
+  if (!refract_ativo() || refract_importando() || !imdb || !imdb[0]) return 0;
+  if (durSeg <= 1 || posSeg < 0) return 0;
+  memset(&p, 0, sizeof p);
+  snprintf(p.imdb, sizeof p.imdb, "%s", imdb);
+  p.temporada = temporada;
+  p.episodio = episodio;
+  p.posSeg = posSeg;
+  p.durSeg = durSeg;
+  pthread_mutex_lock(&progTrava);
+  if (!progIniciado) {
+    progIniciado = 1;
+    if (pthread_create(&t, NULL, progFio, NULL) == 0) pthread_detach(t);
+  }
+  // Same title still waiting: keep only the newest position.
+  for (i = 0; i < progFila.n; i++)
+    if (!strcmp(progFila.it[(progFila.ini + i) % RF_PROG_FILA].imdb, p.imdb) &&
+        progFila.it[(progFila.ini + i) % RF_PROG_FILA].temporada == p.temporada &&
+        progFila.it[(progFila.ini + i) % RF_PROG_FILA].episodio == p.episodio) {
+      progFila.it[(progFila.ini + i) % RF_PROG_FILA] = p;
+      pthread_mutex_unlock(&progTrava);
+      return 1;
+    }
+  if (progFila.n >= RF_PROG_FILA) {
+    progFila.ini = (progFila.ini + 1) % RF_PROG_FILA;
+    progFila.n--;
+  }
+  progFila.it[(progFila.ini + progFila.n) % RF_PROG_FILA] = p;
+  progFila.n++;
+  pthread_cond_signal(&progAcorda);
+  pthread_mutex_unlock(&progTrava);
+  return 1;
 }
 
 int refract_empurrar_nota(const char *imdb, const char *tipo, int nota) {
