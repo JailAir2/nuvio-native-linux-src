@@ -6,7 +6,10 @@
 #include "trailerfonte.h"
 #include "extras.h"
 #include "linguas.h"
+#include "idioma.h"
 #include "video.h"      // trailer_osd_desenhar reads video_pos/duracao on every target
+#include "mediaurl.h"
+#include "cacheboost.h"  // volume shared with the player (L1/R1 on full-screen trailer)
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -21,7 +24,7 @@ static int    aberto, cheia, comSom;
 static unsigned geracao;   // invalida a prova do player mesmo depois do trailer fechar
 static int    falhouUltima;
 static GfxRect rect;
-static char   fonteAtual[1024];
+static char   fonteAtual[NV_MEDIA_URL_MAX];
 static Uint32 abertoEm;   // SDL_GetTicks da abertura da fonte atual, para o log
 static int    dono;       // TRAILER_DONO_* (trailer.h)
 static int    noCartao;   // trailer_no_cartao: quadro inteiro encaixado no .tpk
@@ -277,6 +280,21 @@ int trailer_suportado(void) {
 // o quadro ter tamanho — os dois ficam pendentes e trailer_atualizar aplica.
 #include "video.h"
 static int volumePendente, recortePendente, pausado;
+#define TRL_VOL_ATRASO_MS 400u
+#define TRL_VOL_REPETE_MS 120u
+#define TRL_VOL_AVISO_MS 1200u
+static SDL_Keycode volTecla;
+static Uint32 volProx, volumeAvisoAte;
+static int volumeAvisoNivel;
+static void trailerVolumePasso(int dir) {
+  int v;
+  if (!comSom) { comSom = 1; volumePendente = 1; }
+  v = cacheboost_volume_player_passo(dir);
+  cacheboost_backend_ganho(v);
+  volumeAvisoNivel = v;
+  volumeAvisoAte = SDL_GetTicks() + TRL_VOL_AVISO_MS;
+  volumePendente = video_ativo() ? 0 : 1;
+}
 /* Prepared only means metadata/demuxer ready. A trailer must reach Playing
  * once before autoplay regards it as started. Sticky after that, so a paused
  * or buffering trailer keeps its existing image instead of closing the hole. */
@@ -346,9 +364,9 @@ static void nativoAplicar(void) {
   // O uMS setVolume funciona nesta TV (provado ao contrario: sem ele o
   // trailer tocou com som).
   if (volumePendente && video_ativo()) {
-    video_volume(comSom ? 100 : 0); volumePendente = 0;
+    video_volume(comSom ? cacheboost_volume() : 0); volumePendente = 0;
 #ifdef NV_TPK
-    printf("[trailer] tpk volume %d enviado (%s)\n", comSom ? 100 : 0, video_tocando() ? "tocando" : "abertura");
+    printf("[trailer] tpk volume %d enviado (%s)\n", comSom ? cacheboost_volume() : 0, video_tocando() ? "tocando" : "abertura");
     fflush(stdout);
 #endif
   }
@@ -359,8 +377,8 @@ static void nativoAplicar(void) {
   // A linha "[audio] volume alvo=... lido=..." do host diz o que pegou.
   if (!volumeTocandoEnviado && video_tocando()) {
     volumeTocandoEnviado = 1;
-    video_volume(comSom ? 100 : 0);
-    printf("[trailer] tpk volume %d reenviado in the first playing\n", comSom ? 100 : 0);
+    video_volume(comSom ? cacheboost_volume() : 0);
+    printf("[trailer] tpk volume %d reenviado in the first playing\n", comSom ? cacheboost_volume() : 0);
     fflush(stdout);
   }
 #endif
@@ -504,6 +522,7 @@ void trailer_fechar(void) {
   video_parar();
 #endif
   aberto = 0; cheia = 0; fonteAtual[0] = 0;
+  volTecla = 0; volumeAvisoAte = 0;
 #ifndef __EMSCRIPTEN__
   tocouFonte = 0;
 #endif
@@ -606,8 +625,22 @@ int trailer_estado(void) {
 
 int trailer_evento(const SDL_Event *e) {
   SDL_Keycode k;
-  if (!aberto || !cheia || e->type != SDL_KEYDOWN) return 0;
+  if (!aberto || !cheia) return 0;
+  if (e->type != SDL_KEYDOWN && e->type != SDL_KEYUP) return 0;
   k = e->key.keysym.sym;
+  if (e->type == SDL_KEYUP) {
+    if (volTecla && k == volTecla) { volTecla = 0; return 1; }
+    return 0;
+  }
+  if (k == SDLK_LEFTBRACKET || k == SDLK_RIGHTBRACKET ||
+      k == SDLK_VOLUMEUP || k == SDLK_VOLUMEDOWN) {
+    if (!e->key.repeat) {
+      trailerVolumePasso(k == SDLK_RIGHTBRACKET || k == SDLK_VOLUMEUP ? 1 : -1);
+      volProx = SDL_GetTicks() + TRL_VOL_ATRASO_MS;
+    }
+    volTecla = k;
+    return 1;
+  }
   if (k == SDLK_AC_BACK || k == SDLK_ESCAPE || k == SDLK_BACKSPACE || k == SDLK_DELETE ||
       e->key.keysym.scancode == NV_SCANCODE_BACK) { trailer_fechar(); return 1; }
   if (k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_SPACE) {
@@ -623,7 +656,10 @@ int trailer_evento(const SDL_Event *e) {
 }
 
 void trailer_atualizar(Uint32 agora) {
-  (void)agora;
+  if (volTecla && (Sint32)(agora - volProx) >= 0) {
+    trailerVolumePasso(volTecla == SDLK_RIGHTBRACKET || volTecla == SDLK_VOLUMEUP ? 1 : -1);
+    volProx = agora + TRL_VOL_REPETE_MS;
+  }
 #ifdef __EMSCRIPTEN__
   // TRANSICAO DO ESTADO como o C a ve (-1 criado, 1 tocando, 3 buffering,
   // 0 fim, -3 erro, -2 sem elemento), com o tempo desde a abertura. Com o
@@ -684,7 +720,20 @@ int trailer_medidor_esconde(void) {
 }
 void trailer_osd_desenhar(const char *titulo, float a) {
   double pos = video_pos(), dur = video_duracao();
-  if (!trailer_pausado() || a < 0.01f) return;
+  if (a < 0.01f) return;
+  if (volumeAvisoAte && (Sint32)(SDL_GetTicks() - volumeAvisoAte) < 0) {
+    char b[64];
+    snprintf(b, sizeof b, "%s %d", i18n("Volume"), volumeAvisoNivel);
+    { TxtLinha l = txt_linha(TXT_ILHA_NOME, b, 243, 242, 239, 255);
+      float w = 24.0f + 24.0f + 12.0f + (float)l.w + 24.0f;
+      GfxRect p = { NV_TELA_W - 96.0f - w, 48.0f, w, 56.0f };
+      float x = p.x + 24.0f, yc = p.y + 28.0f;
+      plrui_material(p, 28.0f, 0, a);
+      gfx_icone((GfxRect){ x, yc - 12.0f, 24.0f, 24.0f },
+                volumeAvisoNivel > 0 ? "aj_volume-2" : "aj_volume-x", 1, 1, 1, a);
+      txt_desenhar_alpha(l, x + 36.0f, yc - (float)l.h * 0.5f, a); }
+  }
+  if (!trailer_pausado()) return;
   gfx_veu_css((GfxRect){ 0, 0, NV_TELA_W, 260.0f }, 1, 1.38f, 1.0f, 0.52f * a);
   gfx_veu_css((GfxRect){ 0, NV_TELA_H - 300.0f, NV_TELA_W, 300.0f }, 0, 1.0f, 1.0f, 0.60f * a);
   { TxtLinha l1 = txt_linha(TXT_ILHA_NOME, "Trailer", 243, 242, 239, 255);

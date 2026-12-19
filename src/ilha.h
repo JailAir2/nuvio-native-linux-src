@@ -200,6 +200,11 @@ void ilha_relogio_visivel(int visivel);
 // cartoes nem o caminho existente de toque/AZUL/CH+.
 void ilha_relogio_focar(int foco);
 int  ilha_relogio_focado(void);
+// Bolha da bateria a esquerda da ilha: foco pelo controle e OK.
+int  ilha_bateria_visivel(void);
+void ilha_bateria_focar(int foco);
+int  ilha_bateria_focada(void);
+void ilha_bateria_acionar(void);
 
 // PONTO UNICO DA POSICAO. Sem chamada, a ilha fica no topo esquerdo, na coluna
 // do conteudo — ou no topo direito no layout Dinamica, onde a pilula fechada

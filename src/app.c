@@ -4164,7 +4164,7 @@ static void abrirExplorarNoTitulo(void) {
 static int relogioCabe(void);
 static int relogioCamadaAberta(void);
 static struct {
-  int ativo, okArmado, detalhe, colecao, mobile;
+  int ativo, okArmado, detalhe, colecao, mobile, bateria;
   SDL_Keycode devolverTecla;
   Tela tela;
   NvPerfilSessao sessao;
@@ -4196,7 +4196,9 @@ static int relogioFocoPermitido(void) {
 }
 static void relogioFocoLimpar(void) {
   relogioFoco.ativo = 0;
+  relogioFoco.bateria = 0;
   ilha_relogio_focar(0);
+  ilha_bateria_focar(0);
   // Um OK ja pressionado continua nosso ate soltar, mesmo se outra camada
   // aparecer: a soltura nao pode confirmar uma escolha nessa nova camada.
 }
@@ -4211,6 +4213,10 @@ static int relogioFocoMesmoContexto(void) {
       !strcmp(relogioFoco.tipo, c ? c->tipo : "");
 }
 static void relogioFocoValidar(void) {
+  if (relogioFoco.ativo && relogioFoco.bateria && !ilha_bateria_visivel()) {
+    relogioFoco.bateria = 0;
+    ilha_relogio_focar(1);
+  }
   if (relogioFoco.ativo && (!relogioFocoMesmoContexto() || !relogioFocoPermitido()))
     relogioFocoLimpar();
 }
@@ -4219,6 +4225,7 @@ static int relogioFocoPedir(int pedido) {
   if (!pedido || !relogioFocoPermitido()) return 0;
   c = detail_aberto() ? cat_item(detail_indice()) : NULL;
   relogioFoco.ativo = 1;
+  relogioFoco.bateria = 0;
   relogioFoco.tela = tela;
   relogioFoco.sessao = nv_perfil_sessao_ler();
   relogioFoco.detalhe = detail_aberto();
@@ -4263,9 +4270,13 @@ static int relogioFocoEvento(const SDL_Event *e) {
   if (ok && relogioFoco.okArmado) {
     if (e->type == SDL_KEYUP && k == relogioFoco.okArmado) {
       int acionar = relogioFoco.ativo && relogioFocoPermitido();
+      int bateria = relogioFoco.bateria;
       relogioFoco.okArmado = 0;
       relogioFocoLimpar();
-      if (acionar) relogioFocoAcionar();
+      if (acionar) {
+        if (bateria) ilha_bateria_acionar();
+        else relogioFocoAcionar();
+      }
     }
     return 1;
   }
@@ -4276,6 +4287,31 @@ static int relogioFocoEvento(const SDL_Event *e) {
   if (!relogioFoco.ativo) return 0;
   if (ok) {
     if (e->type == SDL_KEYDOWN && !e->key.repeat) relogioFoco.okArmado = k;
+    return 1;
+  }
+  if (relogioFoco.bateria) {
+    if (k == SDLK_RIGHT) {
+      if (e->type == SDL_KEYDOWN) {
+        relogioFoco.bateria = 0;
+        ilha_bateria_focar(0);
+        ilha_relogio_focar(1);
+      }
+      return 1;
+    }
+    if (k == SDLK_UP || k == SDLK_LEFT) return 1;
+    if (k == SDLK_DOWN || k == SDLK_ESCAPE || k == SDLK_AC_BACK || k == SDLK_BACKSPACE) {
+      if (e->type == SDL_KEYDOWN) {
+        relogioFoco.devolverTecla = k;
+        relogioFocoLimpar();
+      }
+      return 1;
+    }
+    relogioFocoLimpar();
+    return 0;
+  }
+  if (k == SDLK_LEFT && e->type == SDL_KEYDOWN && ilha_bateria_visivel()) {
+    relogioFoco.bateria = 1;
+    ilha_bateria_focar(1);
     return 1;
   }
   if (k == SDLK_UP) return 1;

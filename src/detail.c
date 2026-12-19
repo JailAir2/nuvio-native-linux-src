@@ -26,6 +26,7 @@
 #include "equipe.h"
 #include "biblioteca.h"
 #include "detail_acoes.h"
+#include "traileryt.h"
 #include "focoprof.h"
 #include "posterprov.h"
 #include "postercomum.h"
@@ -431,6 +432,7 @@ static int    trailerEtapaCheia = 0;
 static Uint32 trailerCheiaEspera = 0;
 static int    trailerCheiaAlvo = 0;
 static int    trailerCheiaYt = 0;
+static Uint32 trailerCheiaYtPrazo = 0;
 // ESQUERDA no comeco de QUALQUER fileira da pagina (e na coluna 0 da
 // filmografia, e na lista da colecao): o app abre a barra lateral POR CIMA da
 // pagina, que continua viva embaixo — mesmo foco, rolagem e trailer (dono,
@@ -1625,6 +1627,7 @@ static void abrirInterno(const HomeItem *it) {
   colListaScroll = colListaVel = 0.0f; pedAbrir = -1; ratTemp = 0; ratSinc = 0;
   trailerDesde = 0; trailerTentado = 0; trailerFade = 0.0f;
   trailerEtapa = 0; trailerPrazo = 0; trailerCheiaEspera = 0; trailerCheiaAlvo = 0; trailerCheiaYt = 0;
+  trailerCheiaYtPrazo = 0;
   trailerDublado = 0; trailerEtapaCheia = 0;
   trailerSemFonteLogado = 0;
   trailercinema_zerar(&trailerCinema);
@@ -2763,12 +2766,61 @@ static int acaoEm(int n) {
 // Toca o trailer `k` em TELA CHEIA (o OK numa miniatura da fileira e o botao
 // "Assistir trailer" da linha de acoes passam por aqui). Voltar fecha o trailer
 // (trailer_evento) e a pagina continua com o mesmo foco.
+#if defined(NV_LINUX_DESKTOP)
+static const char *trailerCheiaYtId(void) {
+  if (trailerCheiaYt < 0 || trailerCheiaYt >= extras_n_trailers()) return "";
+  return extras_trailer_yt(trailerCheiaYt);
+}
+
+// -1 = unavailable/failed, 0 = resolving, 1 = opened in the app player.
+static int trailerYoutubeCheioPasso(Uint32 agora) {
+  const char *yt = trailerCheiaYtId();
+  char url[NV_MEDIA_URL_MAX];
+  int st;
+  if (!yt[0]) return -1;
+  st = traileryt_estado(yt);
+  if (st == TRAILERYT_IDLE) {
+    traileryt_pedir(yt);
+    st = traileryt_estado(yt);
+  }
+  if (st == TRAILERYT_WORK) {
+    if (!trailerCheiaYtPrazo) trailerCheiaYtPrazo = agora + 15000u;
+    if ((Sint32)(agora - trailerCheiaYtPrazo) < 0) return 0;
+    trailerCheiaYtPrazo = 0;
+    printf("[trailer] youtube in-app timeout: %.20s\n", yt);
+    fflush(stdout);
+    return -1;
+  }
+  if (st == TRAILERYT_READY && traileryt_copiar(yt, url, sizeof url)) {
+    GfxRect tela = { 0, 0, NV_TELA_W, NV_TELA_H };
+    trailerCheiaYtPrazo = 0;
+    trailerEtapa = TRF_YOUTUBE;
+    trailerDublado = 1;
+    trailerEtapaCheia = 1;
+    trailerCheiaEspera = 0; trailerCheiaAlvo = 0;
+    trailerPrazo = agora + NV_TRAILER_PREPARA_MS;
+    trailer_abrir(url, tela, 1, 1);
+    printf("[trailer] youtube in-app: %.20s\n", yt);
+    fflush(stdout);
+    if (!trailer_aberto()) { trailerEtapa = -1; trailerPrazo = 0; return -1; }
+    return 1;
+  }
+  trailerCheiaYtPrazo = 0;
+  return -1;
+}
+#endif
+
 static void tocarTrailerCheio(int k) {
   int qual = 0;
   const char *u = trailer_suportado() ? trailerFonte(k, &qual, 1) : NULL;
   // Same deadline/fallback ladder as autoplay (trailerEscada), fullscreen.
   trailerEtapaCheia = 1;
   trailerCheiaYt = k;
+  trailerCheiaYtPrazo = 0;
+#if defined(NV_LINUX_DESKTOP)
+  if (k >= 0 && k < extras_n_trailers() && extras_trailer_yt(k)[0])
+    traileryt_pedir(extras_trailer_yt(k));
+#endif
   trailerDublado = qual == TRF_YOUTUBE;
   if (u) {
     GfxRect tela = { 0, 0, NV_TELA_W, NV_TELA_H };
@@ -2841,11 +2893,19 @@ static void trailerEscada(Uint32 agora, int topo) {
         trailerCheiaAlvo = prox;
         trailerCheiaEspera = agora + 6000u;
       } else {
+        int eraYt = trailerEtapa == TRF_YOUTUBE;
         trailerEtapa = -1; trailerPrazo = 0;
 #if defined(NV_LINUX_DESKTOP)
-        if (trailerEtapaCheia && trailerCheiaYt >= 0 && trailerCheiaYt < extras_n_trailers() &&
-            extras_trailer_yt(trailerCheiaYt)[0])
-          extras_trailer_abrir(trailerCheiaYt);
+        if (trailerEtapaCheia && trailerCheiaYtId()[0]) {
+          int r = eraYt ? -1 : trailerYoutubeCheioPasso(agora);
+          if (r == 0) {
+            trailerEtapa = 0;
+            trailerCheiaAlvo = TRF_YOUTUBE;
+            trailerCheiaEspera = agora + 1000u;
+          } else if (r < 0) {
+            extras_trailer_abrir(trailerCheiaYt);
+          }
+        }
 #endif
       }
     } else if (!trailer_aberto() && !errou) {
@@ -3872,10 +3932,11 @@ static void detail_atualizar_(float dt, Uint32 agora) {
     if (saindo && trailer_aberto()) trailer_fechar();
     // Tela cheia pedida antes de a fonte responder: tenta de novo ate chegar.
     if (trailerCheiaEspera) {
-      if (!aberto || saindo) trailerCheiaEspera = 0;
+      if (!aberto || saindo) { trailerCheiaEspera = 0; trailerCheiaAlvo = 0; trailerCheiaYtPrazo = 0; }
       else if (!trailer_aberto()) {
         int qual = trailerCheiaAlvo;
-        const char *u = qual ? trailerUrlDaFonte(qual) : trailerFonte(0, &qual, 1);
+        const char *u = qual && qual != TRF_YOUTUBE ? trailerUrlDaFonte(qual)
+                                                    : (qual == TRF_YOUTUBE ? NULL : trailerFonte(0, &qual, 1));
         if (u) {
           GfxRect tela = { 0, 0, NV_TELA_W, NV_TELA_H };
           trailer_abrir(u, tela, 1, 1);
@@ -3884,14 +3945,33 @@ static void detail_atualizar_(float dt, Uint32 agora) {
           trailerEtapaCheia = 1;
           trailerPrazo = agora + NV_TRAILER_PREPARA_MS;
           trailerCheiaEspera = 0; trailerCheiaAlvo = 0;
-        } else if ((Sint32)(agora - trailerCheiaEspera) >= 0 ||
-                   (qual && trailerFonteRespondeu(qual))) {
-          trailerCheiaEspera = 0; trailerCheiaAlvo = 0;
+        } else {
 #if defined(NV_LINUX_DESKTOP)
-          // Series often have no Apple/IMDb trailer. Open the TMDB YouTube trailer in the browser.
-          if (trailerCheiaYt >= 0 && trailerCheiaYt < extras_n_trailers() && extras_trailer_yt(trailerCheiaYt)[0])
-            extras_trailer_abrir(trailerCheiaYt);
+          if (qual == TRF_YOUTUBE) {
+            int r = trailerYoutubeCheioPasso(agora);
+            if (r == 1) { trailerCheiaEspera = 0; trailerCheiaAlvo = 0; }
+            else if (r < 0) {
+              trailerCheiaEspera = 0; trailerCheiaAlvo = 0;
+              if (trailerCheiaYtId()[0]) extras_trailer_abrir(trailerCheiaYt);
+            }
+          } else
 #endif
+          if ((Sint32)(agora - trailerCheiaEspera) >= 0 ||
+              (qual && trailerFonteRespondeu(qual))) {
+            trailerCheiaEspera = 0; trailerCheiaAlvo = 0;
+#if defined(NV_LINUX_DESKTOP)
+            // Series often have no Apple/IMDb trailer. Resolve the TMDB YouTube
+            // trailer and play it in the app; browser stays as last resort.
+            if (trailerCheiaYtId()[0]) {
+              int r = trailerYoutubeCheioPasso(agora);
+              if (r == 0) { trailerCheiaAlvo = TRF_YOUTUBE; trailerCheiaEspera = agora + 1000u; }
+              else if (r < 0) extras_trailer_abrir(trailerCheiaYt);
+            }
+#else
+            if (trailerCheiaYt >= 0 && trailerCheiaYt < extras_n_trailers() && extras_trailer_yt(trailerCheiaYt)[0])
+              extras_trailer_abrir(trailerCheiaYt);
+#endif
+          }
         }
       }
     }

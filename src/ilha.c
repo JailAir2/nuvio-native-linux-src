@@ -76,7 +76,8 @@ static char atvIcone[32];       // "" = o ponto que respira
 static Uint32 atvVisto;         // SDL_GetTicks da ultima renovacao
 
 static int relogioQuer;
-static int relogioFocado;
+static int relogioFocado, bateriaFocada;
+static void pontBateria(int a, int b);
 // Bolinha de acento no relogio em repouso: "ha enquete aberta" (enquete.c).
 static int pontoEnquete;
 static int pontoPediu;
@@ -418,14 +419,22 @@ int ilha_atividade_expansivel(void) { return atvDetalhes[0] && atvVisto && SDL_G
 
 void ilha_relogio_visivel(int visivel) {
   relogioQuer = visivel;
-  if (!visivel) relogioFocado = 0;
+  if (!visivel) { relogioFocado = 0; bateriaFocada = 0; }
 }
 static void desenharFocoRelogio(GfxRect r, float raio, float alpha) {
   if (relogioFocado && relogioQuer && modalT <= 0.0f && corpoT <= 0.0f)
     gfx_anel_fora(r, raio, 4.0f, 3.0f, 1.0f, 1.0f, 1.0f, alpha);
 }
-void ilha_relogio_focar(int foco) { relogioFocado = foco ? 1 : 0; }
+void ilha_relogio_focar(int foco) { relogioFocado = foco ? 1 : 0; if (relogioFocado) bateriaFocada = 0; }
 int ilha_relogio_focado(void) { return relogioFocado; }
+void ilha_bateria_focar(int foco) { bateriaFocada = foco ? 1 : 0; if (bateriaFocada) relogioFocado = 0; }
+int ilha_bateria_focada(void) { return bateriaFocada; }
+int ilha_bateria_visivel(void) {
+  float x, y, w, h;
+  if (!ultRectOk) return 0;
+  return bateria_rect(ultRect.x - 12.0f, ultRect.y + ultRect.h * 0.5f, &x, &y, &w, &h);
+}
+void ilha_bateria_acionar(void) { pontBateria(0, 0); }
 void ilha_ponto_enquete(int aberto) { pontoEnquete = aberto ? 1 : 0; if (!pontoEnquete) pontoPediu = 0; }
 int  ilha_ponto_pediu(void) { int p = pontoPediu; pontoPediu = 0; return p; }
 
@@ -2317,8 +2326,13 @@ static void ilha_desenharCorpo_(Uint32 agora) {
     bateria_iniciar();
     bateria_desenhar(R.x - 12.0f, R.y + R.h * 0.5f, A);
     { float bx, by, bw, bh;
-      if (A > 0.3f && bateria_rect(R.x - 12.0f, R.y + R.h * 0.5f, &bx, &by, &bw, &bh))
-        ponteiro_alvo(bx, by, bw, bh, NULL, pontBateria, 0, 0); }
+      if (A > 0.3f && bateria_rect(R.x - 12.0f, R.y + R.h * 0.5f, &bx, &by, &bw, &bh)) {
+        if (bateriaFocada && modalT <= 0.0f && corpoT <= 0.0f) {
+          GfxRect br = { bx, by, bw, bh };
+          gfx_anel_fora(br, 0.5f, 4.0f, 3.0f, 1.0f, 1.0f, 1.0f, A);
+        }
+        ponteiro_alvo(bx, by, bw, bh, NULL, pontBateria, 0, 0);
+      } }
     // Magic Remote: o clique na pilula com um cartao abre o modal.
     if (modalT <= 0.0f && corpoT <= 0.0f && (mostra == M_CARTAO || (mostra == M_ATIVIDADE && ilha_atividade_expansivel())) && A > 0.5f) ponteiro_alvo(r.x, r.y, r.w, r.h, NULL, pontPilula, 0, 0);
     if (modalT <= 0.0f && corpoT <= 0.0f && mostra == M_RELOGIO && relogioQuer && A > 0.5f) ponteiro_alvo(r.x, r.y, r.w, r.h, NULL, pontRelogio, 0, 0);
@@ -2367,7 +2381,7 @@ void ilha_abrir_sessao(void) {
   voo = vooDissolve = vooAlvoOk = svooQuer = svoo = 0;
   vooDesde = svooDesde = pousouEm = altBase = 0; vooT = svooT = 0.0f;
   vooArte[0] = vooCapa[0] = svooPoster[0] = 0; svooIconeA = 1.0f;
-  pontoEnquete = pontoPediu = coberta = ultRectOk = relogioFocado = 0;
+  pontoEnquete = pontoPediu = coberta = ultRectOk = relogioFocado = bateriaFocada = 0;
   W = vW = H = vH = A = conteudoA = 0.0f; ultQuadro = 0;
   dsMostra = dsVez = dsCartao = 0;
 #ifdef NV_TOUCH_UI
