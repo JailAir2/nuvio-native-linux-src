@@ -1666,7 +1666,7 @@ static int scrobbleRecusar(int evento) {
   return SCR_NADA;
 }
 
-static int scrobbleDecidir(int evento, const char *id, double pct) {
+static int scrobbleDecidir(int evento, const char *id, double pct, int assistiu) {
   int mesmo = !strcmp(scrEstado.id, id);
   if (evento == SCR_EV_TOCANDO) {
     if (scrEstado.ativo && mesmo) return SCR_NADA;
@@ -1684,7 +1684,9 @@ static int scrobbleDecidir(int evento, const char *id, double pct) {
   if (evento == SCR_EV_SAIU) {
     snprintf(scrEstado.id, sizeof scrEstado.id, "%s", id);
     scrEstado.ativo = 0;
-    if (pct >= 90.0) return SCR_STOP;
+    // O Simkl marca o titulo como visto com stop a partir de 80%; abaixo
+    // disso guarda como pausado. So manda stop com prova de que assistiu.
+    if (pct >= 80.0 && assistiu) return SCR_STOP;
     return pct >= 1.0 ? SCR_PAUSE : SCR_NADA;
   }
   return SCR_NADA;
@@ -1711,7 +1713,7 @@ int simkl_scrobble(int evento, const char *id, double posSeg, double durSeg, dou
     pthread_mutex_unlock(&travaScr);
     return SCR_NADA;
   }
-  acao = scrobbleDecidir(evento, id, pct);
+  acao = scrobbleDecidir(evento, id, pct, assistiu);
   if (acao != SCR_NADA) {
     pedido.cred = simklauth_credencial_copiar(tk, sizeof tk);
     pedido.ger = scrGer;

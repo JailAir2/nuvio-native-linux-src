@@ -412,6 +412,18 @@ static void pausaAntesDeConcluir(void) {
   OK("P2: pause entre 80 e 90% salva retomada sem marcar visto");
 }
 
+static void stopAosOitenta(void) {
+  tokenAtual = TOKEN;
+  assert(mandar(SCR_EV_TOCANDO, "tt7000003", 300, 3000, 300, 0) == SCR_START);
+  assert(mandar(SCR_EV_SAIU, "tt7000003", 2550, 3000, 2400, 1) == SCR_STOP);
+  assert(nScr == 1 && nHist == 0 && !strcmp(ultimaRota, "/scrobble/stop"));
+  // 79% ainda e pause: abaixo de 80 o Simkl nao marca visto.
+  assert(mandar(SCR_EV_TOCANDO, "tt7000004", 300, 3000, 300, 0) == SCR_START);
+  assert(mandar(SCR_EV_SAIU, "tt7000004", 2370, 3000, 2400, 1) == SCR_PAUSE);
+  assert(nScr == 1 && nHist == 0 && !strcmp(ultimaRota, "/scrobble/pause"));
+  OK("P2: stop a partir de 80% quando assistiu; 79% ainda e pause");
+}
+
 static void logoutDuranteEspera(void) {
   int modo;
   for (modo = 1; modo <= 3; modo++) {
@@ -589,6 +601,7 @@ int main(int argc, char **argv) {
     filme();
     episodio();
     especial();
+    stopAosOitenta();
     guardas();
     indevido();
     falhaNaoAutorizada();

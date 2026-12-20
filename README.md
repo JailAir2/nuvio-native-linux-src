@@ -448,12 +448,12 @@ Desktop Mode and in Game Mode (Gamescope). One file, no install.
 
 Option A - copy the file you already have:
 
-1. Put `Nuvio-Native-Legacy-x86_64.AppImage` in your home folder on the Deck.
+1. Put `nuvio_native_legacy.AppImage` in your home folder on the Deck.
    Use a USB stick, `scp`, or KDE Connect. The path must be
-   `/home/deck/Nuvio-Native-Legacy-x86_64.AppImage`.
+   `/home/deck/nuvio_native_legacy.AppImage`.
 2. Make it executable:
    ```bash
-   chmod +x ~/Nuvio-Native-Legacy-x86_64.AppImage
+   chmod +x ~/nuvio_native_legacy.AppImage
    ```
 
 Option B - build it on the Deck (needs internet, about 10 minutes):
@@ -469,7 +469,7 @@ bash build/steamos-build.sh
 Desktop Mode: double-click the AppImage, or run:
 
 ```bash
-~/Nuvio-Native-Legacy-x86_64.AppImage
+~/nuvio_native_legacy.AppImage
 ```
 
 Game Mode: in Steam, **Add a Non-Steam Game** > **Browse** > pick the
@@ -499,7 +499,7 @@ bash build/make-appimage.sh          # build + package, on any Linux
 bash build/make-appimage.sh --no-build   # package only
 ```
 
-`build/make-appimage.sh` writes `~/Nuvio-Native-Legacy-x86_64.AppImage`,
+`build/make-appimage.sh` writes `~/nuvio_native_legacy.AppImage`,
 embeds `art/` and `fonts/`, bundles the non-driver libraries and keeps
 SteamOS's own GPU stack (`libGL`, `libEGL`, `libGLESv2`, `libdrm`, Wayland,
 `libX11`, `libc`).

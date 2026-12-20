@@ -1,6 +1,6 @@
-// PR #455: Trakt primeiro, Simkl so como fallback; resposta de outro perfil
-// ou conta nunca e publicada. O worker e o de app.c; somente os trackers e
-// a identidade da sessao sao dubles, sem rede nem janela.
+// Simkl primeiro, Trakt so como fallback; resposta de outro perfil ou conta
+// nunca e publicada. O worker e o de app.c; somente os trackers e a identidade
+// da sessao sao dubles, sem rede nem janela.
 #define trakt_ativo teste_trakt_ativo
 #define trakt_perfil teste_trakt_perfil
 #define simkl_ativo teste_simkl_ativo
@@ -50,11 +50,11 @@ static void consultar(int tk, int sk, int okTk, int okSk, int antigo) {
 
 int main(void) {
   consultar(1, 1, 1, 1, 0);
-  assert(tkChamadas == 1 && skChamadas == 0);
-  assert(perfilSucesso && !strcmp(perfilPendente.nome, "Trakt"));
-  consultar(1, 1, 0, 1, 0);
-  assert(tkChamadas == 1 && skChamadas == 1);
+  assert(skChamadas == 1 && tkChamadas == 0);
   assert(perfilSucesso && !strcmp(perfilPendente.nome, "Simkl"));
+  consultar(1, 1, 1, 0, 0);
+  assert(skChamadas == 1 && tkChamadas == 1);
+  assert(perfilSucesso && !strcmp(perfilPendente.nome, "Trakt"));
   consultar(0, 1, 0, 1, 0);
   assert(!tkChamadas && skChamadas == 1 && perfilSucesso);
   consultar(0, 0, 0, 0, 0);

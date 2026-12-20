@@ -14,7 +14,7 @@ BUILD=1
 [ "${1:-}" = "--no-build" ] && BUILD=0
 
 APP=nuvio-native-legacy
-SAIDA="${NUVIO_APPIMAGE_OUT:-$HOME/Nuvio-Native-Legacy-x86_64.AppImage}"
+SAIDA="${NUVIO_APPIMAGE_OUT:-$HOME/nuvio_native_legacy.AppImage}"
 APPDIR="$RAIZ/build/AppDir"
 BIN="$RAIZ/build/linux/$APP"
 

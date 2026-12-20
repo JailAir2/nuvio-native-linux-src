@@ -558,14 +558,14 @@ static void *carregarPerfil(void *u) {
   PerfilDados novo={0};
   int sucesso=0;
   unsigned long long skCredencial=0;
-  // A pagina pertence a pessoa, nao ao Trakt. Preferimos o Trakt quando os
-  // dois estao ligados para preservar o snapshot antigo; num perfil so com
-  // Simkl, identidade e historico mensal vem do proprio Simkl.
-  if (trakt_ativo()) sucesso=trakt_perfil(&novo);
-  if (!sucesso && simkl_ativo()) {
+  // A pagina pertence a pessoa. Malik usa o Simkl como fonte principal, entao
+  // o Simkl e perguntado primeiro quando esta ligado; o Trakt so entra se o
+  // Simkl falhar (ou se so o Trakt estiver ligado).
+  if (simkl_ativo()) {
     skCredencial=simklauth_credencial_copiar(NULL,0);
     sucesso=simkl_perfil(&novo);
   }
+  if (!sucesso && trakt_ativo()) sucesso=trakt_perfil(&novo);
   pthread_mutex_lock(&perfilTrava);
   // A troca de conta/perfil invalida a resposta. O worker termina, mas nunca
   // publica uma identidade antiga nem deixa um snapshot obsoleto na fila.
