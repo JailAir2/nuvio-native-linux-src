@@ -1636,10 +1636,19 @@ static void scrobbleEnviar(const ScrPedido *p) {
   pthread_mutex_unlock(&travaScr);
   free(r);
   if (ok) atividadesInvalidar();
-  if (acao == SCR_STOP && (ok || scrobbleCairNoHistorico(id, p->token, p->cred))) {
-    pthread_mutex_lock(&travaScr);
-    scrobbleJornal(p->jornal, id, 0);
-    pthread_mutex_unlock(&travaScr);
+  if (acao == SCR_STOP) {
+    // Simkl can answer the stop with 201 and still not add the title to the
+    // history. After an accepted stop, write the title straight to
+    // /sync/history too, so the watch always lands.
+    int hist = scrobbleCairNoHistorico(id, p->token, p->cred);
+    if (ok) printf("[simkl] stop %s history backup -> %s\n", id, hist ? "ok" : "failed");
+    fflush(stdout);
+    if (hist) atividadesInvalidar();
+    if (ok || hist) {
+      pthread_mutex_lock(&travaScr);
+      scrobbleJornal(p->jornal, id, 0);
+      pthread_mutex_unlock(&travaScr);
+    }
   }
 }
 
