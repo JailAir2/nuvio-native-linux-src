@@ -2,6 +2,7 @@
 #include "ponteiro.h"
 #include "gfx.h"
 #include "layout.h"
+#include "player.h"
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
@@ -816,6 +817,14 @@ int ponteiro_evento(const SDL_Event *e, void (*entregar)(const SDL_Event *)) {
       if (agora - rodaEm < PONT_RODA_MS) return 1;
       if (!dy && !dx) return 1;
       rodaEm = agora;
+      // No player a rodinha muda o volume, como o L1/R1 e as teclas de volume:
+      // o mesmo par de colchetes que player_evento ja trata, com o aviso na tela.
+      if (player_aberto() && dy != 0) {
+        SDL_Keycode k = dy > 0 ? SDLK_RIGHTBRACKET : SDLK_LEFTBRACKET;
+        tecla(entregar, SDL_KEYDOWN, k);
+        tecla(entregar, SDL_KEYUP, k);
+        return 1;
+      }
       { SDL_Keycode k = dy > 0 ? SDLK_UP : dy < 0 ? SDLK_DOWN
                       : dx > 0 ? SDLK_RIGHT : SDLK_LEFT;
         tecla(entregar, SDL_KEYDOWN, k);
