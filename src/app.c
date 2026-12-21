@@ -227,6 +227,8 @@ static int prefFolhaN = -1;
 // quando ela devolve 1.
 static const char *autoMotivo = "";
 static int escolhaDoNext(const char *base, char *prov, unsigned tam);
+static int fonteQuenteIndice(void);
+static void fonteQuenteGuardar(void);
 static int autoParcialPronto(void) {
   char base[24];
   const FontePref *fp;
@@ -281,6 +283,13 @@ static int autoParcialPronto(void) {
     // so ate o prazo, "todos os add-ons" espera ate o add-on responder.
     prefPendente = prazo != 0 && !(prazo > 0 && addons_busca_ms() >= (unsigned)prazo) &&
                    lembrada < 0 && addons_pendente_nome(fp->provedor) && stream_addon_no_escopo(fp->provedor);
+  }
+  // The torrent that just played keeps its cache in the engine for a few
+  // minutes. Pressing Play must pick that same torrent again instead of a
+  // different source, or the cache is lost and it loads from zero.
+  if (!ajustes_fonte_manual()) {
+    int q = fonteQuenteIndice();
+    if (q >= 0) { lembrada = q; prefPendente = 0; }
   }
   // Escolher a mao: a folha abre com o que ja chegou e continua enchendo.
   if (ajustes_fonte_manual()) {
@@ -1075,6 +1084,36 @@ static void alvoPlayer(char *alvo, size_t tam) {
   if (!c) { alvo[0] = 0; return; }
   if (t >= 0 && e > 0) cat_id_stream(player_indice(), t, e, alvo, (unsigned)tam);
   else snprintf(alvo,tam,"%s",c->imdb);
+}
+// v3.3.10: the torrent that just played, remembered for a few minutes. The P2P
+// engine keeps its cache keyed by the infoHash for 10 minutes after the player
+// closes. Pressing Play runs the automatic choice, which can pick another
+// release (another hash) and lose that cache. Prefer the same torrent when it
+// is in the new list.
+static char quenteHash[48], quenteAlvo[64];
+static Uint32 quenteQuando;
+static void fonteQuenteGuardar(void) {
+  const Stream *s = stream_item(stream_atual());
+  char alvo[64];
+  if (!s || !s->infoHash[0] || s->url[0] || player_id_canal()[0]) return;
+  alvoPlayer(alvo, sizeof alvo);
+  if (!alvo[0]) return;
+  snprintf(quenteAlvo, sizeof quenteAlvo, "%s", alvo);
+  snprintf(quenteHash, sizeof quenteHash, "%s", s->infoHash);
+  quenteQuando = SDL_GetTicks();
+}
+static int fonteQuenteIndice(void) {
+  char alvo[64];
+  int i, n;
+  if (!quenteHash[0] || SDL_GetTicks() - quenteQuando > 12u * 60u * 1000u) return -1;
+  alvoPlayer(alvo, sizeof alvo);
+  if (!alvo[0] || strcmp(alvo, quenteAlvo)) return -1;
+  n = stream_n();
+  for (i = 0; i < n; i++) {
+    const Stream *s = stream_item(i);
+    if (s && s->infoHash[0] && !strcasecmp(s->infoHash, quenteHash)) return i;
+  }
+  return -1;
 }
 // --- StreamFit runtime and passive gate (F03) -------------------------------
 // RUNTIME OF THE EXACT TARGET, from metadata the catalog already parsed. Asked
@@ -2668,6 +2707,7 @@ static void registrarFonteVODTocando(void) {
       (d > 1.0 && d < 120.0)) return;
   provaLimpa = 1;
   stream_vod_tocou(stream_atual());
+  fonteQuenteGuardar();
 }
 
 // SONDA DEPOIS DA RECUSA DO PLAYER (#364, fontesonda.h). O player nativo
@@ -6177,6 +6217,14 @@ void app_atualizar(float dt, Uint32 agora) {
       if (lembrada < 0)
         lembrada = base[0] ? (ajustes_fonte_manual() ? fontepref_escolher_manual(base)
                                                      : fontepref_escolher(base)) : -1;
+      if (!ajustes_fonte_manual()) {
+        int q = fonteQuenteIndice();
+        if (q >= 0) {
+          lembrada = q;
+          printf("[fonte] same torrent that played: position %d\n", q);
+          fflush(stdout);
+        }
+      }
       stream_preferir(lembrada);
       // QUEM ESCOLHE E A PESSOA, quando ela pediu isso em Ajustes.
       //
