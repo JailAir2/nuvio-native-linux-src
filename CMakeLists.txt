@@ -41,7 +41,7 @@ if(NV_QJS_INDEX GREATER -1)
   list(INSERT NV_SOURCES 0 "${CMAKE_CURRENT_SOURCE_DIR}/src/qjs.c")
 endif()
 
-set(NV_VERSION "3.3.10")
+set(NV_VERSION "3.3.11")
 # Public values only. A personal Debrid/TorBox key never goes in here.
 set(NV_SUPABASE_URL "https://api.nuvio.tv" CACHE STRING "")
 set(NV_SUPABASE_ANON_KEY "sb_publishable_1Clq8rlTVACkdcZuqr6_AD__xUUC_EN" CACHE STRING "")
@@ -51,6 +51,9 @@ set(NV_SIMKL_CLIENT_ID "8beb228be921ed2c81f1b39cb8ff60f68e021e6df2144a5f7213ffa4
 set(NV_SIMKL_APP "nuvio" CACHE STRING "Simkl app-name")
 # Discord Rich Presence: so o client id do app (Public Client, sem segredo).
 set(NV_DISCORD_CLIENT_ID "1581213525290909738" CACHE STRING "Discord application id")
+# Trakt: app PKCE sem segredo; device code pede so o client_id.
+set(NV_TRAKT_CLIENT_ID "dzgLMXsBMs7C1yN6E7jrvuCa7wekI-5unNuv3sxNscg")
+set(NV_TRAKT_CLIENT_SECRET "")
 
 add_executable(nuvio-native-legacy ${NV_SOURCES})
 
@@ -69,6 +72,8 @@ target_compile_definitions(nuvio-native-legacy PRIVATE
   NV_SIMKL_CLIENT_ID="${NV_SIMKL_CLIENT_ID}"
   NV_SIMKL_APP="${NV_SIMKL_APP}"
   NV_DISCORD_CLIENT_ID="${NV_DISCORD_CLIENT_ID}"
+  NV_TRAKT_CLIENT_ID="${NV_TRAKT_CLIENT_ID}"
+  NV_TRAKT_CLIENT_SECRET="${NV_TRAKT_CLIENT_SECRET}"
   NV_DISCORD_IPC=1
   _FILE_OFFSET_BITS=64)
 
