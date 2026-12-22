@@ -42,6 +42,7 @@ void servidores_esquecer_todos(void);   // servidores.c: wipe every profile's to
 #include "idioma.h"
 #include "catordem.h"
 #include "catordemcache.h"
+#include "fileiras.h"
 #include "contacache.h"
 #include "descoberta.h"
 #include "simkl.h"
@@ -1212,6 +1213,51 @@ static int puxarCatHome(const char *corpo) {
   return 1;
 }
 
+__attribute__((weak)) int fil_tem_ordem(void) { return 0; }
+__attribute__((weak)) void fil_seguir_conta(void) {}
+
+// Row order changed on this device: save it to the same home_catalog_shared
+// blob that the web and Android clients read and write. Runs on the sync
+// worker right after the pull, so the merge uses the freshest remote blob.
+static void empurrarOrdemCatalogo(void) {
+  char *payload, *r;
+  Jsw w;
+  int st = 0;
+  if (!temCatHomeBlob || !catHomeBlob || !catordem_envio_pendente()) return;
+  if (jaAusente("sync_push_home_catalog_settings")) { catordem_limpar_envio(); return; }
+  payload = catordem_payload_envio(catHomeBlob);
+  if (!payload) return;
+  jsw_iniciar(&w);
+  jsw_obj_ini(&w);
+  jsw_ci(&w, "p_profile_id", perfilDoCiclo);
+  jsw_cs(&w, "p_platform", "home_catalog_shared");
+  jsw_chave(&w, "p_settings_json");
+  jsw_bruto(&w, payload);
+  jsw_obj_fim(&w);
+  r = rpcDoCiclo("sync_push_home_catalog_settings", jsw_texto_final(&w), &st);
+  jsw_livre(&w);
+  if (ok2xx(r, st)) {
+    catordem_limpar_envio();
+    // The main thread applies catHomeBlob later in this cycle. It must see the
+    // order that was just saved, not the older one that was pulled.
+    {
+      size_t n = strlen(payload) + 40;
+      char *novo = malloc(n);
+      if (novo) {
+        snprintf(novo, n, "[{\"settings_json\":%s}]", payload);
+        free(catHomeBlob);
+        catHomeBlob = novo;
+      }
+    }
+    printf("[sync] row order saved in the account\n");
+  } else {
+    printf("[sync] row order push failed (HTTP %d)\n", st);
+    if (r && nuvem_erro_ausente(r)) catordem_limpar_envio();
+  }
+  free(r);
+  free(payload);
+}
+
 static void puxarSoLeitura(void) {
   char corpo[160];
   int perfil = perfis_ativo();
@@ -1404,6 +1450,7 @@ static void *rodar(void *u) {
   if (!progresso) nProgresso = progressoPuxar(perfilDoCiclo, sessaoDoCiclo);
   puxarCredenciais();
   puxarSoLeitura();
+  empurrarOrdemCatalogo();
   // Somente estes dois corpos passam ao principal. Os pushes nao os leem;
   // ajustesBlob, credenciais e as demais caixas conservam a porteira final.
   PRONTO_PUBLICAR(estruturaCedo, 1);
@@ -1602,6 +1649,9 @@ static int aplicarEstruturaDaConta(int medir) {
   // quadro (addons e ordem) custariam o dobro por nada.
   if (temCatHomeBlob && catHomeBlob) {
     if (catordem_ler(catHomeBlob)) {
+      // Another device changed the account row order: follow it again unless
+      // this device has a change of its own still waiting to be saved.
+      if (!catordem_envio_pendente() && fil_tem_ordem()) fil_seguir_conta();
       catordem_cache_gravar(perfis_ativo(), sessao_usuario(), catHomeBlob);
       if (catordem_tem_ocultar_nao_lancados())
         ajustes_definir_ocultar_nao_lancados(catordem_ocultar_nao_lancados());

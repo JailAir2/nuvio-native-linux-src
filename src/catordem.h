@@ -68,4 +68,15 @@ int catordem_ocultar_sublinhado(void);
 // home e da conta de quem saiu.
 void catordem_esquecer(void);
 
+// Two-way row order sync with the Nuvio account's home_catalog_shared blob,
+// the one the web, Android and Nuvio enhanced read and write.
+// The main thread marks a pending save when the person changes rows; the sync
+// worker builds the merged payload from the freshly pulled blob and pushes it.
+void catordem_marcar_envio(void);
+int  catordem_envio_pendente(void);
+void catordem_limpar_envio(void);
+// Returns the p_settings_json text to push, or NULL when there is nothing
+// safe to send. Keeps every remote-only catalog and other remote fields.
+char *catordem_payload_envio(const char *respostaRpc);
+
 #endif

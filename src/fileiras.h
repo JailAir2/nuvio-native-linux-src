@@ -234,6 +234,14 @@ void fil_colecoes_reconciliar(const char *const *chaves,
                               const char *const *titulos,
                               const int *ocultas, int n, int autoritativo);
 int fil_copiar_chaves(char (*saida)[FIL_CHAVE], int max);
+
+// The home rows this device has on (or queued for) the home, in the local
+// order, for saving to the Nuvio account's home_catalog_shared blob. Only
+// catalog and collection keys are returned; app rows do not exist there.
+int  fil_exportar_conta(char (*chaves)[FIL_CHAVE], int max);
+// Another device changed the account row order: drop the local order choice so
+// the home follows the account again. Does not schedule a push.
+void fil_seguir_conta(void);
 // Complete known-row projection of account order/visibility. Personal local
 // order and preferences survive; remote flags are kept only in memory.
 void fil_conta_reconciliar(const char *const *chaves, const int *ocultas,

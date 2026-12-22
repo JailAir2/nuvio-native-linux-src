@@ -1,4 +1,5 @@
 #include "fileiras.h"
+#include "catordem.h"
 #include "dados.h"
 #include "addons.h"
 #include "addonurl.h"
@@ -721,6 +722,7 @@ int fil_adicionar(int i, int *estado) {
   linhas[i].fila = fil_origem_de(linhas[i].chave) != FIL_ORIGEM_CATALOGO ||
                   posicaoLigada(i) < limite ? 0 : 1;
   if (estado) *estado = linhas[i].fila ? FIL_NA_FILA : FIL_NA_HOME;
+  catordem_marcar_envio();
   gravar();
   pthread_mutex_unlock(&trava);
   return i;
@@ -793,6 +795,7 @@ void fil_remover(int i) {
     linhas[i].oculta = OC_PESSOA; linhas[i].visPessoal = 1; linhas[i].fila = 0;
     linhas[i].nova = 0;
     linhas[i].addVenceConta = 0;   // o add que a protegia acabou de ser desfeito
+    catordem_marcar_envio();
     gravar();
   }
   pthread_mutex_unlock(&trava);
@@ -1529,6 +1532,30 @@ int fil_copiar_chaves(char (*saida)[FIL_CHAVE], int max) {
   return n;
 }
 
+int fil_exportar_conta(char (*saida)[FIL_CHAVE], int max) {
+  int n = 0;
+  if (!saida || max < 1) return 0;
+  pthread_mutex_lock(&trava);
+  garantir();
+  for (int i = 0; i < nLinhas && n < max; i++) {
+    int o = fil_origem_de(linhas[i].chave);
+    if (o != FIL_ORIGEM_CATALOGO && o != FIL_ORIGEM_COLECAO) continue;
+    if (linhas[i].oculta || (linhas[i].ocultaConta && !linhas[i].addVenceConta)) continue;
+    if (linhas[i].emColecao || linhas[i].semAddon) continue;
+    memcpy(saida[n], linhas[i].chave, FIL_CHAVE);
+    n++;
+  }
+  pthread_mutex_unlock(&trava);
+  return n;
+}
+
+void fil_seguir_conta(void) {
+  pthread_mutex_lock(&trava);
+  garantir();
+  if (ordemLocal) { ordemLocal = 0; gravar(); }
+  pthread_mutex_unlock(&trava);
+}
+
 void fil_conta_reconciliar(const char *const *chaves, const int *ocultas,
                            const int *emColecao, int n) {
   static Linha novo[FIL_MAX];
@@ -1622,6 +1649,7 @@ void fil_alternar(int i) {
     // mesmo snapshot contra a conta (#360).
     if (linhas[i].oculta) linhas[i].addVenceConta = 0;
     else linhas[i].addVenceConta = linhas[i].ocultaConta;
+    catordem_marcar_envio();
     gravar();
   }
   pthread_mutex_unlock(&trava);
@@ -1948,6 +1976,7 @@ int fil_mover(int i, int direcao) {
       // ordem continua sendo a do app web — que e o certo para quem nunca
       // mexeu aqui.
       ordemLocal = 1;
+      catordem_marcar_envio();
       gravar();
       ret = j;
     }
@@ -2022,7 +2051,7 @@ int fil_mover_grupo(int i, int direcao) {
         memcpy(tmp, linhas + ini, sizeof(Linha) * (size_t)tamMeu);
         memmove(linhas + ini, linhas + fim + 1, sizeof(Linha) * (size_t)tamMeio);
         memcpy(linhas + ini + tamMeio, tmp, sizeof(Linha) * (size_t)tamMeu);
-        ordemLocal = 1; gravar();
+        ordemLocal = 1; catordem_marcar_envio(); gravar();
         ret = ini + tamMeio + (i - ini); }
     } else {
       b = ini - 1;
@@ -2043,7 +2072,7 @@ int fil_mover_grupo(int i, int direcao) {
         memmove(linhas + vIni + tamMeu, linhas + vIni,
                 sizeof(Linha) * (size_t)tamMeio);
         memcpy(linhas + vIni, tmp, sizeof(Linha) * (size_t)tamMeu);
-        ordemLocal = 1; gravar();
+        ordemLocal = 1; catordem_marcar_envio(); gravar();
         ret = vIni + (i - ini); }
     }
   }

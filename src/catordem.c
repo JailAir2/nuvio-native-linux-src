@@ -1,6 +1,9 @@
 #include "catordem.h"
 #include "js.h"
+#include "jsw.h"
+#include "fileiras.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <ctype.h>
 #include <pthread.h>
@@ -376,7 +379,219 @@ int catordem_ocultar_nao_lancados(void)     { return lerInt(&valNLanc); }
 int catordem_tem_ocultar_sublinhado(void)   { return lerInt(&temSublinhado); }
 int catordem_ocultar_sublinhado(void)       { return lerInt(&valSublinhado); }
 
+__attribute__((weak)) int fil_exportar_conta(char (*saida)[FIL_CHAVE], int max) { (void)saida; (void)max; return 0; }
+
+// ------------------------------------------------- envio (ordem -> conta)
+// Pedido de envio posto pelo fio principal quando a pessoa muda as fileiras.
+static int envioPendente;
+void catordem_marcar_envio(void) { __atomic_store_n(&envioPendente, 1, __ATOMIC_RELEASE); }
+int  catordem_envio_pendente(void) { return __atomic_load_n(&envioPendente, __ATOMIC_ACQUIRE); }
+void catordem_limpar_envio(void) { __atomic_store_n(&envioPendente, 0, __ATOMIC_RELEASE); }
+
+typedef struct {
+  char key[CATORD_CHAVE], addon[96], tipo[24], cat[96], col[96], titulo[96];
+  int enabled, iscol;
+} EnvItem;
+
+static int membroTopo(const char *obj, const char *nome, const char **vini, const char **vfim) {
+  const char *p = obj;
+  size_t nl = strlen(nome);
+  while (*p && (unsigned char)*p <= ' ') p++;
+  if (*p != '{') return 0;
+  p++;
+  for (;;) {
+    while (*p && ((unsigned char)*p <= ' ' || *p == ',')) p++;
+    if (*p != '"') return 0;
+    { const char *ks = ++p;
+      while (*p && *p != '"') { if (*p == '\\' && p[1]) p += 2; else p++; }
+      if (*p != '"') return 0;
+      { size_t kl = (size_t)(p - ks); p++;
+        while (*p && (unsigned char)*p <= ' ') p++;
+        if (*p != ':') return 0;
+        p++; while (*p && (unsigned char)*p <= ' ') p++;
+        { const char *ve;
+          if (*p == '{' || *p == '[') { ve = js_fim(p); if (!ve || ve <= p) return 0; }
+          else if (*p == '"') { ve = p + 1; while (*ve && *ve != '"') { if (*ve == '\\' && ve[1]) ve += 2; else ve++; } if (*ve != '"') return 0; ve++; }
+          else { ve = p; while (*ve && *ve != ',' && *ve != '}') ve++; if (ve == p) return 0; }
+          if (kl == nl && !strncmp(ks, nome, nl)) { *vini = p; *vfim = ve; return 1; }
+          p = ve; } } }
+  }
+}
+
+static int chaveEmItem(const char *key, char *addon, size_t ta, char *tipo, size_t tt,
+                       char *cat, size_t tc, char *col, size_t tcol, int *iscol) {
+  const char *m, *s;
+  size_t n;
+  *iscol = 0; addon[0] = tipo[0] = cat[0] = col[0] = 0;
+  if (!key || !key[0]) return 0;
+  if (!strncmp(key, "collection_", 11)) {
+    if (!key[11]) return 0;
+    *iscol = 1; snprintf(col, tcol, "%s", key + 11); return 1;
+  }
+  m = strstr(key, "_movie_"); s = strstr(key, "_series_");
+  if (!m || (s && s < m)) { m = s; snprintf(tipo, tt, "series"); }
+  else snprintf(tipo, tt, "movie");
+  if (!m) { tipo[0] = 0; return 0; }
+  n = (size_t)(m - key);
+  if (!n || n >= ta) return 0;
+  memcpy(addon, key, n); addon[n] = 0;
+  snprintf(cat, tc, "%s", m + strlen(tipo) + 2);
+  return cat[0] != 0;
+}
+
+static void enviarItem(Jsw *w, const EnvItem *it, int enabled, int order) {
+  jsw_obj_ini(w);
+  jsw_cs(w, "addon_id", it->addon);
+  jsw_cs(w, "type", it->tipo);
+  jsw_cs(w, "catalog_id", it->cat);
+  jsw_chave(w, "enabled"); jsw_bool(w, enabled);
+  jsw_ci(w, "order", order);
+  jsw_cs(w, "custom_title", it->titulo);
+  jsw_chave(w, "is_collection"); jsw_bool(w, it->iscol);
+  jsw_cs(w, "collection_id", it->col);
+  jsw_obj_fim(w);
+}
+
+char *catordem_payload_envio(const char *resposta) {
+  char *obj = NULL, *novo = NULL, *locais = NULL;
+  EnvItem *rem = NULL;
+  int nRem = 0, nLoc = 0, emitidos = 0, posEnv = 0;
+  Jsw w;
+  const char *p, *fim, *arr = NULL, *vini = NULL, *vfim = NULL;
+  char *marca = NULL;
+  pthread_mutex_lock(&trava);
+  if (resposta) {
+    const char *r = js_raiz_array(resposta);
+    const char *alvo = r ? r : resposta;
+    while (*alvo && (unsigned char)*alvo <= ' ') alvo++;
+    if (*alvo == '[') {
+      const char *q = alvo + 1;
+      while (*q && (unsigned char)*q <= ' ') q++;
+      if (*q == ']') obj = strdup("{}");
+    }
+    if (!obj && *alvo == '{') {
+      const char *fo = js_fim(alvo);
+      const char *k = strstr(alvo, "\"settings_json\"");
+      if (fo && k && k < fo) {
+        const char *v = strchr(k, ':');
+        if (v) { v++; while (*v && (unsigned char)*v <= ' ') v++; if (*v == '{') {
+          const char *fv = js_fim(v);
+          if (fv) { size_t n = (size_t)(fv - v); obj = malloc(n + 1);
+            if (obj) { memcpy(obj, v, n); obj[n] = 0; } }
+        } }
+      }
+    }
+  }
+  pthread_mutex_unlock(&trava);
+  if (!obj) return NULL;
+  fim = js_fim(obj);
+  if (!fim) goto sair;
+  arr = js_array(obj, fim, "items");
+  if (js_tem(obj, fim, "items")) {
+    int bruto = js_array(obj, fim, "items") != NULL;
+    char tmp[64];
+    if (!bruto && js_bruto(obj, fim, "items", tmp, sizeof tmp)) bruto = tmp[0] == '[';
+    if (!bruto) goto sair;
+  }
+  if (arr) {
+    int cap = 0;
+    for (p = arr; p; p = js_prox(fimElemento(p))) cap++;
+    if (cap > 0) {
+      rem = calloc((size_t)cap, sizeof *rem);
+      if (!rem) goto sair;
+    }
+    for (p = arr; p; p = js_prox(fimElemento(p))) {
+      const char *f = fimElemento(p);
+      EnvItem it;
+      char b[32], addon[96], tipo[24], cat[96], col[96], tit[96];
+      int iscol;
+      if (*p != '{') continue;
+      memset(&it, 0, sizeof it);
+      iscol = (js_bruto(p, f, "is_collection", b, sizeof b) || js_bruto(p, f, "isCollection", b, sizeof b)) && strstr(b, "true");
+      addon[0] = tipo[0] = cat[0] = col[0] = tit[0] = 0;
+      if (iscol) {
+        if (!js_texto(p, f, "collection_id", col, sizeof col)) js_texto(p, f, "collectionId", col, sizeof col);
+        if (!col[0]) continue;
+      } else {
+        if (!js_texto(p, f, "addon_id", addon, sizeof addon)) js_texto(p, f, "addonId", addon, sizeof addon);
+        js_texto(p, f, "type", tipo, sizeof tipo); minusculas(tipo);
+        if (!js_texto(p, f, "catalog_id", cat, sizeof cat)) js_texto(p, f, "catalogId", cat, sizeof cat);
+        if (!addon[0] || !tipo[0] || !cat[0]) continue;
+      }
+      if (!js_texto(p, f, "custom_title", tit, sizeof tit)) js_texto(p, f, "customTitle", tit, sizeof tit);
+      it.enabled = !(js_bruto(p, f, "enabled", b, sizeof b) && strstr(b, "false"));
+      it.iscol = iscol;
+      snprintf(it.addon, sizeof it.addon, "%s", addon);
+      snprintf(it.tipo, sizeof it.tipo, "%s", tipo);
+      snprintf(it.cat, sizeof it.cat, "%s", cat);
+      snprintf(it.col, sizeof it.col, "%s", col);
+      snprintf(it.titulo, sizeof it.titulo, "%s", tit);
+      if (iscol) snprintf(it.key, sizeof it.key, "collection_%s", it.col);
+      else snprintf(it.key, sizeof it.key, "%s_%s_%s", it.addon, it.tipo, it.cat);
+      rem[nRem++] = it;
+    }
+  }
+  locais = malloc((size_t)FIL_MAX * FIL_CHAVE);
+  marca = calloc(FIL_MAX, 1);
+  if (!locais || !marca) goto sair;
+  nLoc = fil_exportar_conta((char (*)[FIL_CHAVE])locais, FIL_MAX);
+  jsw_iniciar(&w);
+  jsw_arr_ini(&w);
+  for (int i = 0; i < nLoc; i++) {
+    const char *key = locais + (size_t)i * FIL_CHAVE;
+    EnvItem it;
+    char addon[96], tipo[24], cat[96], col[96];
+    int iscol, dup = 0, mi = -1;
+    for (int j = 0; j < i; j++) if (!strcmp(locais + (size_t)j * FIL_CHAVE, key)) { dup = 1; break; }
+    if (dup) continue;
+    if (!chaveEmItem(key, addon, sizeof addon, tipo, sizeof tipo, cat, sizeof cat, col, sizeof col, &iscol)) continue;
+    for (int j = 0; j < nRem; j++) if (!strcmp(rem[j].key, key)) { mi = j; break; }
+    memset(&it, 0, sizeof it); it.iscol = iscol;
+    snprintf(it.addon, sizeof it.addon, "%s", addon);
+    snprintf(it.tipo, sizeof it.tipo, "%s", tipo);
+    snprintf(it.cat, sizeof it.cat, "%s", cat);
+    snprintf(it.col, sizeof it.col, "%s", col);
+    if (mi >= 0) { snprintf(it.titulo, sizeof it.titulo, "%s", rem[mi].titulo); marca[mi] = 1; }
+    enviarItem(&w, &it, mi >= 0 ? rem[mi].enabled : 1, posEnv++);
+    emitidos++;
+  }
+  for (int j = 0; j < nRem; j++) if (!marca[j]) { enviarItem(&w, &rem[j], rem[j].enabled, posEnv++); emitidos++; }
+  jsw_arr_fim(&w);
+  if (!emitidos) { jsw_livre(&w); goto sair; }
+  {
+    const char *arrNovo = jsw_texto_final(&w);
+    size_t nArr = strlen(arrNovo);
+    if (membroTopo(obj, "items", &vini, &vfim)) {
+      size_t pre = (size_t)(vini - obj), pos = strlen(vfim);
+      novo = malloc(pre + nArr + pos + 1);
+      if (novo) { memcpy(novo, obj, pre); memcpy(novo + pre, arrNovo, nArr); memcpy(novo + pre + nArr, vfim, pos + 1); }
+    } else {
+      size_t nObj = strlen(obj);
+      const char *ult = strrchr(obj, '}');
+      int temOutros = 0;
+      if (ult) {
+        for (const char *q = obj + 1; q < ult; q++) if ((unsigned char)*q > ' ') { temOutros = 1; break; }
+        { size_t pre = (size_t)(ult - obj) + (size_t)temOutros;
+          novo = malloc(pre + nArr + 12 + 2);
+          if (novo) { size_t k = 0; memcpy(novo, obj, (size_t)(ult - obj)); k = (size_t)(ult - obj);
+            if (temOutros) novo[k++] = ',';
+            memcpy(novo + k, "\"items\":", 8); k += 8;
+            memcpy(novo + k, arrNovo, nArr); k += nArr;
+            novo[k++] = '}'; novo[k] = 0; }
+        }
+      }
+      (void)nObj;
+    }
+    jsw_livre(&w);
+  }
+  if (novo) printf("[catordem] row order to save in the account: %d rows\n", emitidos);
+sair:
+  free(obj); free(rem); free(locais); free(marca);
+  return novo;
+}
+
 void catordem_esquecer(void) {
+  catordem_limpar_envio();
   pthread_mutex_lock(&trava);
   revisao++;
   temOrdem = 0;

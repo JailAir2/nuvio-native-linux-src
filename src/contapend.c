@@ -28,6 +28,7 @@ void contapend_reenviar_com(int (*f)(const char *, const char *, const VistoPar 
 
 // Mesmo prototipo que contalib.c e app.c usam; mora em catalogo.c.
 extern void cat_historico_definir_id(const char *imdb, const char *tipo, int visto);
+extern int cat_historico_estado_id(const char *imdb, const char *tipo);
 
 // Lote por RPC de vistos. O web manda ate 5000 num corpo so; 200 deixa o corpo
 // abaixo de ~30 KB e uma falha custa pouco para repetir.
@@ -1055,9 +1056,13 @@ int contapend_aplicar_local(void) {
                      ? vistoep_estado(copia[i].id, copia[i].temp, copia[i].ep)
                      : antes;
       if (antes != depois) {
-        if (depois == 1)
+        if (depois == 1) {
           printf("[visto] marked by conta-jornal-importacao after=0 dur=0 watched=0s id=%s T%of%d\n",
                  copia[i].id, copia[i].temp, copia[i].ep);
+          // Marca nova importada: manda tambem ao Simkl.
+          VistoPar par = { (short)copia[i].temp, (short)copia[i].ep };
+          visto_episodios(copia[i].id, "series", &par, 1, 1, VISTO_SIMKL);
+        }
         printf("[vistoep] %s T%of%d: journal profile=%d op=%c gesto_ms=%lld confirmado=%d "
                "conf_ms=%lld mapa=%d->%d\n", copia[i].id, copia[i].temp, copia[i].ep,
                copia[i].perfil, copia[i].op, copia[i].ms, copia[i].conf,
@@ -1065,12 +1070,17 @@ int contapend_aplicar_local(void) {
         fflush(stdout);
       }
     } else {
+      int antesT = cat_historico_estado_id(copia[i].id, copia[i].tipo);
       if (copia[i].op == '+') {
         printf("[visto] marked by conta-jornal-importacao after=0 dur=0 watched=0s id=%s\n", copia[i].id);
         fflush(stdout);
       }
       cat_historico_definir_id(copia[i].id, copia[i].tipo,
                                contapend_estado(copia[i].id, copia[i].tipo, 0, 0, copia[i].ms, copia[i].op == '+'));
+      // Marca nova importada: manda tambem ao Simkl.
+      if (copia[i].op == '+' && antesT != 1)
+        visto_titulo(copia[i].id, copia[i].tipo && copia[i].tipo[0] ? copia[i].tipo : "movie",
+                     NULL, 0, 1, VISTO_SIMKL);
     }
     k++;
   }
