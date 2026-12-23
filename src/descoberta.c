@@ -7822,10 +7822,12 @@ static int publicarEpisodiosEscolhidos(const char *corpo, int alvoItem,
         memcpy(tp->t, atual.temporadas, sizeof tp->t);
       }
     }
-    if (cedo && tp) {
+    if (tp && tp->n > 0) {
       CatItem edit;
-      if (cat_copiar_item(alvoItem, &edit)) {
-        edit.epsParciais = 1;
+      if (cat_copiar_item(alvoItem, &edit) &&
+          (cedo || edit.nTemporadas != tp->n ||
+           memcmp(edit.temporadas, tp->t, sizeof(int) * (size_t)tp->n) != 0)) {
+        if (cedo) edit.epsParciais = 1;
         edit.nTemporadas = tp->n;
         memcpy(edit.temporadas, tp->t, sizeof(int) * (size_t)tp->n);
         descCatAtualizar(cat_atualizar_item, alvoItem, &edit);

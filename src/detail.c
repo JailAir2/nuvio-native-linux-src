@@ -3307,8 +3307,9 @@ static void detail_evento_(const SDL_Event *e) {
     } else if (foco.fileira == SEC_PROGTEMP) {
       progAbrirTemporada(foco.coluna);
     } else if (foco.fileira == SEC_TEMPORADAS && ehShuffle(foco.coluna)) {
-      // Botao de episodio aleatorio: toque curto ou longo, o gesto e o mesmo.
-      tocarAleatorio();
+      // Botao de episodio aleatorio: so com pressao longa, para um OK comum
+      // durante a navegacao nao sortear e abrir um episodio sem querer.
+      if (dur >= NV_HOLD_MS) tocarAleatorio();
     } else if (foco.fileira == SEC_TEMPORADAS && dur >= NV_HOLD_MS) {
       // PRESSAO LONGA NA ABA: o menu da temporada (issue #108, "Pressing
       // 'Season' brings up option to mark all as watched"). O toque curto
@@ -4261,7 +4262,7 @@ static void detail_atualizar_(float dt, Uint32 agora) {
   if (okDesceEm && !ctx_aberto()) {
     Uint32 dur = agora - okDesceEm;
     int alvoHold = (nivel >= 1 && (foco.fileira == SEC_EPISODIOS ||
-                                   (foco.fileira == SEC_TEMPORADAS && !ehShuffle(foco.coluna)))) ||
+                                   foco.fileira == SEC_TEMPORADAS)) ||
                    (nivel >= 1 && foco.fileira == SEC_COMENTARIOS && ehSerie() && foco.coluna == 1) ||
                    (nivel == 0 && !focoAmigos && acaoEm(botao) == ACAO_PRIMARIO);
     if (alvoHold && dur >= 150u) {
