@@ -145,9 +145,10 @@ static double fillGpuArea(GfxRect r, const float sub[4]) {
 float gfx_px_por_unidade(void) { return (float)telaRealW / NV_TELA_W; }
 void gfx_tamanho_alvo(int w, int h) {
   telaW = w; telaH = h; telaRealW = w; telaRealH = h;
-#ifdef NV_TOUCH_UI
+  // v3.3.16: the vertex shader maps the layout with uTela. The canvas is now a
+  // runtime value, so uTela follows it on every platform. It used to stay
+  // 1920x1080 on desktop, which cut the bottom of a 1920x1200 canvas.
   uTelaW = NV_TELA_W; uTelaH = NV_TELA_H;
-#endif
 }
 void gfx_tamanho_tela(int *w, int *h) { *w = telaRealW; *h = telaRealH; }
 // Tamanho da interface (gfx.h). escAtiva multiplica o retangulo de layout
