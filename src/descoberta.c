@@ -4046,6 +4046,27 @@ static int ordenarCandidatos(Decl *decls, int nDecl, int *ordem, int nFixas,
   }
 
   if (registrar) {
+    // DIAGNOSTICO: fileiras LIGADAS na ordem da CONTA que nao casam com catalogo
+    // nenhum declarado nesta volta (addon desligado na conta, catalogo fora da
+    // cota, ou removido do manifesto). Antes elas sumiam sem nenhuma linha
+    // dizendo o nome — "por que esta fileira nao aparece" ficava por adivinhacao.
+    { int nc = catordem_n(), q2, faltam = 0, mostrados = 0;
+      for (q2 = 0; q2 < nc; q2++) {
+        const char *ch = catordem_chave(q2);
+        int achou = 0;
+        if (!ch[0]) continue;
+        for (j = 0; j < nDecl && !achou; j++)
+          if (!strcmp(decls[j].chave, ch) || !strcmp(decls[j].desativar, ch)) achou = 1;
+        if (achou || catordem_oculta(ch, ch)) continue;
+        faltam++;
+        if (mostrados < 12) {
+          printf("[catordem] row on in the account without catalog: %s\n", ch);
+          mostrados++;
+        }
+      }
+      if (faltam)
+        printf("[catordem] %d row(s) on in the account without catalog in this turn\n", faltam);
+    }
     // customTitles ganha do nome do manifesto. Aplicado a TODOS os
     // candidatos, e nao so aos que forem pedidos: e este titulo que a tela de
     // Ajustes mostra, e mostrar la o nome cru do manifesto enquanto a home
