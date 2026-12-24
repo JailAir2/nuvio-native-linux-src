@@ -35,6 +35,7 @@ int visto_destinos(void);
 
 // Lote de episodios, em fio. 1 quando o fio saiu (ou nao havia destino); 0 em
 // argumento invalido. `destinos` e uma mascara de VISTO_*.
+int visto_jornal_simkl_primeiro(const char *imdb, int temporada, int episodio);
 int visto_episodios(const char *imdb, const char *tipo, const VistoPar *pares,
                     int n, int visto, int destinos);
 int visto_episodios_item(int indice, const char *imdb, const char *tipo,

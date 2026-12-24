@@ -1059,9 +1059,13 @@ int contapend_aplicar_local(void) {
         if (depois == 1) {
           printf("[visto] marked by conta-jornal-importacao after=0 dur=0 watched=0s id=%s T%of%d\n",
                  copia[i].id, copia[i].temp, copia[i].ep);
-          // Marca nova importada: manda tambem ao Simkl.
-          VistoPar par = { (short)copia[i].temp, (short)copia[i].ep };
-          visto_episodios(copia[i].id, "series", &par, 1, 1, VISTO_SIMKL);
+          // Marca nova importada: manda tambem ao Simkl. v3.3.14: tambem
+          // quando o episodio ja constava como visto aqui; o registro evita
+          // mandar o mesmo episodio duas vezes.
+          if (visto_jornal_simkl_primeiro(copia[i].id, copia[i].temp, copia[i].ep)) {
+            VistoPar par = { (short)copia[i].temp, (short)copia[i].ep };
+            visto_episodios(copia[i].id, "series", &par, 1, 1, VISTO_SIMKL);
+          }
         }
         printf("[vistoep] %s T%of%d: journal profile=%d op=%c gesto_ms=%lld confirmado=%d "
                "conf_ms=%lld mapa=%d->%d\n", copia[i].id, copia[i].temp, copia[i].ep,
@@ -1077,8 +1081,10 @@ int contapend_aplicar_local(void) {
       }
       cat_historico_definir_id(copia[i].id, copia[i].tipo,
                                contapend_estado(copia[i].id, copia[i].tipo, 0, 0, copia[i].ms, copia[i].op == '+'));
-      // Marca nova importada: manda tambem ao Simkl.
-      if (copia[i].op == '+' && antesT != 1)
+      // Marca nova importada: manda tambem ao Simkl. v3.3.14: tambem quando o
+      // titulo ja constava como visto aqui; o registro evita mandar duas vezes.
+      (void)antesT;
+      if (copia[i].op == '+' && visto_jornal_simkl_primeiro(copia[i].id, 0, 0))
         visto_titulo(copia[i].id, copia[i].tipo && copia[i].tipo[0] ? copia[i].tipo : "movie",
                      NULL, 0, 1, VISTO_SIMKL);
     }

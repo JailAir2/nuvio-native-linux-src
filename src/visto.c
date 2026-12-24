@@ -7,6 +7,7 @@
 #include "sessao.h"
 #include "ajustes.h"
 #include "refract.h"
+#include "dados.h"
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -79,6 +80,60 @@ int visto_reenviar(const char *imdb, const char *tipo, const VistoPar *pares, in
 }
 
 void visto_iniciar(void) { contapend_reenviar_com(visto_reenviar); }
+
+// v3.3.14: marks imported from the account journal that were already watched on
+// this TV never reached Simkl. This small file remembers the watched marks
+// already sent (or queued) to Simkl. A journal mark goes once, and a mark made
+// here is not sent a second time when the journal repeats it.
+static pthread_mutex_t sjTrava = PTHREAD_MUTEX_INITIALIZER;
+static char *sjBuf;
+static int sjLido;
+static int sjContem(const char *chave) {
+  if (!sjLido) { sjBuf = dados_ler("simkl-jornal-import.txt"); sjLido = 1; }
+  if (sjBuf) {
+    size_t k = strlen(chave);
+    const char *p = sjBuf;
+    while (*p) {
+      const char *f = strchr(p, '\n');
+      size_t n = f ? (size_t)(f - p) : strlen(p);
+      if (n == k && !strncmp(p, chave, k)) return 1;
+      if (!f) break;
+      p = f + 1;
+    }
+  }
+  return 0;
+}
+static void sjGravar(const char *chave) {
+  size_t a = sjBuf ? strlen(sjBuf) : 0, k = strlen(chave);
+  char *novo = malloc(a + k + 2);
+  if (!novo) return;
+  if (a) memcpy(novo, sjBuf, a);
+  memcpy(novo + a, chave, k); novo[a + k] = '\n'; novo[a + k + 1] = 0;
+  if (dados_gravar("simkl-jornal-import.txt", novo)) { free(sjBuf); sjBuf = novo; }
+  else free(novo);
+}
+static void sjAnotar(const char *imdb, int temporada, int episodio) {
+  char chave[96];
+  if (!imdb || !imdb[0]) return;
+  if (episodio > 0) snprintf(chave, sizeof chave, "E:%s:%d:%d", imdb, temporada, episodio);
+  else snprintf(chave, sizeof chave, "T:%s", imdb);
+  pthread_mutex_lock(&sjTrava);
+  if (!sjContem(chave)) sjGravar(chave);
+  pthread_mutex_unlock(&sjTrava);
+}
+// 1 = this mark was not sent to Simkl yet. It is recorded here before the send.
+int visto_jornal_simkl_primeiro(const char *imdb, int temporada, int episodio) {
+  char chave[96];
+  int novo;
+  if (!imdb || !imdb[0]) return 0;
+  if (episodio > 0) snprintf(chave, sizeof chave, "E:%s:%d:%d", imdb, temporada, episodio);
+  else snprintf(chave, sizeof chave, "T:%s", imdb);
+  pthread_mutex_lock(&sjTrava);
+  novo = !sjContem(chave);
+  if (novo) sjGravar(chave);
+  pthread_mutex_unlock(&sjTrava);
+  return novo;
+}
 
 static pthread_mutex_t envioTrava = PTHREAD_MUTEX_INITIALIZER;
 
@@ -275,6 +330,9 @@ int visto_episodios(const char *imdb, const char *tipo, const VistoPar *pares,
                     int n, int visto, int destinos) {
   if (imdb && imdb[0] && pares && n > 0) {
     char lids[VT_LOTE][96];
+    if (visto && (destinos & VISTO_SIMKL))
+      for (int i = 0; i < n && i < VT_LOTE; i++)
+        sjAnotar(imdb, pares[i].temporada, pares[i].episodio);
     const char *ptrs[VT_LOTE];
     int i, qtd = n < VT_LOTE ? n : VT_LOTE;
     for (i = 0; i < qtd; i++) {
@@ -294,6 +352,7 @@ int visto_episodios_item(int indice, const char *imdb, const char *tipo,
 int visto_titulo(const char *imdb, const char *tipo, const int *temporadas,
                  int nt, int visto, int destinos) {
   if (!imdb || !imdb[0]) return 0;
+  if (visto && (destinos & VISTO_SIMKL)) sjAnotar(imdb, 0, 0);
   ae_library_evento(tipo && tipo[0] ? tipo : "movie", imdb,
                     visto ? "watched" : "unwatched", NULL);
   NvPerfilSessao sessao = nv_perfil_sessao_ler();
