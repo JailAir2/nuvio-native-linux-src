@@ -9156,9 +9156,13 @@ static const char *tmdbMontarUrl(const ColSource *f, int pagina,
     return !strcasecmp(f->tmdbTipo, "DIRECTOR") ? "crew" : "cast";
   }
   { char q[1400] = "";
-    snprintf(q, sizeof q, "&sort_by=%s",
-             f->ordenar[0] ? f->ordenar
-                           : isTv ? "first_air_date.desc" : "popularity.desc");
+    /* O editor do site grava os valores do enum dele ("original", ...). O
+       TMDB recusa sort_by=original com HTTP 400, e a lista ficava vazia. */
+    const char *ord = f->ordenar;
+    if (!ord[0] || !strcasecmp(ord, "original")) ord = "popularity.desc";
+    else if (isTv && !strcasecmp(ord, "primary_release_date.desc")) ord = "first_air_date.desc";
+    else if (!isTv && !strcasecmp(ord, "first_air_date.desc")) ord = "primary_release_date.desc";
+    snprintf(q, sizeof q, "&sort_by=%s", ord);
     tmdbFiltros(q, sizeof q, f->filtros, isTv);
     if (!strcasecmp(f->tmdbTipo, "COMPANY") && f->tmdbId > 0)
       snprintf(q + strlen(q), sizeof q - strlen(q), "&with_companies=%ld", f->tmdbId);
@@ -9457,8 +9461,9 @@ static void *fioVerTudo(void *u) {
     if(!lote){pthread_mutex_lock(&vtTrava);vtErro=1;vtFioVivo=0;pthread_mutex_unlock(&vtTrava);return NULL;}
     corpo=NULL;
     if (prov==1) {
+      int st = 0;
       const char *vetor=tmdbMontarUrl(&fonte,skip,url,sizeof url);
-      if (vetor) corpo=rede_baixar(url,12);
+      if (vetor) corpo=rede_baixar_st(url,12,NULL,&st);
       if (corpo) {
         const char *padrao=!strcasecmp(fonte.midia,"TV")?"series":"movie";
         const char *p=js_array(corpo,NULL,vetor);
@@ -9475,6 +9480,10 @@ static void *fioVerTudo(void *u) {
             if (descOcultaNaoLancado(&lote[nl])) ocultos++; else nl++;
           }
         }
+        printf("[col] tmdb %.48s type=%.14s id=%ld media=%s sort=%s gen=%s -> HTTP %d, %d item(ns)\n",
+               fonte.title, fonte.tmdbTipo, fonte.tmdbId, fonte.midia, fonte.ordenar,
+               fonte.filtros, st, nl);
+        fflush(stdout);
         if (!strcasecmp(fonte.tmdbTipo,"COLLECTION")||
             !strcasecmp(fonte.tmdbTipo,"PERSON")||
             !strcasecmp(fonte.tmdbTipo,"DIRECTOR")) semMais=1;
@@ -9484,6 +9493,11 @@ static void *fioVerTudo(void *u) {
           if (!tp||pg>=tp||(!nl&&!ocultos)) semMais=1;
         }
         ok=1;
+      } else {
+        printf("[col] tmdb %.48s type=%.14s id=%ld media=%s sort=%s gen=%s -> HTTP %d, sem corpo\n",
+               fonte.title, fonte.tmdbTipo, fonte.tmdbId, fonte.midia, fonte.ordenar,
+               fonte.filtros, st);
+        fflush(stdout);
       }
     } else {
       // Lista publica do Trakt: so precisa do client id do aplicativo, nao
