@@ -363,6 +363,10 @@ static int  pedAssistido = 0;
 static char pedAssistidoId[24];
 static int  pedDoInicio = 0;         // botao "Reproduzir desde o inicio"
 static Uint32 okDesceEm = 0;
+// Onde o foco estava quando o OK desceu. O OK so vale no que estava focado
+// quando desceu: andar com o D-pad no meio de um aperto nao pode virar OK no
+// episodio que acabou de entrar no foco.
+static int okDesceFileira = -1, okDesceColuna = -1;
 static float pg = 0.0f;              // 0..1: hero -> pagina rolada
 static float pgAlvo = 0.0f;          // para onde pg vai (detail_transicao, vidro)
 static Foco foco;
@@ -1593,6 +1597,7 @@ static void auditoriaEpisodios(void) {
 }
 
 static void abrirInterno(const HomeItem *it) {
+  okDesceEm = 0; okDesceFileira = okDesceColuna = -1;
   musicaui_fechar();
   pediuRelogio = 0;
   sinopse_fechar();
@@ -3220,8 +3225,13 @@ static void detail_evento_(const SDL_Event *e) {
 
   if (e->type == SDL_KEYDOWN && (e->key.keysym.sym == SDLK_RETURN ||
                                  e->key.keysym.sym == SDLK_KP_ENTER)) {
-    if (!okDesceEm) okDesceEm = SDL_GetTicks();
+    if (!okDesceEm) { okDesceEm = SDL_GetTicks(); okDesceFileira = foco.fileira; okDesceColuna = foco.coluna; }
     return;
+  }
+  // D-pad/teclado andando: o OK que estava armado deixa de valer.
+  if (e->type == SDL_KEYDOWN && (e->key.keysym.sym == SDLK_LEFT || e->key.keysym.sym == SDLK_RIGHT ||
+                                 e->key.keysym.sym == SDLK_UP || e->key.keysym.sym == SDLK_DOWN)) {
+    okDesceEm = 0; okDesceFileira = okDesceColuna = -1;
   }
   if (e->type == SDL_KEYUP && (e->key.keysym.sym == SDLK_RETURN ||
                                e->key.keysym.sym == SDLK_KP_ENTER)) {
@@ -3237,7 +3247,9 @@ static void detail_evento_(const SDL_Event *e) {
     // poe) descobriu o defeito que ja existia.
     if (!okDesceEm) return;
     dur = ponteiro_ok_longo() ? NV_HOLD_MS : SDL_GetTicks() - okDesceEm;
-    okDesceEm = 0;
+    int focoMudou = foco.fileira != okDesceFileira || foco.coluna != okDesceColuna;
+    okDesceEm = 0; okDesceFileira = okDesceColuna = -1;
+    if (focoMudou && dur < NV_HOLD_MS) return;
     if (nivel == 0 && focoAmigos) {
       // A lista do que cada amigo achou, AQUI (dono, 06/10/2026), e nao mais a
       // aba Atividade do painel — que repetia so "viu".
@@ -3436,7 +3448,11 @@ static void detail_evento_(const SDL_Event *e) {
           // folha fechar — a escolha tem de tocar ESTE episodio (#513).
           // Sem CatEp (foco alem da lista) nao ha episodio para travar.
           pedFontesT = ep->temporada; pedFontesE = ep->episodio;
-        } else pedReproduzir = 1;
+        } else {
+          if (ep) printf("[detail] OK curto no episodio T%de%d (foco fileira=%d coluna=%d dur=%u ms)\n",
+                         ep->temporada, ep->episodio, foco.fileira, foco.coluna, (unsigned)dur);
+          pedReproduzir = 1;
+        }
     }
     return;
   }
