@@ -118,7 +118,8 @@ static int bibTinta2(void) { return 205; }
 #define BIB_FIL_PICK   1
 #define BIB_FIL_GRADE  2
 #define BIB_MAX_LINHAS (FOCUS_MAX_FILEIRAS - BIB_FIL_GRADE)
-#define BIB_GRADE_BASE (NV_TELA_H - NV_MARGEM_Y)
+/* A grade vai ate a borda de baixo da tela, como as outras paginas. */
+#define BIB_GRADE_BASE (NV_TELA_H)
 // Em quantos px um poster desaparece ao subir por baixo do cabecalho. O recorte
 // de tesoura resolveria, mas gfx_recorte assume alvo 1:1 com a tela e o Mac em
 // retina entrega o dobro; o esmaecimento nao depende do drawable.
