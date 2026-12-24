@@ -41,7 +41,7 @@ if(NV_QJS_INDEX GREATER -1)
   list(INSERT NV_SOURCES 0 "${CMAKE_CURRENT_SOURCE_DIR}/src/qjs.c")
 endif()
 
-set(NV_VERSION "3.3.16")
+set(NV_VERSION "3.3.17")
 # Public values only. A personal Debrid/TorBox key never goes in here.
 set(NV_SUPABASE_URL "https://api.nuvio.tv" CACHE STRING "")
 set(NV_SUPABASE_ANON_KEY "sb_publishable_1Clq8rlTVACkdcZuqr6_AD__xUUC_EN" CACHE STRING "")
