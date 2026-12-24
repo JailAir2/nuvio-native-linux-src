@@ -1404,6 +1404,15 @@ int main(int argc, char **argv) {
       pedeH = 720;
     }
 #endif
+#if defined(NV_LINUX_DESKTOP) && !defined(_WIN32)
+    // v3.3.13: the Steam Deck built-in screen is 1280x800. A window bigger
+    // than the display gets cut off, so the first window fits the display.
+    { SDL_DisplayMode dm;
+      if (SDL_GetDesktopDisplayMode(0, &dm) == 0 && dm.w > 0 && dm.h > 0) {
+        if (pedeW > dm.w) pedeW = dm.w;
+        if (pedeH > dm.h) pedeH = dm.h;
+      } }
+#endif
     if (quer4k) { printf("[4k] asking %dx%d — the line `window=` below diz the "
                          "que a TV concedeu\n", pedeW, pedeH); fflush(stdout); } }
   SDL_Window *win;
@@ -2123,6 +2132,36 @@ int main(int argc, char **argv) {
     // religam sozinhos depois de um tempo parado.
     { static Uint32 ssMs; Uint32 ag = SDL_GetTicks();
       if ((Uint32)(ag - ssMs) > 5000u) { ssMs = ag; SDL_DisableScreenSaver(); } }
+    // v3.3.13: the display can change while the app runs (HDMI plugged or
+    // unplugged, display mode changed). The window is fitted to the new
+    // screen so the interface scales to the whole display again.
+    { static Uint32 ecraMs; static int ecraDisp = -2, ecraW, ecraH;
+      Uint32 ag = SDL_GetTicks();
+      if ((Uint32)(ag - ecraMs) > 1000u) {
+        int disp = SDL_GetWindowDisplayIndex(win);
+        SDL_DisplayMode dm;
+        ecraMs = ag;
+        if (disp >= 0 && SDL_GetDesktopDisplayMode(disp, &dm) == 0 && dm.w > 0 && dm.h > 0) {
+          if (disp != ecraDisp || dm.w != ecraW || dm.h != ecraH) {
+            int antes = ecraDisp != -2;
+            ecraDisp = disp; ecraW = dm.w; ecraH = dm.h;
+            if (antes) {
+              Uint32 wf = SDL_GetWindowFlags(win);
+              int nw = ecraW < (int)NV_TELA_W ? ecraW : (int)NV_TELA_W;
+              int nh = ecraH < (int)NV_TELA_H ? ecraH : (int)NV_TELA_H;
+              int jw2 = 0, jh2 = 0;
+              SDL_GetWindowSize(win, &jw2, &jh2);
+              if (!(wf & SDL_WINDOW_FULLSCREEN_DESKTOP) && (jw2 != nw || jh2 != nh)) {
+                SDL_SetWindowSize(win, nw, nh);
+                SDL_SetWindowPosition(win, SDL_WINDOWPOS_CENTERED_DISPLAY(disp),
+                                      SDL_WINDOWPOS_CENTERED_DISPLAY(disp));
+                printf("[janela] screen %dx%d: window %dx%d\n", ecraW, ecraH, nw, nh);
+                fflush(stdout);
+              }
+            }
+          }
+        }
+      } }
 #endif
     while (SDL_PollEvent(&e)) {
 #if defined(NV_ANDROID) && defined(NV_TOUCH_UI)
@@ -2202,6 +2241,26 @@ int main(int argc, char **argv) {
             capW = dw; capH = dh;
           }
           ponteiro_evento(&e, app_evento);
+        }
+#elif defined(NV_LINUX_DESKTOP)
+        // v3.3.13: the window size changes on Linux when the screen changes
+        // (HDMI unplugged, full screen toggled). The drawing target follows
+        // the new drawable, or everything stays at the old size.
+        if (e.window.event == SDL_WINDOWEVENT_SIZE_CHANGED ||
+            e.window.event == SDL_WINDOWEVENT_RESIZED ||
+            e.window.event == SDL_WINDOWEVENT_RESTORED ||
+            e.window.event == SDL_WINDOWEVENT_MAXIMIZED) {
+          int novoW = 0, novoH = 0;
+          SDL_GL_GetDrawableSize(win, &novoW, &novoH);
+          if (novoW > 0 && novoH > 0 && (novoW != dw || novoH != dh)) {
+            dw = novoW; dh = novoH;
+            gpun_redimensionar(dw, dh);
+            glViewport(0, 0, dw, dh);
+            gfx_tamanho_alvo(dw, dh);
+            video_escala_definir(dw, dh);
+            capW = dw; capH = dh;
+            printf("[janela] drawable=%dx%d\n", dw, dh); fflush(stdout);
+          }
         }
 #endif
         // Ultimo sinal de vida na marca de sessao (avisos_sinal): e o que diz,
