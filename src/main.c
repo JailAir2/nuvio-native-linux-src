@@ -1788,6 +1788,10 @@ int main(int argc, char **argv) {
   layout_tela_definir(dw, dh);
   printf("[interface] mode=%s drawable=%dx%d canvas=%.0fx%.0f\n",
          layout_modo_mobile() ? "mobile" : "tv", dw, dh, NV_TELA_W, NV_TELA_H);
+#else
+  // v3.3.15: the canvas follows the display shape, so nothing is stretched.
+  layout_tela_definir(dw, dh);
+  printf("[interface] drawable=%dx%d canvas=%.0fx%.0f\n", dw, dh, NV_TELA_W, NV_TELA_H);
 #endif
   glViewport(0, 0, dw, dh);
   gfx_tamanho_alvo(dw, dh);
@@ -2235,6 +2239,7 @@ int main(int argc, char **argv) {
           SDL_GL_GetDrawableSize(win, &novoW, &novoH);
           if (novoW > 0 && novoH > 0 && (novoW != dw || novoH != dh)) {
             dw = novoW; dh = novoH;
+            layout_tela_definir(dw, dh);
             gpun_redimensionar(dw, dh);
             glViewport(0, 0, dw, dh);
             gfx_tamanho_alvo(dw, dh);
@@ -2254,12 +2259,14 @@ int main(int argc, char **argv) {
           SDL_GL_GetDrawableSize(win, &novoW, &novoH);
           if (novoW > 0 && novoH > 0 && (novoW != dw || novoH != dh)) {
             dw = novoW; dh = novoH;
+            layout_tela_definir(dw, dh);
             gpun_redimensionar(dw, dh);
             glViewport(0, 0, dw, dh);
             gfx_tamanho_alvo(dw, dh);
             video_escala_definir(dw, dh);
             capW = dw; capH = dh;
-            printf("[janela] drawable=%dx%d\n", dw, dh); fflush(stdout);
+            printf("[janela] drawable=%dx%d canvas=%.0fx%.0f\n", dw, dh, NV_TELA_W, NV_TELA_H);
+            fflush(stdout);
           }
         }
 #endif

@@ -6,10 +6,10 @@ int layout_modo_resolver(int preferencia, int automaticoMobile) {
   return automaticoMobile != 0;
 }
 
-
-#ifdef NV_TOUCH_UI
 float nv_layout_w = NV_TELA_BASE_W;
 float nv_layout_h = NV_TELA_BASE_H;
+
+#ifdef NV_TOUCH_UI
 static int telaW = (int)NV_TELA_BASE_W;
 static int telaH = (int)NV_TELA_BASE_H;
 static int modoMobile;
@@ -39,7 +39,21 @@ void layout_modo_definir(int mobile) {
 }
 int layout_modo_mobile(void) { return modoMobile; }
 #else
-void layout_tela_definir(int width, int height) { (void)width; (void)height; }
+// v3.3.15: desktop/TV. The layout keeps the 16:9 shape of the interface and
+// grows the axis that has spare room, so every rectangle is drawn at one
+// scale. A 1280x800 screen gives 1920x1200 instead of a stretched 1920x1080.
+void layout_tela_definir(int width, int height) {
+  if (width <= 0 || height <= 0) return;
+  float aspect = (float)width / (float)height;
+  float base = NV_TELA_BASE_W / NV_TELA_BASE_H;
+  if (aspect <= base) {
+    nv_layout_w = NV_TELA_BASE_W;
+    nv_layout_h = NV_TELA_BASE_W / aspect;
+  } else {
+    nv_layout_h = NV_TELA_BASE_H;
+    nv_layout_w = NV_TELA_BASE_H * aspect;
+  }
+}
 void layout_modo_definir(int mobile) { (void)mobile; }
 int layout_modo_mobile(void) { return 0; }
 #endif
