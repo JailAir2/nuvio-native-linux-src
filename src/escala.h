@@ -19,13 +19,11 @@
 #include "layout.h"
 #include "gfx.h"
 
-#ifdef NV_TOUCH_UI
+// v3.3.17: the real screen is the runtime canvas on every platform. It used to
+// stay 1920x1080 on desktop, so Home, Detail, Library and Search laid out for
+// 1080 while the drawing canvas was 1920x1200 on the 16:10 Deck screen.
 #define NV_LAYOUT_REAL_W nv_layout_w
 #define NV_LAYOUT_REAL_H nv_layout_h
-#else
-#define NV_LAYOUT_REAL_W NV_TELA_BASE_W
-#define NV_LAYOUT_REAL_H NV_TELA_BASE_H
-#endif
 #define NV_VTELA_W (NV_LAYOUT_REAL_W / gfx_escala_ui())
 #define NV_VTELA_H (NV_LAYOUT_REAL_H / gfx_escala_ui())
 

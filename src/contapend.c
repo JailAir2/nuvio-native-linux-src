@@ -1062,7 +1062,7 @@ int contapend_aplicar_local(void) {
           // Marca nova importada: manda tambem ao Simkl. v3.3.14: tambem
           // quando o episodio ja constava como visto aqui; o registro evita
           // mandar o mesmo episodio duas vezes.
-          if (visto_jornal_simkl_primeiro(copia[i].id, copia[i].temp, copia[i].ep)) {
+          if (visto_jornal_simkl_enviado(copia[i].id, copia[i].temp, copia[i].ep)) {
             VistoPar par = { (short)copia[i].temp, (short)copia[i].ep };
             visto_episodios(copia[i].id, "series", &par, 1, 1, VISTO_SIMKL);
           }
@@ -1084,7 +1084,7 @@ int contapend_aplicar_local(void) {
       // Marca nova importada: manda tambem ao Simkl. v3.3.14: tambem quando o
       // titulo ja constava como visto aqui; o registro evita mandar duas vezes.
       (void)antesT;
-      if (copia[i].op == '+' && visto_jornal_simkl_primeiro(copia[i].id, 0, 0))
+      if (copia[i].op == '+' && visto_jornal_simkl_enviado(copia[i].id, 0, 0))
         visto_titulo(copia[i].id, copia[i].tipo && copia[i].tipo[0] ? copia[i].tipo : "movie",
                      NULL, 0, 1, VISTO_SIMKL);
     }

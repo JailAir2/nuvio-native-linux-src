@@ -83,13 +83,14 @@ void visto_iniciar(void) { contapend_reenviar_com(visto_reenviar); }
 
 // v3.3.14: marks imported from the account journal that were already watched on
 // this TV never reached Simkl. This small file remembers the watched marks
-// already sent (or queued) to Simkl. A journal mark goes once, and a mark made
-// here is not sent a second time when the journal repeats it.
+// already sent to Simkl. A mark made here is not sent a second time when the
+// journal repeats it. v3.3.17: a mark is recorded only after the send was
+// queued (the entry used to be recorded before a send that never started).
 static pthread_mutex_t sjTrava = PTHREAD_MUTEX_INITIALIZER;
 static char *sjBuf;
 static int sjLido;
 static int sjContem(const char *chave) {
-  if (!sjLido) { sjBuf = dados_ler("simkl-jornal-import.txt"); sjLido = 1; }
+  if (!sjLido) { sjBuf = dados_ler("simkl-jornal-enviados.txt"); sjLido = 1; }
   if (sjBuf) {
     size_t k = strlen(chave);
     const char *p = sjBuf;
@@ -109,7 +110,7 @@ static void sjGravar(const char *chave) {
   if (!novo) return;
   if (a) memcpy(novo, sjBuf, a);
   memcpy(novo + a, chave, k); novo[a + k] = '\n'; novo[a + k + 1] = 0;
-  if (dados_gravar("simkl-jornal-import.txt", novo)) { free(sjBuf); sjBuf = novo; }
+  if (dados_gravar("simkl-jornal-enviados.txt", novo)) { free(sjBuf); sjBuf = novo; }
   else free(novo);
 }
 static void sjAnotar(const char *imdb, int temporada, int episodio) {
@@ -121,8 +122,9 @@ static void sjAnotar(const char *imdb, int temporada, int episodio) {
   if (!sjContem(chave)) sjGravar(chave);
   pthread_mutex_unlock(&sjTrava);
 }
-// 1 = this mark was not sent to Simkl yet. It is recorded here before the send.
-int visto_jornal_simkl_primeiro(const char *imdb, int temporada, int episodio) {
+// 1 = this mark was not sent to Simkl yet. Nothing is recorded here: the mark
+// is recorded only when the send is queued (see visto_episodios/visto_titulo).
+int visto_jornal_simkl_enviado(const char *imdb, int temporada, int episodio) {
   char chave[96];
   int novo;
   if (!imdb || !imdb[0]) return 0;
@@ -130,7 +132,6 @@ int visto_jornal_simkl_primeiro(const char *imdb, int temporada, int episodio) {
   else snprintf(chave, sizeof chave, "T:%s", imdb);
   pthread_mutex_lock(&sjTrava);
   novo = !sjContem(chave);
-  if (novo) sjGravar(chave);
   pthread_mutex_unlock(&sjTrava);
   return novo;
 }
@@ -330,9 +331,6 @@ int visto_episodios(const char *imdb, const char *tipo, const VistoPar *pares,
                     int n, int visto, int destinos) {
   if (imdb && imdb[0] && pares && n > 0) {
     char lids[VT_LOTE][96];
-    if (visto && (destinos & VISTO_SIMKL))
-      for (int i = 0; i < n && i < VT_LOTE; i++)
-        sjAnotar(imdb, pares[i].temporada, pares[i].episodio);
     const char *ptrs[VT_LOTE];
     int i, qtd = n < VT_LOTE ? n : VT_LOTE;
     for (i = 0; i < qtd; i++) {
@@ -343,16 +341,23 @@ int visto_episodios(const char *imdb, const char *tipo, const VistoPar *pares,
     ae_library_episodios(tipo && tipo[0] ? tipo : "series", imdb,
                          visto ? "watched" : "unwatched", ptrs, qtd);
   }
-  return episodiosEnviar(-1, imdb, tipo, pares, n, visto, destinos);
+  int ok = episodiosEnviar(-1, imdb, tipo, pares, n, visto, destinos);
+  if (ok && visto && (destinos & VISTO_SIMKL))
+    for (int i = 0; i < n && i < VT_LOTE; i++)
+      sjAnotar(imdb, pares[i].temporada, pares[i].episodio);
+  return ok;
 }
 int visto_episodios_item(int indice, const char *imdb, const char *tipo,
                         const VistoPar *pares, int n, int visto, int destinos) {
-  return episodiosEnviar(indice, imdb, tipo, pares, n, visto, destinos);
+  int ok = episodiosEnviar(indice, imdb, tipo, pares, n, visto, destinos);
+  if (ok && visto && (destinos & VISTO_SIMKL))
+    for (int i = 0; i < n && i < VT_LOTE; i++)
+      sjAnotar(imdb, pares[i].temporada, pares[i].episodio);
+  return ok;
 }
 int visto_titulo(const char *imdb, const char *tipo, const int *temporadas,
                  int nt, int visto, int destinos) {
   if (!imdb || !imdb[0]) return 0;
-  if (visto && (destinos & VISTO_SIMKL)) sjAnotar(imdb, 0, 0);
   ae_library_evento(tipo && tipo[0] ? tipo : "movie", imdb,
                     visto ? "watched" : "unwatched", NULL);
   NvPerfilSessao sessao = nv_perfil_sessao_ler();
@@ -370,5 +375,6 @@ int visto_titulo(const char *imdb, const char *tipo, const int *temporadas,
   e->visto = visto; e->destinos = destinos; e->titulo = 1; e->sessao = sessao; e->ms = ms;
   capturarDestinos(e);
   int ok = lancar(e);
+  if (ok && visto && (destinos & VISTO_SIMKL)) sjAnotar(imdb, 0, 0);
   nv_perfil_sessao_destravar(); return ok;
 }
