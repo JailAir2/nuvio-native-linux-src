@@ -204,10 +204,23 @@ static int lerBase(const char *s, const char *se, const char *chave, ColSource *
            (unsigned long)sizeof a->base - 1);
   return 1;
 }
+extern int desc_catalogo_declarado(const char *base, const char *tipo, const char *id);
+
+static const char *baseFonte(const ColSource *a, char *buf, size_t n) {
+  if (a->base[0]) return a->base;
+  if (!addons_base_por_id_catalogo(a->addonId, a->type, a->catId, buf, (unsigned)n)) buf[0] = 0;
+  return buf;
+}
 static void resolverBases(ColFolder *v) {
   for (int s = 0; s < v->nSources; s++) {
     ColSource *a = &v->sources[s];
-    if (a->prov[0] || a->base[0] || !a->addonId[0]) continue;
+    if (a->prov[0] || !a->addonId[0]) continue;
+    // Ja resolvida para um addon que declara este catalogo: fica. Se a base
+    // veio de um addon que nao o declara (dois addons com o mesmo id, e o
+    // certo chegou depois), resolve de novo: a primeira tentativa pode ter
+    // acontecido antes de o outro manifesto ser lido.
+    if (a->base[0] && (!a->type[0] || !a->catId[0] ||
+        desc_catalogo_declarado(a->base, a->type, a->catId))) continue;
     char b[NV_ADDON_URL_MAX];
     if (addons_base_por_id_catalogo(a->addonId, a->type, a->catId, b, sizeof b)) baseCabe(a, b);
   }
@@ -419,7 +432,8 @@ int col_diagnostico(const char *base, const char *type, const char *id,
       const ColSource *v = &PASTA(i).sources[s];
       int nivel;
       if (v->prov[0]) continue;   // fonte tmdb/trakt nao casa com catalogo de addon
-      const char *b = v->base[0] ? v->base : addons_base_por_id(v->addonId);
+      char bb[NV_ADDON_URL_MAX];
+      const char *b = baseFonte(v, bb, sizeof bb);
       if (strcmp(b, base)) continue;
       nivel = 1;
       if (!strcmp(v->type, type)) {
@@ -474,7 +488,8 @@ const ColFolder *col_por_catalogo(const char *base,const char *type,const char *
   for(int i=0;i<count;i++) {
     for(int s=0;s<PASTA(i).nSources;s++) {
       const ColSource *v=&PASTA(i).sources[s];
-      const char *b = v->base[0] ? v->base : addons_base_por_id(v->addonId);
+      char bb[NV_ADDON_URL_MAX];
+      const char *b = baseFonte(v, bb, sizeof bb);
       if(!strcmp(b,base)&&!strcmp(v->type,type)&&!strcmp(v->catId,id)) {
         int ns = fontesValidas(&PASTA(i));
         copia.f = PASTA(i);
@@ -688,8 +703,9 @@ static int lerColecaoWeb(const char *c, const char *ce) {
       js_texto(s, se, "addonId", a->addonId, sizeof a->addonId);
       js_texto(s, se, "type", a->type, sizeof a->type);
       if (!js_texto(s, se, "catalogId", a->catId, sizeof a->catId)) js_texto(s, se, "catalog_id", a->catId, sizeof a->catId);
-      if (!a->base[0]) { char b[NV_ADDON_URL_MAX];
-        if (addons_base_por_id_catalogo(a->addonId, a->type, a->catId, b, sizeof b)) baseCabe(a, b); }
+      // Sem base explicita: resolverBases escolhe o addon que declara este
+      // catalogo quando a pasta e usada (os manifestos podem ainda estar
+      // chegando agora).
       if (!js_texto(s, se, "title", a->title, sizeof a->title) && !js_texto(s, se, "catalogName", a->title, sizeof a->title))
         snprintf(a->title, sizeof a->title, "%s", a->catId);
       js_texto(s, se, "genre", a->genre, sizeof a->genre);
