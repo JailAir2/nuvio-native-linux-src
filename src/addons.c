@@ -4096,6 +4096,34 @@ const char *addons_base_por_id(const char *id) {
   return base;
 }
 
+// Dois addons podem declarar o mesmo id de manifesto (duas copias do
+// AIOMetadata, cada uma com sua configuracao). Quando o catalogo e conhecido,
+// a fonte da conta tem de ir para o addon que DECLARA aquele catalogo: pedir ao
+// outro devolve 200 com lista vazia. Sem catalogo, ou se nenhum declara, vale o
+// primeiro com o id, como antes.
+int addons_base_por_id_catalogo(const char *idManifesto, const char *tipo,
+                                const char *catalogo, char *base, unsigned tam) {
+  const char *primeira = NULL, *escolhida = NULL;
+  if (!base || !tam) return 0;
+  base[0] = 0;
+  if (!idManifesto || !idManifesto[0]) return 0;
+  pthread_mutex_lock(&addonTrava);
+  for (int i = 0; i < nAddon; i++) {
+    if (!addon[i].id[0] || strcmp(addon[i].id, idManifesto)) continue;
+    if (!primeira) primeira = addon[i].base;
+    if (tipo && catalogo && catalogo[0] && addon[i].ativo &&
+        desc_catalogo_declarado(addon[i].base, tipo, catalogo)) { escolhida = addon[i].base; break; }
+  }
+  if (!escolhida) escolhida = primeira;
+  if (escolhida) {
+    size_t n = strlen(escolhida);
+    if (n < tam) memcpy(base, escolhida, n + 1);
+    else escolhida = NULL;
+  }
+  pthread_mutex_unlock(&addonTrava);
+  return escolhida != NULL;
+}
+
 int addons_base_por_id_copiar(const char *id, char *base, unsigned tam) {
   int copiada = 0;
   if (!base || !tam) return 0;

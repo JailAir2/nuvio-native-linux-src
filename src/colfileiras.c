@@ -23,7 +23,9 @@ static int chaveFonte(const ColSource *s, char *dst) {
     if (!id || !id[0]) id = s->base;
   }
   if (!id || !id[0]) return 0;
-  addons_catalogo_chave(id, s->base[0] ? s->base : addons_base_por_id(id),
+  char resolvida[NV_ADDON_URL_MAX] = "";
+  if (!s->base[0]) addons_base_por_id_catalogo(id, s->type, s->catId, resolvida, sizeof resolvida);
+  addons_catalogo_chave(id, s->base[0] ? s->base : (resolvida[0] ? resolvida : addons_base_por_id(id)),
                         s->type, s->catId, dst, FIL_CHAVE);
   return dst[0] != 0;
 }

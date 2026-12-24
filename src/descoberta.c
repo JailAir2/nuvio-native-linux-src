@@ -2443,6 +2443,22 @@ const char *desc_nome_catalogo(const char *base, const char *tipo, const char *i
   return saida;
 }
 
+// O manifesto deste addon declara este catalogo? Serve para desempatar dois
+// addons com o mesmo id de manifesto (duas copias do AIOMetadata, por exemplo):
+// cada configuracao declara catalogos diferentes, e perguntar ao addon errado
+// devolve 200 com lista vazia.
+int desc_catalogo_declarado(const char *base, const char *tipo, const char *id) {
+  int i, achou = 0;
+  if (!base || !base[0] || !tipo || !id || !id[0]) return 0;
+  if (!strcmp(tipo, "tv")) tipo = "series";
+  pthread_mutex_lock(&nomeCatTrava);
+  for (i = 0; i < nNomeCat; i++)
+    if (nomeCatBase(i, base) && nomeCat[i].id[0] && !strcmp(nomeCat[i].tipo, tipo) &&
+        !strcmp(nomeCat[i].id, id)) { achou = 1; break; }
+  pthread_mutex_unlock(&nomeCatTrava);
+  return achou;
+}
+
 // --- QUAIS CATALOGOS A COTA LE (issue #126) -----------------------------------
 //
 // A cota por addon (montar, "COTA POR ADDON") deixa cada addon declarar ate N

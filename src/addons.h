@@ -104,6 +104,10 @@ const char *addons_id_manifesto(int i);   // "id" do manifesto; "" ate a sonda l
 const char *addons_nome_por_id(const char *id);   // nome de exibicao; "" se nao ha
 const char *addons_base_por_id(const char *idManifesto);   // "" ate a sonda conhecer o id
 int addons_base_por_id_copiar(const char *idManifesto, char *base, unsigned tam);
+// Como addons_base_por_id, mas prefere o addon com esse id de manifesto que
+// declara o catalogo (tipo, catalogo). Resolve duas copias com o mesmo id.
+int addons_base_por_id_catalogo(const char *idManifesto, const char *tipo,
+                                const char *catalogo, char *base, unsigned tam);
 typedef enum {
   ADD_IDENTIDADE_AUSENTE = 0, ADD_IDENTIDADE_PENDENTE,
   ADD_IDENTIDADE_FALHOU, ADD_IDENTIDADE_PRONTA

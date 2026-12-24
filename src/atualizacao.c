@@ -616,7 +616,13 @@ static int fioConsulta(void *arg) {
   SDL_UnlockMutex(mtx);
   return 0;  // hosted app e sempre current
 #endif
-  corpo = rede_baixar(AT_URL, 12);
+  // O CDN do GitHub guarda /releases/latest por ate 60 s. A consulta pedida a
+  // mao (botao dos Ajustes) leva um parametro novo a cada vez, entao nunca
+  // recebe a resposta velha: sem isso a versao recem-publicada so aparecia
+  // depois de esperar ou de reabrir o app.
+  { char url[256];
+    snprintf(url, sizeof url, "%s?ts=%ld", AT_URL, (long)time(NULL));
+    corpo = rede_baixar(url, 12); }
   if (!corpo) { printf("[atualizacao] no answer of the GitHub\n"); fflush(stdout); }
   else {
     textoJson(corpo, "tag_name", tag, sizeof tag);

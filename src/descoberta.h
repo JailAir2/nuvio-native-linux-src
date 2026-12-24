@@ -215,6 +215,8 @@ void desc_alvos_busca_zerar(void);
 // 1 quando "Buscar no Cinemeta" esta desligado e `base` e a de um addon
 // Cinemeta: a busca nao pode mostrar nada dela (alvos de rede e fileiras locais).
 int  desc_busca_base_oculta(const char *base);
+// 1 quando o manifesto deste addon declara o catalogo (tipo, id).
+int  desc_catalogo_declarado(const char *base, const char *tipo, const char *id);
 // A primeira volta espera os addons da conta em vez de montar a Home com a
 // lista vazia. `f` devolve 0 (nao espere: sem conta), 1 (espere: perfil ainda
 // nao escolhido) ou 2 (espere ate 10 s). Sem gancho, nao ha espera.

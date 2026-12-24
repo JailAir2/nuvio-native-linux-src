@@ -10072,8 +10072,13 @@ static void eventoTela(const SDL_Event *e) {
       return;
     }
     if (focoOp == AJ_ATUALIZAR) {
+      // O botao SEMPRE procura de novo (consulta forcada, sem cache do CDN).
+      // Com uma versao nova ja conhecida ele abre o cartao na hora e a consulta
+      // segue por baixo; se a release mudou, o cartao e reescrito quando ela
+      // responde. Antes, com versao conhecida, o botao so abria o cartao velho
+      // e a versao recem-publicada so aparecia depois de reiniciar o app.
+      if (atualizacao_busca() != ATUALIZACAO_BUSCA_PROCURANDO) atualizacao_procurar_agora();
       if (atualizacao_nova()[0]) atualizacao_abrir();
-      else if (atualizacao_busca() != ATUALIZACAO_BUSCA_PROCURANDO) atualizacao_procurar_agora();
       return;
     }
     // O painel de envio (registro.h) dispara o envio e mostra o codigo ou o

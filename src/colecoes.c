@@ -205,9 +205,12 @@ static int lerBase(const char *s, const char *se, const char *chave, ColSource *
   return 1;
 }
 static void resolverBases(ColFolder *v) {
-  for (int s = 0; s < v->nSources; s++)
-    if (!v->sources[s].prov[0] && !v->sources[s].base[0] && v->sources[s].addonId[0])
-      baseCabe(&v->sources[s], addons_base_por_id(v->sources[s].addonId));
+  for (int s = 0; s < v->nSources; s++) {
+    ColSource *a = &v->sources[s];
+    if (a->prov[0] || a->base[0] || !a->addonId[0]) continue;
+    char b[NV_ADDON_URL_MAX];
+    if (addons_base_por_id_catalogo(a->addonId, a->type, a->catId, b, sizeof b)) baseCabe(a, b);
+  }
 }
 const ColFolder *col_folder(int i) {
   pthread_mutex_lock(&colTrava);
@@ -683,9 +686,10 @@ static int lerColecaoWeb(const char *c, const char *ce) {
       if (!lerBase(s, se, "addonBaseUrl", a, v->title)) lerBase(s, se, "addon_base_url", a, v->title);
       tirarManifest(a->base);
       js_texto(s, se, "addonId", a->addonId, sizeof a->addonId);
-      if (!a->base[0]) baseCabe(a, addons_base_por_id(a->addonId));
       js_texto(s, se, "type", a->type, sizeof a->type);
       if (!js_texto(s, se, "catalogId", a->catId, sizeof a->catId)) js_texto(s, se, "catalog_id", a->catId, sizeof a->catId);
+      if (!a->base[0]) { char b[NV_ADDON_URL_MAX];
+        if (addons_base_por_id_catalogo(a->addonId, a->type, a->catId, b, sizeof b)) baseCabe(a, b); }
       if (!js_texto(s, se, "title", a->title, sizeof a->title) && !js_texto(s, se, "catalogName", a->title, sizeof a->title))
         snprintf(a->title, sizeof a->title, "%s", a->catId);
       js_texto(s, se, "genre", a->genre, sizeof a->genre);
