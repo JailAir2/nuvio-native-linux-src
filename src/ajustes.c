@@ -740,6 +740,10 @@ typedef enum {
   AJ_BATERIA,
   // Refract API personal key (read watched history). Append-only.
   AJ_REFRACT,
+  // Stop after N episodes AND N minutes of uninterrupted watching. 0 = off.
+  // LOCAL, append-only.
+  AJ_PARAR_EPISODIOS,
+  AJ_PARAR_MINUTOS,
   AJ_N
 } OpcaoId;
 _Static_assert(DEBRID_RD == 0 && DEBRID_TB == 1 && DEBRID_PM == 2 && DEBRID_AD == 3,
@@ -1890,6 +1894,8 @@ static const Opcao OPCOES[AJ_N] = {
   ACAO("Importar preferências"),
   ESC("Bateria do controle",            V_LIGA, 2),          // local: batteryLocal
   ACAO("Refract"),
+  NUM("Parar depois de episódios", 0, 20, 1, NULL),   // local: pararEpisodiosLocal
+  NUM("Parar depois de minutos", 0, 360, 10, NULL),   // local: pararMinutosLocal
 };
 
 // Nome de cada opcao no arquivo. O formato era POSICIONAL — uma linha por
@@ -2315,6 +2321,8 @@ static const char *CHAVE[] = {
   "prefsImportLocal",
   "batteryLocal",
   "-refract",
+  "pararEpisodiosLocal",
+  "pararMinutosLocal",
 };
 
 
@@ -3024,6 +3032,8 @@ int ajustes_pular_abertura(void)      { return lig(AJ_PULAR_ABERTURA); }
 int ajustes_pular_resumo(void)        { return lig(AJ_PULAR_RESUMO); }
 int ajustes_proximo_auto(void)        { return lig(AJ_PROXIMO_AUTO); }
 int ajustes_proximo_contagem(void)    { int n = valor[AJ_PROXIMO_CONTAGEM]; return n < 1 ? 1 : n > 60 ? 60 : n; }
+int ajustes_parar_episodios(void)     { int n = valor[AJ_PARAR_EPISODIOS]; return n < 0 ? 0 : n > 20 ? 20 : n; }
+int ajustes_parar_minutos(void)       { int n = valor[AJ_PARAR_MINUTOS]; return n < 0 ? 0 : n > 360 ? 360 : n; }
 int ajustes_pular_creditos(void)      { return lig(AJ_PULAR_CREDITOS); }
 int ajustes_medidor_desempenho(void)  { return valor[AJ_MEDIDOR]; }
 int ajustes_fonte_manual(void)        { return lig(AJ_FONTE_MANUAL); }
@@ -6327,7 +6337,7 @@ static int somenteDesteAparelho(int op) {
     case AJ_TELA_CHEIA:     /* a janela e deste aparelho */
     case AJ_PAUSA_NOTAS: /* nem as notas */
     case AJ_PAUSA_ELENCO: /* nem o elenco */
-    case AJ_PULAR_ABERTURA: case AJ_PULAR_RESUMO: case AJ_PROXIMO_AUTO: case AJ_PULAR_CREDITOS: case AJ_PROXIMO_CONTAGEM: /* idem: local desta TV */
+    case AJ_PULAR_ABERTURA: case AJ_PULAR_RESUMO: case AJ_PROXIMO_AUTO: case AJ_PULAR_CREDITOS: case AJ_PROXIMO_CONTAGEM: case AJ_PARAR_EPISODIOS: case AJ_PARAR_MINUTOS: /* idem: local desta TV */
     case AJ_PLR_FORMATO: case AJ_PLR_FORMATO_POS: case AJ_PLR_CODEC: /* o web nao tem a fileira de formato */
     case AJ_SEEKR_LIGADO: case AJ_SEEKR_FITA: case AJ_SEEKR_AJUSTE: /* o web nao tem o Seekr */
     case AJ_MENU_EXPLORAR: case AJ_MENU_GUIA: case AJ_MENU_AGENDA: case AJ_MENU_PERFIL:
@@ -7926,6 +7936,8 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_PULAR_ABERTURA: return "Pula a abertura sozinho quando o episódio tem o trecho marcado, e avisa na tela. Sem marcador, nada é pulado. O botão Pular abertura continua valendo.";
     case AJ_PULAR_RESUMO: return "Pula o resumo do episódio anterior sozinho quando o episódio tem o trecho marcado, e avisa na tela. Sem marcador, nada é pulado.";
     case AJ_PULAR_CREDITOS: return "Pula os créditos sozinho, e avisa na tela, só quando o marcador diz onde eles começam e onde acabam. Sem marcador completo, e nos créditos que vão até o fim do episódio, nada é pulado: quem cuida é o próximo episódio.";
+    case AJ_PARAR_EPISODIOS: return "Conta os episódios terminados sem interrupção. A reprodução para quando este número e os minutos definidos forem atingidos. Pausar, pular a abertura ou tocar nos controles zera a conta. Zero desliga este limite.";
+    case AJ_PARAR_MINUTOS: return "Conta os minutos assistidos sem interrupção. A reprodução para quando estes minutos e os episódios definidos forem atingidos. Pausar, pular a abertura ou tocar nos controles zera a conta. Zero desliga este limite.";
     case AJ_PROXIMO_AUTO: case AJ_PROXIMO_CONTAGEM: {
       static char b[512];
       snprintf(b, sizeof b, i18n("Nos créditos, uma contagem de %d s toca o próximo episódio enquanto eles ainda rolam. Voltar cancela e deixa os créditos terminarem. Desligado, o cartão espera você apertar OK."), ajustes_proximo_contagem());
@@ -8504,6 +8516,8 @@ static const char *beneficioProprio(int op) {
     case AJ_ESTAT_TAMANHO: return "Completo, Compacto ou Mínimo: o tamanho das estatísticas ao vivo no player.";
     case AJ_ESTAT_LADO: return "Direita ou Esquerda: o lado do player onde as estatísticas ao vivo ficam.";
     case AJ_SAIDA_PLAYER: return "O filme pode ficar na ilha do relógio para você voltar depois.";
+    case AJ_PARAR_EPISODIOS: return "Para a reprodução depois deste número de episódios e de minutos assistidos sem interrupção.";
+    case AJ_PARAR_MINUTOS: return "Minutos assistidos sem interrupção antes de a reprodução parar.";
     case AJ_LEG_FORCADA: return "Placas e falas em outra língua aparecem; o resto, não.";
     case AJ_BUSCA_CINEMETA: return "A busca também consulta o Cinemeta se o catálogo do Nuvio falhar.";
     case AJ_HOME_LAYOUT: return "Como a Home se organiza: Moderna, Padrão ou Dinâmica.";
@@ -10577,6 +10591,7 @@ static const char *textoValor(int op) {
     return buf;
   }
   if (o->tipo == OP_NUMERO) {
+    if ((op == AJ_PARAR_EPISODIOS || op == AJ_PARAR_MINUTOS) && valor[op] == 0) return i18n("Desligado");
     snprintf(buf, sizeof buf, "%d%s", valor[op], o->sufixo ? o->sufixo : "");
     return buf;
   }
@@ -11031,6 +11046,7 @@ static AjPreview familiaPreviaOpcao(int op) {
     case AJ_FONTE_PRIORIDADE: case AJ_FONTE_HDR: case AJ_FONTE_IDIOMA_AUDIO:
     case AJ_SELOS_PACOTE:
     case AJ_REACAO_CREDITOS: case AJ_PULAR_ABERTURA: case AJ_PULAR_RESUMO: case AJ_PROXIMO_AUTO: case AJ_PULAR_CREDITOS: case AJ_PROXIMO_CONTAGEM:
+    case AJ_PARAR_EPISODIOS: case AJ_PARAR_MINUTOS:
     case AJ_FONTE_PRAZO: case AJ_TAM_MAX: case AJ_TAM_MIN: case AJ_PROPORCAO_PADRAO: case AJ_DTS_AC3:
     case AJ_FONTE_ESCOPO: case AJ_FONTE_ADDONS_PERM: case AJ_FONTE_PLUGINS_PERM: case AJ_FONTE_OUTROS:
     case AJ_FONTE_REGEX: case AJ_FONTE_REGEX_PADRAO: case AJ_FONTE_REGEX_MODELO:

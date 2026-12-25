@@ -161,6 +161,9 @@ int ajustes_pular_resumo(void);
 // #331: a contagem do proximo episodio nos creditos (desligado de fabrica; contagem configuravel, padrao 5 s).
 int ajustes_proximo_auto(void);
 int ajustes_proximo_contagem(void);
+// Stop after N episodes and N minutes of uninterrupted watching (0 = off).
+int ajustes_parar_episodios(void);
+int ajustes_parar_minutos(void);
 // Pula os creditos sozinho, so com inicio e fim reais do marcador (desligado de fabrica).
 int ajustes_pular_creditos(void);
 // Medidor de desempenho na ilha do relogio (desempenho.h): Desempenho desta TV,

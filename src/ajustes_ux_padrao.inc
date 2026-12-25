@@ -363,3 +363,5 @@
   0, /* v2.26: import preferences: action, no value */
   0, /* v2.29: pad battery in the island: On (V_LIGA 0) */
   0, /* Refract personal key action */
+  0, /* stop after N episodes: off */
+  0, /* stop after N minutes: off */

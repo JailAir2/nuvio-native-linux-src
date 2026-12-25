@@ -4335,6 +4335,16 @@ static int ativarBotao(int i, int repetiu) {
   return 1;
 }
 
+// LIMITE DE MARATONA: parar depois de N episodios E N minutos sem interrupcao.
+// A conta zera com qualquer toque em controle de reproducao (tecla, clique,
+// toque na tela, botao do controle). Mover o ponteiro sozinho nao zera.
+static double limiteSeg;
+static int limiteEps, limiteContT = -1, limiteContE = -1, limiteContOk;
+static void limiteReset(void) {
+  limiteSeg = 0.0; limiteEps = 0;
+  limiteContOk = 1; limiteContT = epT; limiteContE = epE;
+}
+
 void player_evento(const SDL_Event *e) {
   // QUALQUER ENTRADA E ATIVIDADE, antes de qualquer return: tecla, clique ou roda
   // do Magic Remote/mouse, toque e botoes do controle. O painel de pausa so sobe
@@ -4344,7 +4354,9 @@ void player_evento(const SDL_Event *e) {
     case SDL_KEYDOWN: case SDL_MOUSEBUTTONDOWN: case SDL_MOUSEBUTTONUP: case SDL_MOUSEWHEEL:
     case SDL_FINGERDOWN: case SDL_FINGERMOTION: case SDL_FINGERUP:
     case SDL_CONTROLLERBUTTONDOWN: case SDL_JOYBUTTONDOWN: case SDL_JOYHATMOTION:
-      pausao_activity(); break;
+      pausao_activity();
+      if (aberto) limiteReset();
+      break;
     default: break;
   }
   if (e->type == SDL_KEYUP && (e->key.keysym.sym == SDLK_RETURN ||
@@ -5563,6 +5575,31 @@ void player_atualizar(float dt, Uint32 agora) {
     if (!ehCanal() && !meio) {
       posplay_atualizar(dt, agora, posSeg, duracaoSeg, eSerie, idxAtual(),
                         eSerie && player_janela_proximo(0));
+      // LIMITE DE MARATONA. Conta o episodio quando ele chega na janela do
+      // proximo (creditos ou fim) e os segundos de reproducao de verdade.
+      { int limE = ajustes_parar_episodios(), limM = ajustes_parar_minutos();
+        if (limE > 0 || limM > 0) {
+          if (eSerie && epE > 0 && player_janela_proximo(0) &&
+              (!limiteContOk || limiteContT != epT || limiteContE != epE)) {
+            limiteContOk = 1; limiteContT = epT; limiteContE = epE;
+            limiteEps++;
+          }
+          if (comVideo && tocando && !saindo && !scrubbing && !retomandoSalto &&
+              video_pronto() && !video_bufferando_ms() && duracaoSeg > 0.0)
+            limiteSeg += dt;
+          if (comVideo && tocando && !saindo) {
+            int okE = limE <= 0 || limiteEps >= limE;
+            int okM = limM <= 0 || limiteSeg >= (double)limM * 60.0;
+            if (okE && okM) {
+              tocando = 0; pausaPessoa = 1; video_pausar(1);
+              posplay_busca_usuario();
+              player_toast(i18n("Parado pelo limite de episódios e tempo"), 7000u);
+              printf("[limite] parado: %d episodios, %.0f s\n", limiteEps, limiteSeg);
+              fflush(stdout);
+            }
+          }
+        }
+      }
     }
     // "O QUE ACHOU?" (reacao.h): no mesmo instante do pos-reproducao do filme,
     // e na serie so no fim da temporada ou no ultimo episodio disponivel.
