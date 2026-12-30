@@ -565,7 +565,8 @@ static const char *baseDaFonte(const ColSource *s) {
   static _Thread_local char base[NV_ADDON_URL_MAX];
 #endif
   if (s->base[0]) return s->base;
-  addons_base_por_id_copiar(s->addonId, base, sizeof base);
+  if (!addons_base_por_id_catalogo(s->addonId, s->type, s->catId, base, sizeof base))
+    base[0] = 0;
   return base;
 }
 static const char *mensagemSemFonte(const ColSource *s) {
@@ -2309,7 +2310,10 @@ void vertudo_evento(const SDL_Event *e) {
     if (k == SDLK_RIGHTBRACKET) { if (tabCursor < na + (nAbas() > 0)) tabCursor++; }
     else { if (tabCursor > 0) tabCursor--; }
     tabFocus = 1;
-    if (est == VT_AB_PAGINAS && tabCursor < na && tabCursor != source) irPagina(tabCursor);
+    if (tabCursor < na && tabCursor != source) {
+      if (est == VT_AB_PAGINAS) irPagina(tabCursor);
+      else if (est != VT_AB_MENU) { source = tabCursor; openSource(); }
+    }
     return;
   }
   if(collection&&tabFocus) {

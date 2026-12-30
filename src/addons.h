@@ -108,6 +108,12 @@ int addons_base_por_id_copiar(const char *idManifesto, char *base, unsigned tam)
 // declara o catalogo (tipo, catalogo). Resolve duas copias com o mesmo id.
 int addons_base_por_id_catalogo(const char *idManifesto, const char *tipo,
                                 const char *catalogo, char *base, unsigned tam);
+// Next addon with this manifest id that declares the catalog, skipping `exceto`.
+int addons_base_por_id_catalogo_alternativa(const char *idManifesto, const char *tipo,
+                                            const char *catalogo, const char *exceto,
+                                            char *base, unsigned tam);
+// Manifest id of an installed addon, by its base ("" if unknown).
+const char *addons_id_por_base(const char *base);
 typedef enum {
   ADD_IDENTIDADE_AUSENTE = 0, ADD_IDENTIDADE_PENDENTE,
   ADD_IDENTIDADE_FALHOU, ADD_IDENTIDADE_PRONTA

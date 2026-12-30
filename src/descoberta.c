@@ -1496,27 +1496,58 @@ static int deMeta(const char *ini, const char *fim, const char *tipo, CatItem *d
 // resposta e "o catalogo esta VAZIO hoje", 0 sem resposta e "o addon nao
 // respondeu em 8 s". Do lado de fora os dois viravam a mesma fileira ausente, e
 // era exatamente por isso que nao dava para dizer o que falhou num arranque.
+// Another installed addon can share this addon's manifest id and declare this
+// catalog (two AIOMetadata copies, each with its own catalogs). Asking the
+// wrong copy answers HTTP 200 with an empty metas list, so retry the declaring
+// copies before accepting an empty page.
+static char *baixarCatalogoFallback(const char *base, const char *tipo, const char *id,
+                                    const char *extra, int seg,
+                                    char *usada, size_t un) {
+  char url[NV_ADDON_PEDIDO_MAX], alt[NV_ADDON_URL_MAX], exceto[NV_ADDON_URL_MAX], idm[96];
+  char *corpo;
+  if (usada && un) snprintf(usada, un, "%s", base);
+  if (!descPedidoCoube(base, catalogoUrl(url, sizeof url, base, tipo, id, extra), sizeof url))
+    return NULL;
+  corpo = rede_baixar(url, seg);
+  if (!corpo || js_array(corpo, NULL, "metas")) return corpo;
+  snprintf(idm, sizeof idm, "%s", addons_id_por_base(base));
+  if (!idm[0]) return corpo;
+  snprintf(exceto, sizeof exceto, "%s", base);
+  while (addons_base_por_id_catalogo_alternativa(idm, tipo, id, exceto, alt, sizeof alt)) {
+    char *outro;
+    if (!descPedidoCoube(alt, catalogoUrl(url, sizeof url, alt, tipo, id, extra), sizeof url)) break;
+    outro = rede_baixar(url, seg);
+    if (outro && js_array(outro, NULL, "metas")) {
+      free(corpo);
+      if (usada && un) snprintf(usada, un, "%s", alt);
+      return outro;
+    }
+    free(outro);
+    snprintf(exceto, sizeof exceto, "%s", alt);
+  }
+  return corpo;
+}
+
 static int lerCatalogo(const char *base, const char *tipo, const char *id,
                        CatItem *saida, int max, int quantos, int *respondeu) {
-  char url[NV_ADDON_PEDIDO_MAX];
+  char usada[NV_ADDON_URL_MAX];
   char *corpo;
-  const char *p;
+  const char *p, *origemBase;
   int n = 0;
   if (respondeu) *respondeu = 0;
   if (addons_base_desligada(base)) return 0;   // desligado na conta: nenhuma rede
-  if (!descPedidoCoube(base, catalogoUrl(url, sizeof url, base, tipo, id, ""),
-                       sizeof url)) return 0;
   // 8 s e nao 25: um addon fora do ar segurava um dos tres fios por 25 s, e a
   // fileira dele atrasa TODAS as seguintes porque a montagem caminha em ordem.
   // E a mesma licao ja registrada no cache de texturas — la o timeout caiu de
   // 25 para 8 pelo mesmo motivo, com duas URLs mortas travando os dois fios de
   // decode. Um catalogo que nao responde em 8 s nao vai responder.
-  corpo = rede_baixar(url, 8);
+  corpo = baixarCatalogoFallback(base, tipo, id, "", 8, usada, sizeof usada);
+  origemBase = usada[0] ? usada : base;
   if (!corpo) return 0;
   if (respondeu) *respondeu = 1;
   p = js_array(corpo, NULL, "metas");
   { char orig[96];
-    origemDaBase(base, orig, sizeof orig);      // ver CatItem.origem
+    origemDaBase(origemBase, orig, sizeof orig);      // ver CatItem.origem
     while (p && n < max && n < quantos) {
       const char *f = js_fim(p);
       if (deMeta(p, f, tipo, &saida[n]) && !descOcultaNaoLancado(&saida[n])) {
@@ -1542,21 +1573,26 @@ static int lerCatalogoHomeParcial(const char *base, const char *tipo, const char
                            int paginavel, int *respondeu,
                            int (*primeira)(const CatItem *, int, void *), void *usuario) {
   int n = 0, visiveis = 0, skip = 0;
-  char orig[96];
+  char orig[96], baseUsada[NV_ADDON_URL_MAX];
   if (!ajustes_ocultar_filmes_vistos() || strcmp(tipo, "movie"))
     return lerCatalogo(base, tipo, id, saida, max, quantos, respondeu);
   if (max > HOME_VISTOS_MAX) max = HOME_VISTOS_MAX;
   if (respondeu) *respondeu = 0;
   if (addons_base_desligada(base)) return 0;
+  snprintf(baseUsada, sizeof baseUsada, "%s", base);
   origemDaBase(base, orig, sizeof orig);
   for (int pagina = 0; pagina < (paginavel ? 2 : 1); pagina++) {
-    char url[NV_ADDON_PEDIDO_MAX], extra[32] = "", *corpo;
+    char url[NV_ADDON_PEDIDO_MAX], extra[32] = "", usada[NV_ADDON_URL_MAX], *corpo;
     int w, raw = 0, novos = 0;
     if (skip) snprintf(extra, sizeof extra, "skip=%d", skip);
-    w = catalogoUrl(url, sizeof url, base, tipo, id, extra);
-    if (!descPedidoCoube(base, w, sizeof url)) break;
-    corpo = rede_baixar(url, 8);
+    w = catalogoUrl(url, sizeof url, baseUsada, tipo, id, extra);
+    if (!descPedidoCoube(baseUsada, w, sizeof url)) break;
+    corpo = baixarCatalogoFallback(baseUsada, tipo, id, extra, 8, usada, sizeof usada);
     if (!corpo) break;
+    if (pagina == 0 && usada[0] && strcmp(usada, baseUsada)) {
+      snprintf(baseUsada, sizeof baseUsada, "%s", usada);
+      origemDaBase(baseUsada, orig, sizeof orig);
+    }
     if (respondeu && !pagina) *respondeu = 1;
     for (const char *p = js_array(corpo, NULL, "metas"); p; p = js_prox(js_fim(p))) {
       const char *f = js_fim(p);
@@ -9351,7 +9387,7 @@ int desc_colecao_inicial(const ColSource *fonte, const char *base,
   nv_perfil_sessao_destravar();
 
   for (pagina = 1; pagina <= VT_VISTOS_PAGINAS_MAX; pagina++) {
-    char *corpo = NULL, cabChave[160];
+    char *corpo = NULL, cabChave[160], extraCol[340] = "", altBase[NV_ADDON_URL_MAX];
     const char *vetor = "metas", *p = NULL;
     const char *cab[] = { "trakt-api-version: 2", NULL, NULL };
     int raw = 0, aceitos = 0, novos = 0, fim = 0, pronta = 1, status = 0;
@@ -9373,7 +9409,7 @@ int desc_colecao_inicial(const ColSource *fonte, const char *base,
         f.ordenar[0] ? f.ordenar : "rank", f.ordem[0] ? f.ordem : "asc");
       pronta = pronta && w >= 0 && (size_t)w < sizeof url;
     } else {
-      char encoded[sizeof f.genre * 3 + 1], extra[340] = "";
+      char encoded[sizeof f.genre * 3 + 1];
       int z = 0, w;
       for (const unsigned char *c = (const unsigned char *)f.genre; *c; c++) {
         if ((*c >= 'a' && *c <= 'z') || (*c >= 'A' && *c <= 'Z') ||
@@ -9381,9 +9417,9 @@ int desc_colecao_inicial(const ColSource *fonte, const char *base,
         else { snprintf(encoded + z, 4, "%%%02X", *c); z += 3; }
       }
       encoded[z] = 0;
-      if (encoded[0]) snprintf(extra, sizeof extra, "genre=%s&skip=%d", encoded, skip);
-      else if (skip) snprintf(extra, sizeof extra, "skip=%d", skip);
-      w = catalogoUrl(url, sizeof url, origem, f.type, f.catId, extra);
+      if (encoded[0]) snprintf(extraCol, sizeof extraCol, "genre=%s&skip=%d", encoded, skip);
+      else if (skip) snprintf(extraCol, sizeof extraCol, "skip=%d", skip);
+      w = catalogoUrl(url, sizeof url, origem, f.type, f.catId, extraCol);
       pronta = !addons_base_desligada(origem) && descPedidoCoube(origem, w, sizeof url);
     }
     nv_perfil_sessao_destravar();
@@ -9394,6 +9430,32 @@ int desc_colecao_inicial(const ColSource *fonte, const char *base,
     if (!descSessaoAtual()) { free(ids); return 0; }
     corpo = !prov ? colecaoBaixar(url, &status) :
             prov == 2 ? rede_baixar_com(url, 12, cab) : rede_baixar(url, 12);
+    // A copy of the same addon (same manifest id, other configuration) can
+    // answer 200 with an empty metas list for a catalog it does not declare.
+    // Retry the copies that declare it before treating the page as empty.
+    if (!prov && corpo) {
+      const char *vazio = NULL, *idm = f.addonId[0] ? f.addonId : addons_id_por_base(origem);
+      char exceto[NV_ADDON_URL_MAX];
+      if (colecaoArray(corpo, vetor, &vazio) && !vazio && idm[0]) {
+        snprintf(exceto, sizeof exceto, "%s", origem);
+        while (addons_base_por_id_catalogo_alternativa(idm, f.type, f.catId, exceto, altBase, sizeof altBase)) {
+          char urlAlt[NV_ADDON_PEDIDO_MAX];
+          int wAlt = catalogoUrl(urlAlt, sizeof urlAlt, altBase, f.type, f.catId, extraCol);
+          if (!addons_base_desligada(altBase) && descPedidoCoube(altBase, wAlt, sizeof urlAlt)) {
+            int stAlt = 0;
+            char *cAlt = colecaoBaixar(urlAlt, &stAlt);
+            const char *vAlt = NULL;
+            if (cAlt && colecaoArray(cAlt, vetor, &vAlt) && vAlt) {
+              free(corpo); corpo = cAlt; status = stAlt; p = vAlt;
+              snprintf(origem, sizeof origem, "%s", altBase);
+              break;
+            }
+            free(cAlt);
+          }
+          snprintf(exceto, sizeof exceto, "%s", altBase);
+        }
+      }
+    }
     if (!descSessaoAtual()) { free(corpo); free(ids); return 0; }
     if (!colecaoArray(corpo, vetor, &p)) {
       if (!prov) colecaoLog(f.title, origem, f.type, f.catId, f.genre, skip, status, 0,

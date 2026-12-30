@@ -4124,6 +4124,43 @@ int addons_base_por_id_catalogo(const char *idManifesto, const char *tipo,
   return escolhida != NULL;
 }
 
+// Another addon with the same manifest id that declares this catalog, skipping
+// the one already tried. Used when the first addon answers 200 with an empty
+// list (two copies of the same addon, each with its own catalogs).
+int addons_base_por_id_catalogo_alternativa(const char *idManifesto, const char *tipo,
+                                            const char *catalogo, const char *exceto,
+                                            char *base, unsigned tam) {
+  int achou = 0;
+  if (!base || !tam) return 0;
+  base[0] = 0;
+  if (!idManifesto || !idManifesto[0] || !tipo || !catalogo || !catalogo[0]) return 0;
+  pthread_mutex_lock(&addonTrava);
+  for (int i = 0; i < nAddon; i++) {
+    if (!addon[i].id[0] || strcmp(addon[i].id, idManifesto)) continue;
+    if (!addon[i].ativo) continue;
+    if (exceto && exceto[0] && !strcmp(addon[i].base, exceto)) continue;
+    if (!desc_catalogo_declarado(addon[i].base, tipo, catalogo)) continue;
+    size_t n = strlen(addon[i].base);
+    if (n < tam) { memcpy(base, addon[i].base, n + 1); achou = 1; break; }
+  }
+  pthread_mutex_unlock(&addonTrava);
+  return achou;
+}
+
+// Manifest id of an installed addon, by its base.
+const char *addons_id_por_base(const char *base) {
+  static char id[96];
+  id[0] = 0;
+  if (!base || !base[0]) return id;
+  pthread_mutex_lock(&addonTrava);
+  for (int i = 0; i < nAddon; i++)
+    if (addon[i].id[0] && !strcmp(addon[i].base, base)) {
+      snprintf(id, sizeof id, "%s", addon[i].id); break;
+    }
+  pthread_mutex_unlock(&addonTrava);
+  return id;
+}
+
 int addons_base_por_id_copiar(const char *id, char *base, unsigned tam) {
   int copiada = 0;
   if (!base || !tam) return 0;
