@@ -699,6 +699,13 @@ int nv_posix_gamepad_evento(union SDL_Event *ev) {
       btnUlt[sl][e->cbutton.button] = 1;
     } else btnUlt[sl][e->cbutton.button] = 0; }
   if (!teclaDe(e->cbutton.button, &sym, &sc)) return 0;
+  // LB/RB diagnostic: the log shows whether the shoulder buttons reach the app
+  // at all (Steam Input can drop them on the Deck).
+  if ((sym == SDLK_LEFTBRACKET || sym == SDLK_RIGHTBRACKET) && e->type == SDL_CONTROLLERBUTTONDOWN) {
+    printf("[gamepad] %s (botao %d) -> bracket\n",
+           sym == SDLK_LEFTBRACKET ? "LB" : "RB", e->cbutton.button);
+    fflush(stdout);
+  }
   // v2.8: o mesmo aperto vindo do controle espelhado do Steam nao anda de novo.
   if (e->type == SDL_CONTROLLERBUTTONDOWN && passoEspelhado(sym)) return 1;
   virarTecla(e, e->type == SDL_CONTROLLERBUTTONDOWN ? SDL_KEYDOWN : SDL_KEYUP, sym);
