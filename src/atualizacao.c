@@ -404,12 +404,17 @@ static void hashAntesDe(const char *corpo, const char *ini, char *hash, size_t t
     d = r; q = r + 8;
   }
   if (!d) return;
-  d = strchr(d + 8, '"');
-  if (!d) return;
+  d += 8;
+  while (*d == ' ') d++;
+  if (*d != '"') return;                  // digest null/ausente: sem hash
   d++;
-  if (!strncmp(d, "sha256:", 7)) d += 7;   // so o hex interessa
-  { const char *e = strchr(d, '"');
-    if (e && (size_t)(e - d) < tamHash) { memcpy(hash, d, (size_t)(e - d)); hash[e - d] = 0; } }
+  if (strncmp(d, "sha256:", 7)) return;    // outro algoritmo: ignora
+  d += 7;                                 // so o hex interessa
+  { const char *e = d; size_t i;
+    while ((*e >= '0' && *e <= '9') || (*e >= 'a' && *e <= 'f') || (*e >= 'A' && *e <= 'F')) e++;
+    if (*e != '"' || (size_t)(e - d) != 64 || (size_t)(e - d) >= tamHash) return;
+    for (i = 0; i < 64; i++) hash[i] = d[i];
+    hash[64] = 0; }
 }
 
 // `sufixo` obrigatorio. NAO ha reserva para "qualquer .ipk": uma release sem o

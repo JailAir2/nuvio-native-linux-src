@@ -2324,8 +2324,17 @@ void vertudo_evento(const SDL_Event *e) {
     if(k==SDLK_LEFT||(k==SDLK_UP&&ajustes_menu_topo())){ if(k==SDLK_LEFT&&tabCursor>0)tabCursor--; else pedMenu=1; }
     if(k==SDLK_UP&&!ajustes_menu_topo())pedRelogio=1;
     if(k==SDLK_RIGHT&&tabCursor<na+(nAbas()>0))tabCursor++;   // o estilo so com abas
-    // Paginas: a seta ja troca de pagina (o deslize e o feedback).
-    if((k==SDLK_LEFT||k==SDLK_RIGHT)&&est==VT_AB_PAGINAS&&tabCursor<na&&tabCursor!=source)irPagina(tabCursor);
+    // A seta ja troca de pagina (o deslize e o feedback).
+    if((k==SDLK_LEFT||k==SDLK_RIGHT)&&tabCursor<na&&tabCursor!=source) {
+      if(est==VT_AB_PAGINAS)irPagina(tabCursor);
+      else if(est==VT_AB_MENU) {
+        // Tipo (Filmes/Séries): mostra o primeiro catalogo do tipo na hora.
+        if(tabCursor<cabN()-1) {
+          int idx[COL_SOURCE_MAX], cnt=abasDoTipo(tabCursor,idx);
+          if(cnt&&idx[0]!=source){source=idx[0];openSource();}
+        }
+      } else {source=tabCursor;openSource();}   // pilula: o conteudo segue o foco
+    }
     if(k==SDLK_RETURN||k==SDLK_KP_ENTER) {
       if(tabCursor>na) alternarEstiloAbas();
       else if(tabCursor==na) {
@@ -2334,7 +2343,7 @@ void vertudo_evento(const SDL_Event *e) {
       else if(est==VT_AB_PAGINAS) {
         // Um clique numa seta/ponto so move o cursor; o OK que o segue troca.
         if(tabCursor!=source)irPagina(tabCursor); else tabFocus=0;
-      } else {source=tabCursor;openSource();tabFocus=0;}
+      } else { if(tabCursor!=source){source=tabCursor;openSource();} tabFocus=0;}
     }
     if(k==SDLK_DOWN&&(n>0||temMaisVistos()))tabFocus=0;
     return;

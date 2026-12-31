@@ -2283,6 +2283,18 @@ static int baixarParaItem(int idx, const char *url, char *dst, size_t tam, int *
     if (!gravacaoPendente(dst, &corpo, &n)) {
       if (foiRede) *foiRede = 1;
       corpo = (unsigned char *)baixarImagem(url, &n, trace);
+#ifdef NV_LINUX_DESKTOP
+      if (!corpo && pedido && pedido[0] && url != pedido) {
+        printf("[tex] original failed, falling back to regular URL: %s\n", pedido);
+        url = pedido;
+        nomeDeCache(url, dst, tam);
+        if (acertoDisco(dst, trace)) return 1;
+        SDL_LockMutex(mtx);
+        if (mesmoPedido(idx, pedido)) itens[idx].limiteTamanho = 0;
+        SDL_UnlockMutex(mtx);
+        corpo = (unsigned char *)baixarImagem(url, &n, trace);
+      }
+#endif
       if (!corpo) {
         char alt[400];
         if (resolverReserva(url, alt, sizeof alt, trace))
@@ -4585,8 +4597,13 @@ static int publicarEnvio(int alvo, GLuint t, SDL_Surface *sup, Uint32 uploadEm,
   // amostra, e nesta GPU isso e o dobro do custo de textura em cada pixel de
   // cada card. A diferenca visual e um degrau na transicao entre niveis, que
   // so apareceria numa animacao de zoom continuo — que o app nao faz.
+#ifdef NV_LINUX_DESKTOP
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER,
+                  comMip ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR);
+#else
   glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER,
                   comMip ? GL_LINEAR_MIPMAP_NEAREST : GL_LINEAR);
+#endif
   glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
   glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
   glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);

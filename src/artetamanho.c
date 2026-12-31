@@ -69,6 +69,12 @@ static int tmdb(const char *url, int limite, char *saida, size_t tam) {
   if (!tok || !(fim = strchr(tok, '/'))) return 0;
   atual = larguraDoToken(tok, (size_t)(fim - tok));
   if (!atual) return 0;
+#ifdef NV_LINUX_DESKTOP
+  if (qualidadeAlta) {
+    if (atual == ORIGINAL) return 0;
+    return trocar(url, tok, (size_t)(fim - tok), "original", saida, tam);
+  }
+#endif
   nova = qualidadeAlta ? subir(atual, limite) : 0;
   if (!nova) nova = escolher(ESCADA, 3, atual, limite);
   if (!nova) return 0;
@@ -84,6 +90,9 @@ static int episodio(const char *url, int limite, char *saida, size_t tam) {
   const char *p = depoisDoHost(url, "episodes.metahub.space/"), *tok, *ponto;
   int barras = 0, atual, nova;
   char novo[16];
+#ifdef NV_LINUX_DESKTOP
+  if (qualidadeAlta) return 0;
+#endif
   if (!p || strchr(p, '?')) return 0;
   for (tok = p; *tok; tok++) if (*tok == '/') barras++;
   if (barras != 3) return 0;
@@ -105,6 +114,9 @@ static int fundoMetahub(const char *url, int limite, char *saida, size_t tam) {
   static const char *GRANDES[] = { "medium", "big", "large", "original" };
   const char *tok = depoisDoHost(url, "images.metahub.space/background/"), *fim;
   size_t i;
+#ifdef NV_LINUX_DESKTOP
+  if (qualidadeAlta) return 0;
+#endif
   if (!tok || limite > 480 || !(fim = strchr(tok, '/'))) return 0;
   for (i = 0; i < sizeof GRANDES / sizeof GRANDES[0]; i++)
     if ((size_t)(fim - tok) == strlen(GRANDES[i]) && !strncmp(tok, GRANDES[i], strlen(GRANDES[i])))
