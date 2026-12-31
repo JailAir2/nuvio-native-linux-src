@@ -2310,6 +2310,8 @@ void vertudo_evento(const SDL_Event *e) {
     if (k == SDLK_RIGHTBRACKET) { if (tabCursor < na + (nAbas() > 0)) tabCursor++; }
     else { if (tabCursor > 0) tabCursor--; }
     tabFocus = 1;
+    printf("[vertudo] LB/RB -> tab=%d de %d (est=%d, fonte=%d)\n", tabCursor, na, est, source);
+    fflush(stdout);
     if (tabCursor < na && tabCursor != source) {
       if (est == VT_AB_PAGINAS) irPagina(tabCursor);
       else if (est != VT_AB_MENU) { source = tabCursor; openSource(); }
