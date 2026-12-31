@@ -4147,6 +4147,34 @@ int addons_base_por_id_catalogo_alternativa(const char *idManifesto, const char 
   return achou;
 }
 
+// A collection row from the account can name a type that the addon does not
+// declare (the Nuvio web app writes "all" for some catalogs). The addon then
+// answers 200 with an empty metas list. Find the type the same addon declares
+// for this catalog id, skipping the type already tried.
+int addons_tipo_alternativo_do_catalogo(const char *idManifesto, const char *base,
+                                        const char *catalogo, const char *tipoAtual,
+                                        char *tipo, unsigned tam) {
+  static const char *cands[] = { "movie", "series", "all" };
+  int achou = 0;
+  if (!tipo || !tam) return 0;
+  tipo[0] = 0;
+  if (!catalogo || !catalogo[0]) return 0;
+  pthread_mutex_lock(&addonTrava);
+  for (int i = 0; i < nAddon && !achou; i++) {
+    int mesmaBase = base && base[0] && !strcmp(addon[i].base, base);
+    int mesmoId = idManifesto && idManifesto[0] && addon[i].id[0] && !strcmp(addon[i].id, idManifesto);
+    if (!mesmaBase && !mesmoId) continue;
+    if (!addon[i].ativo) continue;
+    for (size_t k = 0; k < sizeof cands / sizeof cands[0]; k++) {
+      if (tipoAtual && !strcmp(cands[k], tipoAtual)) continue;
+      if (!desc_catalogo_declarado(addon[i].base, cands[k], catalogo)) continue;
+      snprintf(tipo, tam, "%s", cands[k]); achou = 1; break;
+    }
+  }
+  pthread_mutex_unlock(&addonTrava);
+  return achou;
+}
+
 // Manifest id of an installed addon, by its base.
 const char *addons_id_por_base(const char *base) {
   static char id[96];
