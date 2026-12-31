@@ -112,6 +112,11 @@ int addons_base_por_id_catalogo(const char *idManifesto, const char *tipo,
 int addons_base_por_id_catalogo_alternativa(const char *idManifesto, const char *tipo,
                                             const char *catalogo, const char *exceto,
                                             char *base, unsigned tam);
+// Type (movie/series/all) the addon declares for this catalog id, skipping the
+// type already tried. 0 when none. Used when the first request is an empty page.
+int addons_tipo_alternativo_do_catalogo(const char *idManifesto, const char *base,
+                                        const char *catalogo, const char *tipoAtual,
+                                        char *tipo, unsigned tam);
 // Manifest id of an installed addon, by its base ("" if unknown).
 const char *addons_id_por_base(const char *base);
 typedef enum {
