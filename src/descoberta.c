@@ -1500,39 +1500,72 @@ static int deMeta(const char *ini, const char *fim, const char *tipo, CatItem *d
 // catalog (two AIOMetadata copies, each with its own catalogs). Asking the
 // wrong copy answers HTTP 200 with an empty metas list, so retry the declaring
 // copies before accepting an empty page.
-static char *baixarCatalogoFallback(const char *base, const char *tipo, const char *id,
-                                    const char *extra, int seg,
-                                    char *usada, size_t un) {
-  char url[NV_ADDON_PEDIDO_MAX], alt[NV_ADDON_URL_MAX], exceto[NV_ADDON_URL_MAX], idm[96];
-  char *corpo;
-  if (usada && un) snprintf(usada, un, "%s", base);
+static char *baixarCatalogoEm(const char *base, const char *tipo, const char *id,
+                              const char *extra, int seg) {
+  char url[NV_ADDON_PEDIDO_MAX];
   if (!descPedidoCoube(base, catalogoUrl(url, sizeof url, base, tipo, id, extra), sizeof url))
     return NULL;
-  corpo = rede_baixar(url, seg);
+  return rede_baixar(url, seg);
+}
+
+static char *baixarCatalogoFallback(const char *base, const char *tipo, const char *id,
+                                    const char *extra, int seg,
+                                    char *usada, size_t un,
+                                    char *tipoUsada, size_t tn) {
+  char alt[NV_ADDON_URL_MAX], exceto[NV_ADDON_URL_MAX], idm[96], altTipo[16];
+  char *corpo;
+  if (usada && un) snprintf(usada, un, "%s", base);
+  if (tipoUsada && tn) snprintf(tipoUsada, tn, "%s", tipo);
+  corpo = baixarCatalogoEm(base, tipo, id, extra, seg);
   if (!corpo || js_array(corpo, NULL, "metas")) return corpo;
   snprintf(idm, sizeof idm, "%s", addons_id_por_base(base));
-  if (!idm[0]) return corpo;
-  snprintf(exceto, sizeof exceto, "%s", base);
-  while (addons_base_por_id_catalogo_alternativa(idm, tipo, id, exceto, alt, sizeof alt)) {
-    char *outro;
-    if (!descPedidoCoube(alt, catalogoUrl(url, sizeof url, alt, tipo, id, extra), sizeof url)) break;
-    outro = rede_baixar(url, seg);
-    if (outro && js_array(outro, NULL, "metas")) {
+  if (idm[0]) {
+    snprintf(exceto, sizeof exceto, "%s", base);
+    while (addons_base_por_id_catalogo_alternativa(idm, tipo, id, exceto, alt, sizeof alt)) {
+      char *outro = baixarCatalogoEm(alt, tipo, id, extra, seg);
+      if (outro && js_array(outro, NULL, "metas")) {
+        free(corpo);
+        if (usada && un) snprintf(usada, un, "%s", alt);
+        return outro;
+      }
+      free(outro);
+      snprintf(exceto, sizeof exceto, "%s", alt);
+    }
+  }
+  // The account row can ask for a type the addon does not declare (e.g. "all").
+  // Retry the same catalog id under the type the addon declares for it.
+  if (addons_tipo_alternativo_do_catalogo(idm, base, id, tipo, altTipo, sizeof altTipo)) {
+    char *outro = baixarCatalogoEm(base, altTipo, id, extra, seg);
+    int ok = outro && js_array(outro, NULL, "metas");
+    if (ok) {
       free(corpo);
-      if (usada && un) snprintf(usada, un, "%s", alt);
+      if (tipoUsada && tn) snprintf(tipoUsada, tn, "%s", altTipo);
       return outro;
     }
     free(outro);
-    snprintf(exceto, sizeof exceto, "%s", alt);
+    if (idm[0]) {
+      snprintf(exceto, sizeof exceto, "%s", base);
+      while (addons_base_por_id_catalogo_alternativa(idm, altTipo, id, exceto, alt, sizeof alt)) {
+        outro = baixarCatalogoEm(alt, altTipo, id, extra, seg);
+        if (outro && js_array(outro, NULL, "metas")) {
+          free(corpo);
+          if (usada && un) snprintf(usada, un, "%s", alt);
+          if (tipoUsada && tn) snprintf(tipoUsada, tn, "%s", altTipo);
+          return outro;
+        }
+        free(outro);
+        snprintf(exceto, sizeof exceto, "%s", alt);
+      }
+    }
   }
   return corpo;
 }
 
 static int lerCatalogo(const char *base, const char *tipo, const char *id,
                        CatItem *saida, int max, int quantos, int *respondeu) {
-  char usada[NV_ADDON_URL_MAX];
+  char usada[NV_ADDON_URL_MAX], tipoUsada[16];
   char *corpo;
-  const char *p, *origemBase;
+  const char *p, *origemBase, *tipoEfet;
   int n = 0;
   if (respondeu) *respondeu = 0;
   if (addons_base_desligada(base)) return 0;   // desligado na conta: nenhuma rede
@@ -1541,8 +1574,10 @@ static int lerCatalogo(const char *base, const char *tipo, const char *id,
   // E a mesma licao ja registrada no cache de texturas — la o timeout caiu de
   // 25 para 8 pelo mesmo motivo, com duas URLs mortas travando os dois fios de
   // decode. Um catalogo que nao responde em 8 s nao vai responder.
-  corpo = baixarCatalogoFallback(base, tipo, id, "", 8, usada, sizeof usada);
+  corpo = baixarCatalogoFallback(base, tipo, id, "", 8, usada, sizeof usada,
+                                 tipoUsada, sizeof tipoUsada);
   origemBase = usada[0] ? usada : base;
+  tipoEfet = tipoUsada[0] ? tipoUsada : tipo;
   if (!corpo) return 0;
   if (respondeu) *respondeu = 1;
   p = js_array(corpo, NULL, "metas");
@@ -1550,7 +1585,7 @@ static int lerCatalogo(const char *base, const char *tipo, const char *id,
     origemDaBase(origemBase, orig, sizeof orig);      // ver CatItem.origem
     while (p && n < max && n < quantos) {
       const char *f = js_fim(p);
-      if (deMeta(p, f, tipo, &saida[n]) && !descOcultaNaoLancado(&saida[n])) {
+      if (deMeta(p, f, tipoEfet, &saida[n]) && !descOcultaNaoLancado(&saida[n])) {
         snprintf(saida[n].origem, sizeof saida[n].origem, "%s", orig);
         n++;
       }
@@ -1573,7 +1608,8 @@ static int lerCatalogoHomeParcial(const char *base, const char *tipo, const char
                            int paginavel, int *respondeu,
                            int (*primeira)(const CatItem *, int, void *), void *usuario) {
   int n = 0, visiveis = 0, skip = 0;
-  char orig[96], baseUsada[NV_ADDON_URL_MAX];
+  char orig[96], baseUsada[NV_ADDON_URL_MAX], tipoUsada[16];
+  const char *tipoEfet;
   if (!ajustes_ocultar_filmes_vistos() || strcmp(tipo, "movie"))
     return lerCatalogo(base, tipo, id, saida, max, quantos, respondeu);
   if (max > HOME_VISTOS_MAX) max = HOME_VISTOS_MAX;
@@ -1587,8 +1623,10 @@ static int lerCatalogoHomeParcial(const char *base, const char *tipo, const char
     if (skip) snprintf(extra, sizeof extra, "skip=%d", skip);
     w = catalogoUrl(url, sizeof url, baseUsada, tipo, id, extra);
     if (!descPedidoCoube(baseUsada, w, sizeof url)) break;
-    corpo = baixarCatalogoFallback(baseUsada, tipo, id, extra, 8, usada, sizeof usada);
+    corpo = baixarCatalogoFallback(baseUsada, tipo, id, extra, 8, usada, sizeof usada,
+                                   tipoUsada, sizeof tipoUsada);
     if (!corpo) break;
+    tipoEfet = tipoUsada[0] ? tipoUsada : tipo;
     if (pagina == 0 && usada[0] && strcmp(usada, baseUsada)) {
       snprintf(baseUsada, sizeof baseUsada, "%s", usada);
       origemDaBase(baseUsada, orig, sizeof orig);
@@ -1598,7 +1636,7 @@ static int lerCatalogoHomeParcial(const char *base, const char *tipo, const char
       const char *f = js_fim(p);
       raw++;
       if (n >= max || visiveis >= quantos) continue;
-      if (!deMeta(p, f, tipo, &saida[n]) || descOcultaNaoLancado(&saida[n])) continue;
+      if (!deMeta(p, f, tipoEfet, &saida[n]) || descOcultaNaoLancado(&saida[n])) continue;
       int repetido = 0;
       // O prefixo conserva ate repeticoes que o addon ja mandava. So a
       // reserva adicional rejeita ids repetidos, para nao preencher com o
@@ -9364,7 +9402,7 @@ int desc_colecao_inicial(const ColSource *fonte, const char *base,
   ColSource f;
   ColecaoId *ids;
   CatItem item;
-  char origem[NV_ADDON_URL_MAX], url[NV_ADDON_PEDIDO_MAX];
+  char origem[NV_ADDON_URL_MAX], url[NV_ADDON_PEDIDO_MAX], tipoEfet[16];
   int prov, nIds = 0, total = 0, prefixoVistos = 0, visiveis = 0;
   int ocultar, pagina, skip = 0, teto;
   if (resultado) *resultado = r;
@@ -9375,6 +9413,7 @@ int desc_colecao_inicial(const ColSource *fonte, const char *base,
          !strcmp(f.prov, "trakt") ? 2 : -1;
   r.pagina = prov ? 1 : 0;
   snprintf(origem, sizeof origem, "%s", base ? base : f.base);
+  snprintf(tipoEfet, sizeof tipoEfet, "%s", f.type);
   if (prov < 0 || (!prov && (!origem[0] || !f.type[0] || !f.catId[0] ||
                             strlen(base ? base : f.base) >= sizeof origem))) {
     r.erro = 1; *resultado = r; return nv_perfil_sessao_atual(sessao);
@@ -9419,7 +9458,7 @@ int desc_colecao_inicial(const ColSource *fonte, const char *base,
       encoded[z] = 0;
       if (encoded[0]) snprintf(extraCol, sizeof extraCol, "genre=%s&skip=%d", encoded, skip);
       else if (skip) snprintf(extraCol, sizeof extraCol, "skip=%d", skip);
-      w = catalogoUrl(url, sizeof url, origem, f.type, f.catId, extraCol);
+      w = catalogoUrl(url, sizeof url, origem, tipoEfet, f.catId, extraCol);
       pronta = !addons_base_desligada(origem) && descPedidoCoube(origem, w, sizeof url);
     }
     nv_perfil_sessao_destravar();
@@ -9455,6 +9494,42 @@ int desc_colecao_inicial(const ColSource *fonte, const char *base,
           snprintf(exceto, sizeof exceto, "%s", altBase);
         }
       }
+      // Still an empty page: the account may name a type the addon does not
+      // declare ("all"). Ask the same catalog id under the type it declares.
+      if (corpo) {
+        const char *vazio = NULL;
+        char altTipo[16];
+        if (colecaoArray(corpo, vetor, &vazio) && !vazio &&
+            addons_tipo_alternativo_do_catalogo(idm, origem, f.catId, tipoEfet, altTipo, sizeof altTipo)) {
+          char altB[NV_ADDON_URL_MAX], tentadas[8][NV_ADDON_URL_MAX];
+          int nTentadas = 0, okAlt = 0;
+          snprintf(altB, sizeof altB, "%s", origem);
+          while (nTentadas < 8) {
+            int repetida = 0;
+            for (int j = 0; j < nTentadas; j++) if (!strcmp(tentadas[j], altB)) { repetida = 1; break; }
+            if (repetida) break;
+            snprintf(tentadas[nTentadas++], NV_ADDON_URL_MAX, "%s", altB);
+            char urlAlt[NV_ADDON_PEDIDO_MAX];
+            int wAlt = catalogoUrl(urlAlt, sizeof urlAlt, altB, altTipo, f.catId, extraCol);
+            if (!addons_base_desligada(altB) && descPedidoCoube(altB, wAlt, sizeof urlAlt)) {
+              int stAlt = 0;
+              char *cAlt = colecaoBaixar(urlAlt, &stAlt);
+              const char *vAlt = NULL;
+              if (cAlt && colecaoArray(cAlt, vetor, &vAlt) && vAlt) {
+                free(corpo); corpo = cAlt; status = stAlt; p = vAlt;
+                snprintf(origem, sizeof origem, "%s", altB);
+                snprintf(tipoEfet, sizeof tipoEfet, "%s", altTipo);
+                okAlt = 1; break;
+              }
+              free(cAlt);
+            }
+            if (!idm[0]) break;
+            snprintf(exceto, sizeof exceto, "%s", altB);
+            if (!addons_base_por_id_catalogo_alternativa(idm, altTipo, f.catId, exceto, altB, sizeof altB)) break;
+          }
+          (void)okAlt;
+        }
+      }
     }
     if (!descSessaoAtual()) { free(corpo); free(ids); return 0; }
     if (!colecaoArray(corpo, vetor, &p)) {
@@ -9484,7 +9559,7 @@ int desc_colecao_inicial(const ColSource *fonte, const char *base,
         if (strcasecmp(trabalho, "director")) { nv_perfil_sessao_destravar(); continue; }
       }
       ok = prov == 1 ? deMetaTmdb(p, fimItem, !strcasecmp(f.midia, "TV") ? "series" : "movie", &item) :
-           prov == 2 ? deMetaTrakt(p, fimItem, f.midia, &item) : deMeta(p, fimItem, f.type, &item);
+           prov == 2 ? deMetaTrakt(p, fimItem, f.midia, &item) : deMeta(p, fimItem, tipoEfet, &item);
       if (!ok || !colecaoTipo(&f, &item)) { nv_perfil_sessao_destravar(); continue; }
       if (descOcultaNaoLancado(&item)) { novos++; nv_perfil_sessao_destravar(); continue; }
       if (!prov) origemDaBase(origem, item.origem, sizeof item.origem);
