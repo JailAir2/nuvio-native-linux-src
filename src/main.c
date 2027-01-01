@@ -1207,6 +1207,14 @@ int main(int argc, char **argv) {
   // nao usa SDL_Delay: cede pelo rAF (nv_ceder_quadro).
   SDL_SetHint(SDL_HINT_EMSCRIPTEN_ASYNCIFY, "0");
 #endif
+  #if defined(NV_LINUX_DESKTOP) && !defined(_WIN32)
+    // The taskbar matches the window to the pinned icon by this name. It must be
+    // the same as StartupWMClass in the desktop file, or the taskbar shows a
+    // second entry for the same app.
+    setenv("SDL_VIDEO_X11_WMCLASS", "Nuvio", 1);
+    SDL_SetHint("SDL_APP_NAME", "Nuvio");
+  #endif
+  
   NV_ETAPA("SDL_Init");
   arranque_etapa("SDL_Init");
   if (SDL_Init(SDL_INIT_VIDEO) != 0) { printf("SDL_Init: %s\n", SDL_GetError()); return 1; }
@@ -1429,7 +1437,7 @@ int main(int argc, char **argv) {
 #endif
   const char *windowTitle = "Nuvio";
 #if defined(NV_LINUX_DESKTOP) && !defined(_WIN32)
-  windowTitle = "Nuvio - Linux UI preview";
+  windowTitle = "Nuvio Legacy";
 #endif
 #ifdef NV_ANDROID
   int hdrPedido = ajustes_hdr_interface();
